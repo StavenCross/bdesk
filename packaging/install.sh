@@ -22,25 +22,17 @@ link="$HOME/.local/bin/bdesk"
 apps="$HOME/.local/share/applications"
 icons="$HOME/.local/share/icons/hicolor/256x256/apps"
 mkdir -p "$root/packages" "$HOME/.local/bin" "$apps" "$icons"
-exec 9>"$root/install.lock"
+exec 9<"$root"
 flock -n 9 || fail "Another installation is running."
 [[ ! -e $root/current || -L $root/current ]] || fail "Existing current directory. Inspect it first."
 check_link() {
-    [[ ! -e $1 && ! -L $1 ]] || [[ -L $1 && $(readlink "$1") == "$2" ]] || fail "Existing file at $1. Move it aside first."
+    [[ ! -e $1 && ! -L $1 ]] || [[ -L $1 && ( $(readlink "$1") == "$2" || $1 -ef $2 ) ]] || fail "Existing file at $1. Move it aside first."
 }
 check_link "$link" "$root/current/bin/bdesk"
 check_link "$apps/bdesk.desktop" "$root/current/bdesk.desktop"
 check_link "$apps/bdesk-tray.desktop" "$root/current/bdesk-tray.desktop"
-if [[ -e $icons/bdesk.png || -L $icons/bdesk.png ]]; then
-    cmp -s "$icons/bdesk.png" icon-256.png || fail "Existing bdesk.png differs. Inspect it first."
-fi
 if [[ -e $root/extension || -L $root/extension ]]; then
     diff -qr provider/extension "$root/extension/" >/dev/null || fail "Extension differs. Back it up and follow the upgrade instructions."
-fi
-if [[ -e $root/current && $(realpath "$root/current") != "$dest" ]]; then
-    state=$("$root/current/bin/bdesk" health) || fail "Check the existing installation first."
-    jq -e '[.data.private,.data.personal] | all(.running==false or .state=="unreachable")' <<<"$state" >/dev/null ||
-      fail "Finish work and stop both idle services before upgrading."
 fi
 temp=$(mktemp -d "$root/.stage.XXXXXXXX")
 trap 'rm -rf -- "$temp"' EXIT
@@ -56,11 +48,20 @@ else
     (cd "$temp/package" && sha256sum --quiet --strict -c SHA256SUMS)
     mv -T "$temp/package" "$dest"
 fi
+# A client that cannot reach a socket cannot tell us a controller is idle.
+# Query the login manager before replacing a previous installation.
+if [[ -L $root/current && ! $root/current -ef $dest ]]; then
+    for service in private personal; do
+        state=$(systemctl --user show "bdesk-v2-$service.service" --property=ActiveState --value) ||
+            fail "Cannot verify the login session. Run inside the desktop."
+        [[ $state == inactive ]] || fail "Finish work and stop the $service controller before upgrading."
+    done
+fi
 if [[ ! -e $root/extension ]]; then
     cp -RT "$dest/provider/extension" "$temp/extension"
     mv -T "$temp/extension" "$root/extension"
 fi
-if [[ ! -e $icons/bdesk.png ]]; then cp icon-256.png "$icons/bdesk.png"; fi
+if [[ ! -e $icons/bdesk.png && ! -L $icons/bdesk.png ]]; then cp icon-256.png "$icons/bdesk.png"; fi
 for name in bdesk.desktop bdesk-tray.desktop; do
     [[ -L $apps/$name ]] || ln -sT "$root/current/$name" "$apps/$name"
 done
