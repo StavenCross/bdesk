@@ -169,3 +169,16 @@ fn stale_login_is_distinct_from_an_offline_service() {
     }
     assert!(!gone.exists());
 }
+
+#[test]
+fn personal_stop_is_a_ui_action() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = Command::new(support::BIN)
+        .args(["personal", "stop"])
+        .env_clear()
+        .env("XDG_RUNTIME_DIR", dir.path())
+        .output()
+        .unwrap();
+    let result: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(result["code"], "invalid_command");
+}

@@ -45,9 +45,9 @@ fn locker_guest() {
             .checkout(&user, Instant::now())
             .unwrap()
     };
-    let stopped = |cause: &str, lease: &str| {
+    let revoked = |cause: &str, lease: &str| {
         let deadline = Instant::now() + Duration::from_secs(1);
-        while seat.operator("status").unwrap()["control"]["owner"] != "stopped" {
+        while seat.operator("status").unwrap()["control"]["owner"] != "paused" {
             assert!(Instant::now() < deadline, "old checkout survived {cause}");
             thread::sleep(Duration::from_millis(5));
         }
@@ -70,8 +70,7 @@ fn locker_guest() {
     let original = acquire();
     signal(&first, true);
     signal(&first, false);
-    stopped("lock and unlock", &original);
-    seat.operator("handback").unwrap();
+    revoked("lock and unlock", &original);
     let next = acquire();
     // Queue the second fixture before release for one atomic transfer.
     let replacement = Connection::session().unwrap();
@@ -80,15 +79,14 @@ fn locker_guest() {
         .unwrap();
     assert_eq!(queued, zbus::fdo::RequestNameReply::InQueue);
     assert!(first.release_name(name).unwrap());
-    stopped("lock service replacement", &next);
-    seat.operator("handback").unwrap();
+    revoked("lock service replacement", &next);
     let fresh = acquire();
     signal(&replacement, true);
-    stopped("new lock source", &fresh);
+    revoked("new lock source", &fresh);
 }
 
 #[test]
-fn disconnected_lock_monitor_cannot_be_handed_back() {
+fn disconnected_lock_monitor_reports_loss_without_stop() {
     let seat = Seat::default();
     seat.watch_lock(std::iter::empty());
     let deadline = Instant::now() + Duration::from_secs(1);
@@ -96,11 +94,19 @@ fn disconnected_lock_monitor_cannot_be_handed_back() {
         assert!(Instant::now() < deadline);
         thread::sleep(Duration::from_millis(5));
     }
-    assert_eq!(
-        seat.operator("handback"),
-        Err(("unavailable", "lock_signal_lost"))
-    );
     let status = seat.operator("status").unwrap();
     assert_eq!(status["loss"], "lock_signal_lost");
-    assert_eq!(status["control"]["owner"], "stopped");
+    assert_eq!(status["control"]["owner"], "paused");
+}
+
+#[test]
+fn manual_stop_survives_session_changes() {
+    let seat = Seat::default();
+    seat.operator("stop").unwrap();
+    seat.session_changed();
+    assert_eq!(
+        seat.operator("status").unwrap()["control"]["owner"],
+        "stopped"
+    );
+    assert_eq!(seat.operator("play").unwrap()["control"]["owner"], "paused");
 }

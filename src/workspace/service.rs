@@ -170,21 +170,11 @@ impl Server {
                 result,
                 Err((
                     _,
-                    "locked"
-                        | "lock"
-                        | "primary_changed"
-                        | "unsafe_window"
-                        | "window_changed"
-                        | "no_window"
-                        | "screen"
-                        | "layout"
-                        | "primary"
-                        | "active_output"
-                        | "window_unverified"
+                    "locked" | "lock" | "primary_changed" | "screen" | "layout" | "primary"
                 ))
             )
         {
-            self.seat.operator("stop")?;
+            self.seat.session_changed();
         }
         result
     }

@@ -43,6 +43,8 @@ Want to add something to the list yourself? Expand the preview, click in and mak
 
 Open **⋯** to stop or resume either desktop. Chrome setup appears here when a profile needs attention.
 
+Only the Stop button in the viewer or tray puts the Human Desktop in **Stopped**. After a screen lock or display change, the agent may need to check out the desktop again. You can leave Play alone.
+
 </details>
 
 ## Install

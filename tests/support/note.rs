@@ -106,7 +106,11 @@ impl<'a> Client<'a> {
         if personal {
             assert_eq!(self.ok(&[target, "status"], "")["indicator"], "shown");
         }
-        self.ok(&[target, "stop"], "");
+        if personal {
+            support::personal_stop(self.runtime);
+        } else {
+            self.ok(&[target, "stop"], "");
+        }
         assert_eq!(
             self.run(&[target, "type", first], "wrong")["code"],
             "stopped"

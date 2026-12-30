@@ -21,7 +21,7 @@ fn interrupt() {
             .unwrap();
         serde_json::from_slice::<Value>(&out.stdout).unwrap()
     };
-    let stopped = invoke("stop");
+    let stopped = support::personal_stop(env::var_os("XDG_RUNTIME_DIR").unwrap());
     let handback = invoke("handback");
     if stopped["data"]["in_flight"] == "screen-check" && handback["code"] == "in_flight" {
         mark("blocked")

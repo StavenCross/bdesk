@@ -53,7 +53,7 @@ pub(super) fn mixed_workflow() {
     );
     assert_eq!(click["status"], "verified");
     let args = json!({"ref":reference(&click["data"]),"letter":"q"});
-    ok(&["stop"], "");
+    support::personal_stop(env::var_os("XDG_RUNTIME_DIR").unwrap());
     assert_eq!(mcp("personal_key", args.clone())["code"], "stopped");
     ok(&["handback"], "");
     ok(&["checkout"], "");

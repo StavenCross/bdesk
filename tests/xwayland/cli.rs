@@ -123,7 +123,7 @@ pub(super) fn exercise(bus: &Connection, set: impl Fn(&str)) {
     let click = ok(&["click", reference(&drag), "220,8"], "");
     assert!(click["selection"].is_null());
     wait(visible);
-    ok(&["stop"], "");
+    support::personal_stop(env::var_os("XDG_RUNTIME_DIR").unwrap());
     assert_ne!(ok(&["status"], "")["gesture_configured"], true);
     ok(&["handback"], "");
     ok(&["checkout"], "");
@@ -143,7 +143,7 @@ pub(super) fn exercise(bus: &Connection, set: impl Fn(&str)) {
     let second = env::current_dir().unwrap().join("takeover.txt");
     let draft = ok(&["new-x11", second.to_str().unwrap()], "");
     let old = ok(&["type", reference(&draft)], "Agent");
-    ok(&["stop"], "");
+    support::personal_stop(env::var_os("XDG_RUNTIME_DIR").unwrap());
     let pid = fs::read_to_string(format!(
         "/proc/{}/task/{}/children",
         server.id(),
@@ -246,8 +246,10 @@ fn sleep_during_checkout(set: impl Fn(&str), server: u32, prior: u32) {
     let asleep = call(&["key", reference(&old)], "x");
     assert_eq!(asleep["status"], "refused");
     set("on");
-    assert_eq!(call(&["key", reference(&old)], "x")["code"], "stopped");
-    ok(&["handback"], "");
+    assert_eq!(
+        call(&["key", reference(&old)], "x")["code"],
+        "stale_checkout"
+    );
     ok(&["checkout"], "");
     wait(|| (ok(&["status"], "")["indicator"] == "shown").then_some(()));
     assert_ne!(ok(&["status"], "")["gesture_configured"], true);

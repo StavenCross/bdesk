@@ -54,6 +54,7 @@ fn main() -> ExitCode {
         ["private", rest @ ..] => workspace::service::call(Target::Private, rest),
         ["personal", "probe"] => personal::probe(),
         ["personal", "serve"] => workspace::service::serve(Target::Personal),
+        ["personal", "stop"] => Err(("refused", "invalid_command")),
         ["personal", rest @ ..] => workspace::service::call(Target::Personal, rest),
         ["browser", "check"] => browser::check(),
         ["browser", "serve"] => browser::task::serve(None),
@@ -71,7 +72,7 @@ bdesk browser read REF CURSOR    Use start for the first page
 bdesk private|personal screenshot desktop[:full] | window:REF[:full] | region:X,Y,W,H   Visible pixels to temporary PNG
 bdesk private|personal pointer desktop|IMAGE_REF ACTION:X,Y    hover, click, double-click, right-click, scroll-up, scroll-down, drag:X,Y:X,Y or personal WINDOW_REF shortcut:Ctrl+A
 bdesk personal probe  Check primary output and advertised capabilities
-bdesk personal serve | status | checkout | stop | handback | release
+bdesk personal serve | status | checkout | handback | release
 bdesk personal screen-check   Verify indicator via temporary primary monitor sharing
 bdesk personal app list available | search NAME_OR_ID | launch ID | find TITLE | focus WINDOW_OR_CONTROL | controls WINDOW [ROLE [NAME]] | focused WINDOW [ROLE [NAME]] | wait WINDOW [ROLE [NAME]] | inspect CONTROL | read CONTROL [START:END] | options COMBO | choose ITEM | expand REF | collapse REF | set-value REF NUMBER | press CONTROL
 bdesk personal select ENTRY START:END | insert ENTRY < input | type ENTRY < input | append ENTRY < input

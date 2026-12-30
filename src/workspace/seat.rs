@@ -105,13 +105,13 @@ impl Seat {
         }
         Ok(state.status())
     }
+    // Expire stale input without latching the operator’s Stop button.
     pub fn session_changed(&self) {
         if let Ok(mut state) = self.get()
             && matches!(state.control, Control::Agent { .. })
         {
             state.control.pause();
             state.revoke_remote();
-            state.stopped = true;
         }
     }
     pub fn monitor_lock(&self) -> Result<()> {
@@ -153,7 +153,6 @@ impl Seat {
             state.control.pause();
             state.revoke_remote();
             state.monitor_loss.get_or_insert(reason);
-            state.stopped = true;
         }
     }
     pub fn begin(&self, who: &Session, proof: &str, op: &'static str) -> Result<Flight> {
@@ -285,7 +284,7 @@ fn intervening_screen_lock_invalidates_personal_checkout() {
     seat.session_changed();
     assert_eq!(
         seat.operator("status").unwrap()["control"]["owner"],
-        "stopped"
+        "paused"
     );
     assert!(seat.begin(&user, &lease, "type").is_err());
 }

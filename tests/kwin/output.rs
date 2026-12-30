@@ -10,11 +10,7 @@ impl Unlocked {
     fn get_active(&self) -> bool {
         capture::preflight();
         if std::path::Path::new("interrupted.txt").exists() {
-            let stop = Command::new(support::BIN)
-                .args(["personal", "stop"])
-                .output()
-                .unwrap();
-            assert!(stop.status.success());
+            support::personal_stop(env::var_os("XDG_RUNTIME_DIR").unwrap());
         }
         false
     }
@@ -104,11 +100,9 @@ pub(super) fn exercise(bus: &Connection, compositor: u32) {
     scale(1);
     let status = ok("status");
     assert_eq!(
-        status["control"]["owner"], "stopped",
+        status["control"]["owner"], "paused",
         "checkout survived scale change and restoration"
     );
-    assert_eq!(call("release")["code"], "stopped");
-    ok("handback");
     assert_eq!(call("release")["code"], "stale_checkout");
     // Reject known-incompatible geometry before granting a new checkout.
     scale(2);
@@ -125,14 +119,13 @@ pub(super) fn exercise(bus: &Connection, compositor: u32) {
     choose(&active, other);
     assert!(matches!(
         call("observe")["code"].as_str(),
-        Some("primary_changed" | "stopped")
+        Some("primary_changed" | "stale_checkout")
     ));
     assert_eq!(
         ok("status")["control"]["owner"],
-        "stopped",
+        "paused",
         "checkout survived primary replacement"
     );
-    ok("handback");
     ok("checkout");
     ok("release");
     assert_eq!(
