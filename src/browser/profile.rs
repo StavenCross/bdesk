@@ -141,7 +141,7 @@ pub(super) fn personal_command(picker: bool) -> Result<(Command, Guard)> {
     } else {
         super::cold::ready(&root)?
     };
-    let mut cmd = Command::new("/usr/bin/node");
+    let mut cmd = Command::new(bdesk::package::node());
     cmd.env_clear();
     for key in [
         "HOME",
@@ -212,7 +212,7 @@ fn missing_browser_host_dependency() {
         "secret-tool" | "timeout" => "keyring_tool_unavailable",
         _ => panic!("unknown fixture"),
     };
-    let result = Client::start(false, Command::new("/usr/bin/node"), None);
+    let result = Client::start(false, Command::new(bdesk::package::node()), None);
     assert_eq!(result.err(), Some(("unavailable", expected)));
 }
 

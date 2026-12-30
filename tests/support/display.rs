@@ -2,7 +2,9 @@ use std::{fs, process::Command};
 // Bind the disposable service's sole X server by kernel process handle.
 // Do not use display numbers or a process-name-wide signal.
 pub fn fixture_display(service: &std::process::Child) -> std::os::fd::OwnedFd {
-    fixture_child(service, std::path::Path::new("/usr/bin/Xvfb"))
+    let root = std::fs::canonicalize(format!("/proc/{}/exe", service.id())).unwrap();
+    let prefix = root.parent().unwrap().parent().unwrap().join("native");
+    fixture_child(service, &bdesk::package::xvfb(&prefix))
 }
 pub fn fixture_child(
     service: &std::process::Child,

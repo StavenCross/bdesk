@@ -4,12 +4,12 @@ Build from a clean Git clone on **x86-64 Fedora 45 based Bazzite KDE**. A source
 
 ## Prerequisites
 
-Use an ordinary graphical user session. You need Git, Bash, coreutils, curl, jq, a C compiler and linker, pkg-config, rustup, RPM tools, cpio, Node 22 and npm. The host must trust the Fedora 45 signing key. Never disable verification. The stager uses /usr/bin/npm and the default ~/.npm cache. Check the [runtime requirements](../README.md#requirements) separately.
+Use an ordinary graphical user session. You need Git, Bash, coreutils, curl, jq, a C compiler and linker, pkg-config, rustup, RPM tools, cpio, tar, xz, Node 22 and npm. The host must trust the Fedora 45 signing key. Never disable verification. The stager uses /usr/bin/npm and the default ~/.npm cache. Check the [runtime requirements](../README.md#requirements) separately.
 
 ```bash
 git clone https://github.com/StavenCross/bdesk.git
 cd bdesk
-git switch --detach v0.2.0
+git switch --detach v0.3.0
 rustup show
 for tool in git cc pkg-config curl jq rpmkeys rpm2cpio cpio cargo npm node; do
   command -v "$tool" || echo "Missing $tool"
@@ -48,7 +48,7 @@ Run this block from the clone in Bash. Keep the same terminal for the next step.
 )
 ```
 
-The last line prints a directory name. The stager checks signed RPM hashes, patches a copy of the locked browser provider, runs extension tests and creates SHA256SUMS. If a file fails verification stop and investigate. A second build of the same revision refuses to replace the existing package. Reuse an intact package or move the unused failed output aside.
+The stager verifies and copies Node.js 22.23.4 and the Fedora Xvfb server. Node and npm are still needed on the build machine. The last line prints a directory name. The stager checks signed RPM hashes, patches a copy of the locked browser provider, runs extension tests and creates SHA256SUMS. If a file fails verification stop and investigate. A second build of the same revision refuses to replace the existing package. Reuse an intact package or move the unused failed output aside.
 
 ## First installation
 
@@ -78,8 +78,14 @@ bdesk health
 
 Ensure ~/.local/bin is also on the graphical session PATH. Follow [agent installation](../README.md#agent-install-instructions) to configure the desktop and Chrome.
 
+## Create a distributable archive
+
+Install ImageMagick. From the same clean checkout, pass the staged directory and a separate existing output folder to `bash packaging/archive.sh STAGE OUTPUT`. This gathers license files from the Rust cache and corresponding source RPMs from Fedora, then creates a tarball and SHA-256 checksum. The release script targets GNU tools on x86-64 Bazzite. Check the unpacked directory with `bash tests/distribution.sh UNPACKED_DIRECTORY` on a disposable account with KWrite installed. Use `bash tests/identity.sh STAGE/bin/bdesk` for the CLI and MCP name checks.
+
 ## Maintenance
 
-Updates are manual. Stage and verify the next version alongside the old one. Finish tasks, release both desktops, save private documents, close private apps and quit the tray and viewer. Stop only idle Bdesk units with `systemctl --user stop bdesk-v2-private.service bdesk-v2-personal.service` if running. Change the current symlink with `ln -sfnT "$package" "$root/current"` after setting both variables to the desired absolute paths. Verify the CLI and running revisions after checkout. Roll back the same way to the previous verified directory. Keep the unpacked browser extension synchronized on both profiles when its contents change.
+Updates are manual. Stage and verify the next version alongside the old one. Finish tasks, release both desktops, save private documents, close private apps and quit the tray and viewer. Stop only idle Bdesk units with `systemctl --user stop bdesk-v2-private.service bdesk-v2-personal.service` if running. For a downloaded upgrade, run the new install.sh after shutdown. An existing, different extension directory causes the installer to stop. Close affected browsers, preserve that directory outside the installation, repeat installation and reload the new extension in Chrome. If prompted, review new permissions before continuing. The installer refuses to overwrite unrelated commands, icons or launchers.
 
-To uninstall, turn off Start at login, remove the extension in each profile, remove the MCP entry and skill, exit Bdesk as above and unlink only the launcher, command and current symlinks created here. Remove the installed icon and unused packages after checking their paths. The private profile under ~/.local/share/bdesk-release and keyring entries are separate. Keep them unless you intend to erase that data.
+For a source upgrade or manual rollback, change the current symlink with `ln -sfnT "$package" "$root/current"` after setting both variables to the desired absolute paths. Verify the CLI and running revisions after checkout. Roll back the same way to the previous verified directory. Keep the unpacked browser extension synchronized on both profiles when its contents change.
+
+To uninstall, turn off Start at login, remove the extension in each profile, remove the MCP entry and skill, exit Bdesk as above and unlink only the bdesk.desktop and bdesk-tray.desktop launchers under ~/.local/share/applications, the ~/.local/bin/bdesk command and the ~/.local/share/bdesk/current link created here. Remove the installed icon and unused packages after checking their paths. The private profile under ~/.local/share/bdesk-release and keyring entries are separate. Keep them unless you intend to erase that data.

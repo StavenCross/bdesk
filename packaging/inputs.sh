@@ -28,3 +28,13 @@ while read -r hash file; do
     fetch "https://raw.githubusercontent.com/microsoft/playwright/$rev/${file/#baseline\//packages/extension/}" "$root/playwright/$file"
     echo "$hash  $root/playwright/$file" | sha256sum --quiet -c -
 done <extension/sources.sha256
+
+# The Node tarball contains upstream licenses and a standalone runtime.
+file=node-v22.23.4-linux-x64.tar.xz
+fetch "https://nodejs.org/dist/v22.23.4/$file" "$root/rpms/$file"
+echo "1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce  $root/rpms/$file" | sha256sum --quiet -c -
+for part in Xvfb common; do
+    file=xorg-x11-server-$part-21.1.26-1.fc45.x86_64.rpm
+    fetch "$base/xorg-x11-server/21.1.26/1.fc45/data/signed/f577861e/x86_64/$file" "$root/rpms/$file"
+    rpmkeys -K "$root/rpms/$file"
+done

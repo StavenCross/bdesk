@@ -78,7 +78,7 @@ struct Workspace {
     dir: tempfile::TempDir,
 }
 impl Workspace {
-    fn command(&self, exe: &str) -> Command {
+    fn command(&self, exe: impl AsRef<std::ffi::OsStr>) -> Command {
         let root = self.dir.path();
         let mut c = Command::new(exe);
         c.env_clear()
@@ -119,7 +119,7 @@ impl Workspace {
         // Xvfb reads the initial server cookie before choosing a free display.
         // Bind the actual display number in the private client file once known.
         authorize(root, ":0", &cookie)?;
-        let mut server = Command::new("/usr/bin/Xvfb")
+        let mut server = Command::new(bdesk::package::xvfb(prefix))
             .env_clear()
             .env("HOME", root)
             .args([

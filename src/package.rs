@@ -21,6 +21,24 @@ fn root() -> Option<PathBuf> {
     }
     Some(dir.parent()?.to_owned())
 }
+// Only a development binary uses the system tools. A missing bundled
+// runtime should remain visible instead of changing versions silently.
+pub fn node() -> PathBuf {
+    #[cfg(feature = "packaged")]
+    if let Some(dir) = root() {
+        return dir.join("bin/node");
+    }
+    PathBuf::from("/usr/bin/node")
+}
+
+pub fn xvfb(prefix: &std::path::Path) -> PathBuf {
+    if PACKAGED {
+        prefix.join("usr/bin/Xvfb")
+    } else {
+        PathBuf::from("/usr/bin/Xvfb")
+    }
+}
+
 pub fn native() -> Option<PathBuf> {
     #[cfg(feature = "packaged")]
     return Some(root()?.join("native"));
@@ -54,6 +72,7 @@ pub fn provider() -> Result<PathBuf, &'static str> {
 
 pub const NATIVE: &[&str] = &[
     "native/usr/bin/openbox",
+    "native/usr/bin/Xvfb",
     "native/usr/lib64/libobrender.so.32",
     "native/usr/lib64/libobt.so.2",
     "native/usr/lib64/libImlib2.so.1",

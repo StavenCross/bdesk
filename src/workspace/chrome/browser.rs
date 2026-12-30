@@ -39,7 +39,7 @@ fn authorized(seat: &Seat, who: &Session, proof: &str) -> Result<()> {
 impl Workspace {
     pub(super) fn browser_command(&self) -> Command {
         // Only Chrome needs the filtered login bus. Node uses the workspace bus.
-        self.command("/usr/bin/node")
+        self.command(bdesk::package::node())
     }
     pub(in crate::workspace) fn browse(
         &mut self,

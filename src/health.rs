@@ -21,8 +21,9 @@ pub fn report() -> Value {
             json!({"state":"unreachable","next":"Check the graphical login and selected release. Use checkout only for an authorized task."})
         }
     };
+    let node = package::node();
     let missing: Vec<_> = [
-        "/usr/bin/node",
+        node.to_str().unwrap_or("node"),
         "/usr/bin/google-chrome-stable",
         "/usr/bin/timeout",
         "/usr/bin/secret-tool",
@@ -34,7 +35,7 @@ pub fn report() -> Value {
     let next = if provider.is_some() {
         "Verify the browser provider in this release."
     } else if !missing.is_empty() {
-        "Restore the listed host programs."
+        "Restore missing host programs or reinstall a damaged package."
     } else {
         "Follow the selected profile’s next step. A check opens a test tab."
     };

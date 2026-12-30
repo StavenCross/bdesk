@@ -28,7 +28,15 @@ fn package_manifest_rejects_links_and_records_relative_names() {
 
 use sha2::{Digest, Sha256};
 use std::io::Seek;
-const PACKAGES: [(&str, &str); 3] = [
+const PACKAGES: [(&str, &str); 5] = [
+    (
+        "xorg-x11-server-Xvfb-21.1.26-1.fc45.x86_64.rpm",
+        "8622edecc6ff0084e4f13e631db07cedb9ba902375e2f64f969e7244417a5a34",
+    ),
+    (
+        "xorg-x11-server-common-21.1.26-1.fc45.x86_64.rpm",
+        "1706e06e9594c1f0b3550e64963a85eb9ace5f3279eab482a8373301fba9b7a7",
+    ),
     (
         "openbox-3.6.1-32.fc45.x86_64.rpm",
         "7bccecbf392f346863cadaf2baae7faef4bbf790b39552826a5ca4e49e564c1f",
@@ -89,6 +97,8 @@ fn native_packages(source: &Path, out: &Path) -> Result<()> {
     }
     for p in [
         "usr/bin/openbox",
+        "usr/bin/Xvfb",
+        "usr/share/doc/xorg-x11-server-common/COPYING",
         "usr/lib64/libobrender.so.32",
         "usr/lib64/libobt.so.2",
         "usr/lib64/libImlib2.so.1",
@@ -177,7 +187,28 @@ fn main() -> Result<()> {
     {
         return Err("rebuild packaged binary from current revision".into());
     }
-    native_packages(Path::new(rpm), &root.join("native"))?;
+    native_packages(Path::new(&rpm), &root.join("native"))?;
+    let node = Path::new(&rpm).join("node-v22.23.4-linux-x64.tar.xz");
+    if digest(&node)? != "1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce"
+        || !Command::new("/usr/bin/tar")
+            .arg("-xJf")
+            .arg(node)
+            .current_dir(root)
+            .args([
+                "--strip-components=1",
+                "--no-same-owner",
+                "node-v22.23.4-linux-x64/bin/node",
+                "node-v22.23.4-linux-x64/LICENSE",
+            ])
+            .status()?
+            .success()
+    {
+        return Err("Node runtime verification or extraction failed".into());
+    }
+    fs::rename(root.join("LICENSE"), root.join("LICENSE-node"))?;
+    for name in ["LICENSE", "THIRD_PARTY_NOTICES.md"] {
+        fs::copy(name, root.join(name))?;
+    }
     let provider = root.join("provider");
     fs::create_dir(&provider)?;
     for path in ["provider/package.json", "provider/package-lock.json"] {

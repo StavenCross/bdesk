@@ -34,14 +34,33 @@ Open **⋯** to control each desktop independently. This disposable demo has no 
 
 ## Install
 
-The first public release targets **Bazzite KDE on x86-64**. [Build and install from source](docs/build.md) in your graphical login, then follow the setup steps below. A raw Cargo binary lacks the window manager and browser provider.
+Download the [v0.3.0 release](https://github.com/StavenCross/bdesk/releases/tag/v0.3.0) for **x86-64 Bazzite KDE**. It includes the app, Node.js, Xvfb, Openbox, Playwright and the Chrome extension. The installer works offline once you have both files. It runs as your user and leaves your browser profiles alone.
+
+From a new directory in your desktop terminal, download and verify the archive before running the installer. Existing users should [prepare for an upgrade](docs/build.md#maintenance) first.
+
+```bash
+(
+  set -euo pipefail
+  base=https://github.com/StavenCross/bdesk/releases/download/v0.3.0
+  name=bdesk-0.3.0-bazzite-x86_64
+  curl -fLO "$base/$name.tar.gz"
+  curl -fLO "$base/$name.tar.gz.sha256"
+  sha256sum -c "$name.tar.gz.sha256"
+  tar -xzf "$name.tar.gz"
+  bash "$name/install.sh"
+)
+export PATH="$HOME/.local/bin:$PATH"
+bdesk health
+```
+
+Check the digest against the release notes as well. A checksum detects damaged downloads. Get both files from the official release. For source builds, see [Building Bdesk](docs/build.md).
 
 ## Requirements
 
 - A Fedora 45 based Bazzite KDE Wayland session with XWayland, a systemd user manager, KDE desktop portals, PipeWire and a working Secret Service.
-- Private desktop tools include Xvfb, xauth, D-Bus, xdg-dbus-proxy and AT-SPI. Install KWrite for the note example.
-- Browser control uses native Google Chrome Stable, Node.js, secret-tool and the supplied extension. You can use desktop controls without pairing Chrome.
-- The private workspace includes Openbox and uses host applications. Other Linux distributions are untested.
+- Private desktop host tools include xauth, D-Bus, xdg-dbus-proxy and AT-SPI. The installer needs Bash, coreutils, grep, jq, flock, diff, ldd and xargs. Install KWrite for the note example.
+- Browser control uses native Google Chrome Stable, secret-tool and the supplied extension. You can use desktop controls without pairing Chrome.
+- The workspace uses host applications, fonts, XKB data and system libraries including libXfont2, OpenSSL and GL. Other Linux distributions are untested.
 
 ## AGENT INSTALL INSTRUCTIONS
 
@@ -52,12 +71,12 @@ Run the following **as the desktop user**. Keep the same terminal through setup.
 ```bash
 type -a bdesk || true
 systemctl --user is-active graphical-session.target
-for path in /usr/bin/{Xvfb,xauth,dbus-daemon,xdg-dbus-proxy,kwrite,secret-tool,node,google-chrome-stable,kscreen-doctor,gio,gst-launch-1.0} /usr/libexec/{at-spi-bus-launcher,at-spi2-registryd}; do
+for path in /usr/bin/{xauth,dbus-daemon,xdg-dbus-proxy,kwrite,secret-tool,google-chrome-stable,kscreen-doctor,gio,gst-launch-1.0} /usr/libexec/{at-spi-bus-launcher,at-spi2-registryd}; do
   test -x "$path" || echo "Missing $path"
 done
 ```
 
-Resolve missing prerequisites for the requested features. Use a real graphical login. If Bdesk is absent, complete [the build and installation steps](docs/build.md). Verify `bdesk version` reports a packaged build. Run `bdesk health`. Offline services before first use are normal.
+Resolve missing prerequisites for the requested features. Use a real graphical login. If Bdesk is absent, run the [installer](#install) or [build from source](docs/build.md). Verify `bdesk version` reports a packaged build. Run `bdesk health`. Offline services before first use are normal.
 
 ### 2. Start a private session
 
@@ -79,7 +98,7 @@ Skip this step for desktop-only use. For private Chrome, run `bdesk private chro
    ```bash
    root="$HOME/.local/share/bdesk"
    if [[ ! -e "$root/extension" ]]; then
-     cp -rT "$root/current/provider/extension" "$root/extension"
+     cp -RT "$root/current/provider/extension" "$root/extension"
    fi
    realpath "$root/extension"
    ```

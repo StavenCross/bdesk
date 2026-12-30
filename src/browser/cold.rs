@@ -45,7 +45,7 @@ pub(super) fn ready(root: &Path) -> Result<u32> {
     ensure(root, || prerequisites(root), launch)
 }
 fn prerequisites(root: &Path) -> Result<()> {
-    crate::require_executable("/usr/bin/node", "node_unavailable")?;
+    crate::require_executable(bdesk::package::node(), "node_unavailable")?;
     if !root.join("Default").is_dir()
         || !root.join("Local State").is_file()
         || env::var("XDG_CURRENT_DESKTOP").as_deref() != Ok("KDE")

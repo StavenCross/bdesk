@@ -20,7 +20,7 @@ fn viewer_returns_idle_desktop_to_prior_agent() {
         .control
         .checkout(&who, Instant::now())
         .unwrap();
-    let mut viewer = outer.command(&env::var("BDESK_TEST_BIN").unwrap());
+    let mut viewer = outer.command(env::var("BDESK_TEST_BIN").unwrap());
     viewer.arg("view").env("BDESK_IDLE_SECONDS", "1");
     outer.spawn(viewer).unwrap();
     let (id, x, y) = active(&outer);

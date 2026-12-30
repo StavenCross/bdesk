@@ -80,7 +80,7 @@ fn paste_case(case: Case) {
         .unwrap()
     });
     let original = active(&outer).0;
-    let mut viewer = outer.command(&env::var("BDESK_TEST_BIN").unwrap());
+    let mut viewer = outer.command(env::var("BDESK_TEST_BIN").unwrap());
     viewer.arg("view");
     outer.spawn(viewer).unwrap();
     until(|| active(&outer).0 != original);
