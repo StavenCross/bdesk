@@ -43,6 +43,11 @@ for mode in unknown busy; do
     if FIXTURE=$mode bash "$source_dir/install.sh"; then echo "unsafe upgrade $mode"; exit 1; fi
     test "$(readlink "$root")" = "$HOME/previous"
 done
+# A direct link would stay pinned after switching current.
+ln -sfnT "$HOME/previous/bin/bdesk" "$bin"
+if FIXTURE=idle bash "$source_dir/install.sh"; then echo "accepted pinned link"; exit 1; fi
+test "$(readlink "$root")" = "$HOME/previous"
+ln -sfnT "$root/bin/bdesk" "$bin"
 icon="$HOME/.local/share/icons/hicolor/256x256/apps/bdesk.png"
 printf 'previous' > "$icon"
 FIXTURE=idle bash "$source_dir/install.sh"

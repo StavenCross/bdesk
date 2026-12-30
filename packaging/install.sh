@@ -26,7 +26,13 @@ exec 9<"$root"
 flock -n 9 || fail "Another installation is running."
 [[ ! -e $root/current || -L $root/current ]] || fail "Existing current directory. Inspect it first."
 check_link() {
-    [[ ! -e $1 && ! -L $1 ]] || [[ -L $1 && ( $(readlink "$1") == "$2" || $1 -ef $2 ) ]] || fail "Existing file at $1. Move it aside first."
+    [[ -e $1 || -L $1 ]] || return 0
+    local target suffix
+    target=$(readlink "$1") || fail "Existing file at $1. Move it aside first."
+    # Resolve home aliases, but never follow current into the old version.
+    suffix=${2#"$root"}
+    [[ $target == /* && $target == *"$suffix" && ${target%"$suffix"} -ef $root ]] ||
+        fail "Existing link at $1 does not use this installation's current selector."
 }
 check_link "$link" "$root/current/bin/bdesk"
 check_link "$apps/bdesk.desktop" "$root/current/bdesk.desktop"
