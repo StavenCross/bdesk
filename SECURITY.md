@@ -1,0 +1,11 @@
+# Trust and incident response
+
+Use Bdesk only with trusted clients in a trusted Linux login. The private desktop isolates display and focus. Its processes run as you, share your files and can use your network. The local sockets trust the same user. A checkout coordinates operators and does not authenticate a remote user. Never expose the stdio server over an unauthenticated network.
+
+The extension requests debugger, activeTab, tabs, tabGroups, storage and access to all URLs. A paired client may operate websites as the signed-in user. Keep the unpacked extension directory writable only by you. Inspect updates before loading them. A browser debugging banner is expected. Personal browser tasks can operate separately from desktop Stop.
+
+Use the viewer's Stop for the affected desktop, disconnect the client, and cancel Chrome debugging or disable the extension if necessary. Stop cannot recall an already dispatched action. Revoke KDE sharing permissions in system settings. If pairing material escaped, disconnect existing clients, rotate the token in that profile and repeat enrollment. Inspect any uncertain effects before trying again.
+
+Screenshots, accessibility results and clipboard data can contain sensitive content. Screenshots are explicit requests. Delete temporary images promptly. Never submit real profiles, screenshots of personal data, tokens, cookies, login paths or unredacted logs.
+
+Report sensitive issues through GitHub's private vulnerability reporting feature when available. If unavailable, ask for a private contact in a minimal maintainer issue without describing the issue or posting sensitive details. Include affected versions, impact and a disposable reproduction privately.

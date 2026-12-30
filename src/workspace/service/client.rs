@@ -1,0 +1,142 @@
+use super::*;
+pub fn call(target: Target, args: &[&str]) -> Result<Value> {
+    if let ["pointer", reference, command] = args {
+        return invoke(target, &["pointer", reference], command.to_string());
+    }
+    if let ["screenshot", scope] = args {
+        return invoke(target, &["screenshot", scope], "file".into());
+    }
+    if let ["app", "read", reference, range] = args {
+        return invoke(target, &["read", reference], range.to_string());
+    }
+    if let [
+        "app",
+        op @ ("controls" | "focused" | "wait"),
+        id,
+        role,
+        rest @ ..,
+    ] = args
+    {
+        if rest.len() > 1
+            || role.is_empty()
+            || role.len() > 32
+            || rest.first().is_some_and(|s| s.is_empty() || s.len() > 100)
+        {
+            return Err(BAD);
+        }
+        return invoke(
+            target,
+            &["app", op],
+            json!([id, role, rest.first()]).to_string(),
+        );
+    }
+    if let [
+        op @ ("point" | "crop" | "click" | "drag" | "app" | "select" | "shortcut"),
+        reference,
+        offset,
+    ] = args
+        && (target == Target::Private || matches!(*op, "app" | "select"))
+    {
+        return invoke(target, &[op, reference], offset.to_string());
+    }
+    if let [op @ ("click" | "drag" | "hover"), reference, offset] = args
+        && target == Target::Personal
+    {
+        return invoke(target, &[op, reference], offset.to_string());
+    }
+    let mut body = String::new();
+    if matches!(args, ["type" | "insert" | "append" | "key", _]) {
+        std::io::stdin()
+            .take(65537)
+            .read_to_string(&mut body)
+            .map_err(|_| BAD)?;
+        if body.len() > 65536 {
+            return Err(BAD);
+        }
+    }
+    invoke(target, args, body)
+}
+pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
+    if body.len() > 65536 {
+        return Err(BAD);
+    }
+    let (op, arg) = match args {
+        ["app", "type" | "append" | "insert" | "select" | "shortcut"] => return Err(BAD),
+        [op @ ("new-x11" | "key" | "click" | "drag" | "hover"), arg]
+            if target == Target::Personal =>
+        {
+            (*op, *arg)
+        }
+        [op @ ("app" | "read" | "select" | "insert"), arg] if !body.is_empty() => (*op, *arg),
+        ["browser", op] if target == Target::Private && !body.is_empty() => ("browser", *op),
+        [op @ ("point" | "crop" | "click" | "drag" | "shortcut"), arg]
+            if target == Target::Private && !body.is_empty() =>
+        {
+            (*op, *arg)
+        }
+        [op @ ("focus" | "chrome")] if target == Target::Private => (*op, ""),
+        ["pointer", reference] if !body.is_empty() => ("pointer", *reference),
+        ["screenshot", scope] => ("screenshot", *scope),
+        ["screen-check"] if target == Target::Personal => ("screen-check", ""),
+        [
+            op @ ("status" | "stop" | "play" | "handback" | "reopen" | "checkout" | "release"
+            | "observe"),
+        ] => (*op, ""),
+        [op @ ("new" | "append" | "type" | "save" | "close"), arg] => (*op, *arg),
+        _ => return Err(BAD),
+    };
+    let dir = directory(target)?;
+    let operator = matches!(op, "status" | "stop" | "play" | "handback");
+    let session = if operator {
+        None
+    } else {
+        Some(Session::current().map_err(|e| ("refused", e))?)
+    };
+    let ticket = session.as_ref().map(|s| dir.join(&s.binding));
+    let proof = ticket
+        .as_ref()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .unwrap_or_default();
+    let path = if operator {
+        dir.join("operator")
+    } else {
+        dir.join(endpoint("control"))
+    };
+    let mut socket = connect(target, op, &path)?;
+    secure(&socket)?;
+    socket
+        .set_read_timeout(Some(Duration::from_secs(if operator {
+            2
+        } else if op == "browser" {
+            100
+        } else if matches!(op, "screen-check" | "screenshot" | "pointer") {
+            58
+        } else {
+            25
+        })))
+        .map_err(|_| IO)?;
+    let request = Request {
+        session,
+        proof,
+        op: if matches!(op, "handback" | "play") {
+            endpoint(op)
+        } else {
+            op.into()
+        },
+        arg: arg.into(),
+        body,
+    };
+    serde_json::to_writer(&mut socket, &request).map_err(|_| LOST)?;
+    socket.write_all(b"\n").map_err(|_| LOST)?;
+    let response = if op == "screenshot" {
+        let mut line = Vec::new();
+        BufReader::new(&socket)
+            .take(128 * 1024 * 1024)
+            .read_until(b'\n', &mut line)
+            .map_err(|_| LOST)?;
+        line
+    } else {
+        read_line(&socket)?
+    };
+    serde_json::from_slice(&response).map_err(|_| LOST)
+}

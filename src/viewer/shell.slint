@@ -1,0 +1,117 @@
+// Rendered into the viewer's existing X11 surface. Rust owns hit testing.
+component Caption inherits Text {
+    font-size: 14px;
+    color: #eaeef9;
+    vertical-alignment: center;
+    overflow: elide;
+}
+component Row inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    height: 44px;
+    name := Caption { x: 0px; text: root.label; }
+    Caption { x: name.preferred-width + 6px; width: parent.width - self.x; text: root.value; color: #9edff9; horizontal-alignment: right; }
+    Rectangle { y: parent.height - 1px; height: 1px; background: #30344a; }
+}
+component Profile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> step;
+    height: 56px;
+    Caption { x: 0px; y: 0px; width: 46%; height: 22px; text: root.label; font-weight: 600; }
+    Caption { x: parent.width * 0.46; y: 0px; width: 54%; height: 22px; text: root.value; color: #9edff9; horizontal-alignment: right; }
+    Caption { y: 22px; width: 100%; height: 32px; text: root.step; color: #bec7df; font-size: 12px; wrap: word-wrap; vertical-alignment: top; }
+}
+component Desktop inherits Rectangle {
+    in property <string> title;
+    in property <string> state;
+    in property <int> mode;
+    x: 18px; width: 320px; height: 64px; border-radius: 14px;
+    background: #242a3e;
+    Caption { x: 14px; y: 9px; height: 24px; width: 202px; text: root.title; font-weight: 650; font-size: 16px; }
+    Caption { x: 14px; y: 33px; height: 21px; width: 202px; text: root.state; color: root.mode == 2 ? #ffa6ac : #b9c4e2; font-size: 13px; }
+    play := Rectangle {
+        x: 224px; y: 12px; width: 40px; height: 40px; border-radius: 12px;
+        background: root.mode == 1 ? #54dfbc : #343c54;
+        for i in 14 : Rectangle {
+            x: 14px + i * 1px; y: 12px + i * 0.55px; width: 1px; height: 16px - i * 1.1px;
+            background: root.mode == 1 ? #102b31 : #c3cee7;
+        }
+    }
+    Rectangle {
+        x: 270px; y: 12px; width: 40px; height: 40px; border-radius: 12px;
+        background: root.mode == 2 ? #ff8999 : #343c54;
+        Rectangle { x: 13px; y: 13px; width: 14px; height: 14px; border-radius: 3px; background: root.mode == 2 ? #421d34 : #c3cee7; }
+    }
+}
+export component Controls inherits Window {
+    background: #10121d;
+    default-font-family: "Noto Sans";
+    in property <bool> mini;
+    in property <bool> expanded;
+    in property <bool> can-expand;
+    in property <bool> mine;
+    in property <bool> available;
+    in property <string> owner;
+    in property <string> personal;
+    in property <string> private-entry;
+    in property <string> personal-entry;
+    in property <string> private-step;
+    in property <string> personal-step;
+    in property <string> detail;
+    in property <string> notice;
+    in property <int> remaining;
+    in property <string> workspace;
+    in property <color> accent;
+    property <length> bar: mini ? 41px : 52px;
+    property <bool> wide: !mini && root.width >= 940px;
+    property <length> start: mini ? 49px : wide ? 144px : 51px;
+    if wide : Caption { x: 50px; y: 0px; width: 80px; height: root.bar; text: "bdesk"; font-weight: 800; font-size: 21px; }
+    if wide : Rectangle { x: 126px; y: 16px; width: 1px; height: 20px; background: #39405a; }
+    if !mini && notice != "" : Caption { x: root.start + 246px; y: 0px; width: max(0px, root.width - self.x - (root.can-expand ? 232px : 92px)); height: root.bar; text: root.notice; wrap: word-wrap; color: #ffc081; font-size: 13px; }
+    Rectangle {
+        x: root.start; y: (root.bar - 28px)/2; height: 28px;
+        width: max(0px, min(234px, root.width - root.start - (root.mini || !root.can-expand ? 92px : 232px)));
+        border-radius: 14px; background: #1d293c; clip: true;
+        Rectangle { x: 11px; y: 10px; width: 8px; height: 8px; border-radius: 4px; background: root.accent; }
+        Caption { x: 26px; width: max(0px,parent.width - 36px); text: root.owner; color: root.accent; font-weight: 600; font-size: 13px; }
+    }
+    if can-expand : Rectangle {
+        x: parent.width - 222px; width: 130px; height: 34px; y: 9px; border-radius: 10px;
+        background: root.available ? @linear-gradient(110deg,#415efd,#7951ef) : #262a3a;
+        Caption { text: root.mine ? "Hand back" : root.available ? "Take control" : "Unavailable"; font-weight: 600; horizontal-alignment: center; }
+    }
+    in property <bool> hidden-view;
+    in property <int> agent-mode;
+    in property <int> personal-mode;
+    if expanded : Rectangle {
+        x: parent.width - 42px; y: 8px; width: 36px; height: 36px;
+        border-radius: 11px; background: #423a79;
+    }
+    if expanded : Rectangle {
+        x: parent.width - self.width; y: root.bar; width: 356px; height: parent.height - self.y;
+        background: #191d2b;
+        Caption { x: 21px; y: 10px; height: 36px; text: "Control Center"; font-weight: 700; font-size: 21px; }
+        Desktop { y: 58px; title: "Agent Desktop"; state: root.hidden-view ? "Hidden" : root.owner; mode: root.agent-mode; }
+        Desktop { y: 128px; title: "Personal Desktop"; state: root.personal; mode: root.personal-mode; }
+        for label[i] in [root.mine ? "Hand back" : "Take over", root.hidden-view ? "Show" : "Hide + stop", "Compact", "Corner"] : Rectangle {
+            x: 18px + i * 81px; y: 204px; width: 77px; height: 56px;
+            background: #252e3e; border-radius: 12px;
+            Caption { y: 31px; width: 100%; height: 18px; horizontal-alignment: center;
+                text: label; font-size: 12px; color: i == 0 && !root.available ? #8790a5 : #d1d9ef; }
+        }
+        property <length> extra: clamp(self.height - 468px, 0px, 82px);
+        if extra >= 48px : Rectangle {
+            x: 21px; y: 271px; width: 314px; height: parent.extra - 4px;
+            Caption { width: 100%; height: 100%; text: root.detail; wrap: word-wrap; color: #bcc9e4; font-size: 13px; }
+        }
+        if extra < 48px : Caption { x: 21px; y: 262px; width: 314px; height: 38px; text: root.detail; wrap: word-wrap; color: #bcc9e4; font-size: 12px; }
+        if root.height >= 520px && (root.private-entry != "" || root.personal-entry != "") : Rectangle {
+            y: 301px + parent.extra; height: 112px;
+            if root.height >= 568px : Caption { x: 21px; y: -26px; height: 20px; text: "CHROME ENROLLMENT"; color: #91a0bd; font-size: 11px; letter-spacing: 1.2px; font-weight: 700; }
+            if root.private-entry != "" : Profile { x: 21px; y: 0px; width: 314px; label: "Private Chrome"; value: root.private-entry; step: root.private-step; }
+            if root.personal-entry != "" : Profile { x: 21px; y: root.private-entry == "" ? 0px : 56px; width: 314px; label: "Personal Chrome"; value: root.personal-entry; step: root.personal-step; }
+        }
+        if root.remaining > 0 : Row { x: 21px; y: parent.height - 46px; width: 314px; height: 32px; label: "Returning control in"; value: root.remaining == 1 ? "1 second" : root.remaining + " seconds"; }
+    }
+}

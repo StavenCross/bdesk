@@ -1,0 +1,160 @@
+//! Share control references across ordinary queries, waits and targeted inspection.
+use super::*;
+
+pub(in crate::workspace::agent) enum Selected {
+    Private(Surface),
+    Personal { id: String, dialog: bool },
+}
+
+impl Selected {
+    pub(super) fn dialog(&self) -> bool {
+        match self {
+            Self::Private(s) => s.dialog(),
+            Self::Personal { dialog, .. } => *dialog,
+        }
+    }
+    pub(super) fn check(
+        &self,
+        state: &DesktopState,
+        who: &Session,
+        pid: u32,
+        editor: bool,
+    ) -> Result<()> {
+        match (self, &state.backend) {
+            (Self::Private(s), Backend::Private(ws)) => {
+                if editor {
+                    s.editor(state, who, pid)?;
+                } else if !state.apps.iter().any(|a| &a.owner == who && a.pid == pid) {
+                    return Err(STALE);
+                }
+                (Surface::current(ws, pid) == Some(*s))
+                    .then_some(())
+                    .ok_or(STALE)
+            }
+            (Self::Personal { id, dialog }, Backend::Personal { seat, .. }) => {
+                (seat.active(&state.desktop, id) == Ok((pid, *dialog)))
+                    .then_some(())
+                    .ok_or(STALE)
+            }
+            _ => Err(STALE),
+        }
+    }
+}
+impl DesktopState {
+    pub(super) fn discover(
+        &mut self,
+        who: &Session,
+        op: &str,
+        arg: &str,
+        validate: impl Fn() -> Result<()>,
+    ) -> Result<Value> {
+        let filter: Option<(String, String, Option<String>)> = if arg.starts_with('[') {
+            Some(serde_json::from_str(arg).map_err(|_| ("refused", "invalid_query"))?)
+        } else {
+            None
+        };
+        let arg = filter
+            .as_ref()
+            .map_or(arg, |(target, _, _)| target.as_str());
+        let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
+        let (pid, window, controls) = wait(
+            || {
+                if let Err(e) = validate() {
+                    return Some(Err(e));
+                }
+                let (pid, window) = match &self.backend {
+                    Backend::Private(ws) => {
+                        let pid = match self.app_pid(who, arg) {
+                            Ok(pid) => pid,
+                            Err(e) => return Some(Err(e)),
+                        };
+                        if rustix::process::Pid::from_raw(pid as i32)
+                            .is_some_and(|p| crate::workspace::seat::child_exited(p) == Ok(true))
+                        {
+                            return Some(Err(GONE));
+                        }
+                        (pid, Selected::Private(Surface::current(ws, pid)?))
+                    }
+                    Backend::Personal { seat, .. } => {
+                        let (pid, dialog) = match seat.active(&self.desktop, arg) {
+                            Ok(pair) => pair,
+                            Err(_) if op == "wait" => return None,
+                            Err("no_app") => {
+                                return Some(Err(("unavailable", "accessibility_unavailable")));
+                            }
+                            Err(_) => return Some(Err(("refused", "application_not_focused"))),
+                        };
+                        (
+                            pid,
+                            Selected::Personal {
+                                id: arg.to_owned(),
+                                dialog,
+                            },
+                        )
+                    }
+                };
+                let mut controls = self
+                    .desktop
+                    .controls_on(pid, window.dialog())
+                    .ok()
+                    .filter(|c| !c.is_empty())?;
+                controls.retain(|c| {
+                    (op != "focused" || c.focused)
+                        && (op != "wait" || c.enabled)
+                        && filter.as_ref().is_none_or(|(_, role, name)| {
+                            (role == "*" || role == c.role)
+                                && name.as_ref().is_none_or(|n| n == &c.name)
+                        })
+                });
+                if op == "wait" && controls.is_empty() {
+                    return None;
+                }
+                // Startup can move focus to a GTK child during the scan.
+                // Discard that observation within the existing read deadline.
+                match window.check(self, who, pid, editor) {
+                    Err(STALE) => return None,
+                    Err(error) => return Some(Err(error)),
+                    Ok(()) => {}
+                }
+                Some(Ok((pid, window, controls)))
+            },
+            "controls_not_ready",
+        )
+        .map_err(|e| {
+            if let Backend::Private(ws) = &self.backend
+                && let Ok(pid) = self.app_pid(who, arg)
+                && Surface::status(ws, pid).0 == "background"
+            {
+                ("refused", "application_not_focused")
+            } else {
+                e
+            }
+        })??;
+        validate()?;
+        self.publish_controls(pid, window, editor, controls)
+    }
+    pub(super) fn publish_controls(
+        &mut self,
+        pid: u32,
+        window: Selected,
+        editor: bool,
+        controls: Vec<Control>,
+    ) -> Result<Value> {
+        let mut items = vec![];
+        let mut rows = vec![];
+        for control in controls {
+            let reference = nonce().map_err(|e| ("unavailable", e))?;
+            let row = json!({"ref":reference,"role":control.role,"name":control.name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
+            rows.push(row);
+            items.push((reference, control));
+        }
+        let dialog = window.dialog();
+        self.scan = Some(Scan::Controls {
+            pid,
+            window,
+            editor,
+            items,
+        });
+        Ok(json!({"controls":rows,"surface":if dialog { "dialog" } else { "window" }}))
+    }
+}

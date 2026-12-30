@@ -1,0 +1,193 @@
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -1 +1,2 @@
++// Modified for Bdesk. See the included NOTICE.
+ /**
+@@ -28,2 +29,3 @@
+ export type Selection = {
++  bdeskTarget?: string;
+   groupId?: number;
+@@ -40,2 +42,3 @@
+ export type Candidates = {
++  generation: string;
+   groups: CandidateGroup[];
+@@ -51,2 +54,3 @@
+ export type PageMessage =
++  | { type: 'requestReload' }
+   | { type: 'connectionRequested', mcpRelayUrl: string }
+--- a/src/tabPicker.ts
++++ b/src/tabPicker.ts
+@@ -1 +1,2 @@
++// Modified for Bdesk. See the included NOTICE.
+ /**
+@@ -28,2 +29,4 @@
+ export class TabPicker {
++  // Bdesk references expire with this worker, including after Chrome restarts.
++  private readonly _generation = crypto.randomUUID().replaceAll("-", "");
+   private _registry: TabRegistry;
+@@ -40,2 +43,3 @@
+     return {
++      generation: this._generation,
+       // A group is taken as a whole, so all its tabs must be free.
+@@ -59,2 +63,12 @@
+   private async _selectedTabs(selection: Selection, session: ClientSession, connectTabId: number): Promise<chrome.tabs.Tab[]> {
++    if (selection.bdeskTarget !== undefined) {
++      const [generation, , tabId] = selection.bdeskTarget.split('.');
++      if (generation !== this._generation || !/^\d+$/.test(tabId))
++        throw Error('Stale Bdesk selection');
++      const tab = await chrome.tabs.get(Number(tabId));
++      if (tab.incognito || tab.url?.startsWith('chrome-extension:') || !this._registry.isFree(tab.id!) || !isDebuggableUrl(tab.url)
++          || selection.bdeskTarget !== [generation, tab.windowId, tab.id].join('.'))
++        throw Error('Bdesk target changed');
++      return [tab];
++    }
+     if (selection.groupId !== undefined) {
+--- a/src/ui/connect.tsx
++++ b/src/ui/connect.tsx
+@@ -1 +1,2 @@
++// Modified for Bdesk. See the included NOTICE.
+ /**
+@@ -85,2 +86,6 @@
+     const response = await chrome.runtime.sendMessage<PageMessage>({ type: 'connect', options, selection }).catch(e => ({ error: String(e) }));
++    if (selection.bdeskTarget !== undefined && !response?.success) {
++      window.close();
++      return;
++    }
+     if (response?.success)
+@@ -121,2 +126,37 @@
+       let selection: Selection = {};
++      // Bdesk only handles requests after the normal Playwright pairing check.
++      const request = params.get('bdesk');
++      if (request?.startsWith('list:')) {
++        if (request === 'list:reload') {
++          const socket = new WebSocket(relayUrl!);
++          socket.onclose = () => window.close();
++          socket.onopen = async () => {
++            const reply = await chrome.runtime.sendMessage<PageMessage>({ type: 'requestReload' });
++            socket.send(JSON.stringify({ reload: reply.reload }));
++          };
++          return;
++        }
++        const offset = Number(request.slice(5));
++        const { tabs, generation }: Candidates = await chrome.runtime.sendMessage<PageMessage>({ type: 'getCandidates' });
++        const windows = await chrome.windows.getAll({windowTypes: ['normal']});
++        const connector = await chrome.tabs.getCurrent();
++        const eligible = tabs.filter(t => !t.incognito && !t.url?.startsWith('chrome-extension:') && windows.some(w => w.id === t.windowId));
++        const rows = eligible.slice(offset, offset + 12).map(t => {
++          const win = windows.find(w => w.id === t.windowId)!;
++          return { target: [generation, t.windowId, t.id].join('.'), window: t.windowId,
++            state: win.state, title: t.title?.slice(0, 100),
++            index: t.index - Number(connector?.windowId === t.windowId && connector.index < t.index),
++            site: URL.canParse(t.url ?? '') ? new URL(t.url!).hostname.slice(0, 100) : '' };
++        });
++        const next = offset + rows.length;
++        const manifest = chrome.runtime.getManifest();
++        const socket = new WebSocket(relayUrl!);
++        socket.onclose = () => window.close();
++        socket.onopen = () => socket.send(JSON.stringify({extension_build: manifest.version_name ?? manifest.version, tabs: rows, next: next < eligible.length ? String(next) : null}));
++        return;
++      }
++      if (request !== null) {
++        await connect({ bdeskTarget: request });
++        return;
++      }
+       const title = options.tabGroup?.title;
+--- a/src/clientSession.ts
++++ b/src/clientSession.ts
+@@ -1 +1,2 @@
++// Modified for Bdesk. See the included NOTICE.
+ /**
+@@ -49,2 +50,4 @@
+   private _autoAttach = false;
++  // Track explicit placement only. A popup may be claimed after the selected tab.
++  private _placementTab?: number;
+   private _lastSessionId = 0;
+@@ -72,2 +75,3 @@
+   didInitialize(): void {
++    this._placementTab = this._registry.tabIdsOf(this)[0];
+     this._didInitialize();
+@@ -125,3 +129,3 @@
+         this._autoAttach = true;
+-        await Promise.all([...this._attachableTabIds].map(tabId => this._attach(tabId).catch(() => {})));
++        await Promise.all([...this._attachableTabIds].map(tabId => this._attach(tabId)));
+         return {};
+@@ -149,9 +153,9 @@
+     const properties = { url, active: !this.options.background && !background };
+-    const windowId = await this._windowOfLastTab();
+-    // The window can close before Chrome makes the tab.
+-    const tab = await chrome.tabs.create({ ...properties, windowId }).catch(error => {
+-      if (windowId === undefined || !error.message.includes('No window with id:'))
+-        throw error;
+-      return chrome.tabs.create(properties);
+-    });
++    const windowId = await this._windowOfSelectedTab();
++    // Never redirect a sibling into the focused window after its parent disappears.
++    if (windowId === undefined)
++      throw Error("No connected window");
++    const tab = await chrome.tabs.create({ ...properties, windowId });
++    if (tab.windowId !== windowId)
++      throw Error("Window changed during creation");
+     if (this._channel.closed)
+@@ -162,2 +166,3 @@
+     const target = await this._attach(tab.id!);
++    this._placementTab = tab.id!;
+     return { targetId: target.targetInfo.targetId };
+@@ -166,4 +171,6 @@
+   // The user can move a tab or its group to another window, so Chrome tells where the tab is now.
+-  private async _windowOfLastTab(): Promise<number | undefined> {
+-    const tabId = this._registry.tabIdsOf(this).at(-1);
++  private async _windowOfSelectedTab(): Promise<number | undefined> {
++    const tabId = this._placementTab;
++    if (tabId === undefined || !this._targets.has(tabId))
++      return undefined;
+     // The tab can be closed already.
+--- a/src/connectionBroker.ts
++++ b/src/connectionBroker.ts
+@@ -1 +1,2 @@
++// Modified for Bdesk. See the included NOTICE.
+ /**
+@@ -36,2 +37,4 @@
+   private _sessions = new Map<number, ClientSession>();
++  private _reloadTab?: number;
++  private _opening = 0;
+   private _lastSessionId = 0;
+@@ -48,2 +51,9 @@
+       this._didChangeActivity();
++      // Close the one-shot relay tab before unloading its extension context.
++      if (this._reloadTab === tabId) {
++        this._reloadTab = undefined;
++        if (!this._sessions.size && !this._opening && !this._relayUrls.size)
++          chrome.runtime.reload();
++        return;
++      }
+       if (relayUrl)
+@@ -59,2 +69,9 @@
+
++  requestReload(tab: number): string {
++    if (this._sessions.size || this._opening || this._relayUrls.size !== 1 || !this._relayUrls.has(tab))
++      return 'busy';
++    this._reloadTab = tab;
++    return 'requested';
++  }
++
+   async request(connectTabId: number, relayUrl: string): Promise<void> {
+@@ -74,3 +91,5 @@
+
++    ++this._opening;
+     const channel = await Channel.open(relayUrl).catch(error => {
++      --this._opening;
+       this._didChangeActivity();
+@@ -78,2 +97,3 @@
+     });
++    --this._opening;
+     // A version 3 client speaks CDP. For a version 2 client, a layer changes its chrome.* protocol into CDP.
+--- a/src/background.ts
++++ b/src/background.ts
+@@ -1 +1,2 @@
++// Modified for Bdesk. See the included NOTICE.
+ /**
+@@ -65,2 +66,4 @@
+         return await this._broker.request(senderTabId!, message.mcpRelayUrl);
++      case 'requestReload':
++        return { reload: this._broker.requestReload(senderTabId!) };
+       case 'getCandidates':

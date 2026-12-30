@@ -1,0 +1,136 @@
+//! Describe a failed public operation without copying arguments or provider output.
+use serde_json::{Value, json};
+
+pub const LOGIN: &str = "Reopen the client from the graphical login and run bdesk health.";
+
+pub fn missing_pairing(private: bool) -> &'static str {
+    if private {
+        "Check keyring, then run bdesk private browser enroll"
+    } else {
+        "Check keyring, then run bdesk browser enroll"
+    }
+}
+
+pub fn explain(mut answer: Value, words: &[&str]) -> Value {
+    let Some(code) = answer["code"].as_str() else {
+        return answer;
+    };
+    let (target, verb) = match words {
+        ["personal", "app", rest @ ..] => ("personal", rest.first()),
+        ["private", "app", rest @ ..] => ("private", rest.first()),
+        ["private", "browser", rest @ ..] => ("private_browser", rest.first()),
+        ["browser", rest @ ..] => ("personal_browser", rest.first()),
+        ["private", rest @ ..] => ("private", rest.first()),
+        ["personal", rest @ ..] => ("personal", rest.first()),
+        ["view"] => ("private", Some(&"view")),
+        ["tray"] => ("client", Some(&"tray")),
+        _ => ("client", None),
+    };
+    // The verb position can itself contain pasted text. Never echo it verbatim.
+    let operation = verb
+        .copied()
+        .filter(|op| {
+            matches!(
+                *op,
+                "status"
+                    | "checkout"
+                    | "release"
+                    | "chrome"
+                    | "focus"
+                    | "observe"
+                    | "new"
+                    | "new-x11"
+                    | "launch"
+                    | "window"
+                    | "inspect"
+                    | "find"
+                    | "controls"
+                    | "focused"
+                    | "wait"
+                    | "press"
+                    | "hover"
+                    | "list"
+                    | "drag"
+                    | "click"
+                    | "double-click"
+                    | "right-click"
+                    | "scroll-up"
+                    | "scroll-down"
+                    | "key"
+                    | "type"
+                    | "shortcut"
+                    | "select"
+                    | "insert"
+                    | "append"
+                    | "save"
+                    | "close"
+                    | "reopen"
+                    | "point"
+                    | "crop"
+                    | "stop"
+                    | "handback"
+                    | "probe"
+                    | "open"
+                    | "attach"
+                    | "navigate"
+                    | "new_tab"
+                    | "new-tab"
+                    | "read"
+                    | "fields"
+                    | "tools"
+                    | "describe"
+                    | "call"
+                    | "links"
+                    | "tabs"
+                    | "windows"
+                    | "reload-extension"
+                    | "reload_extension"
+                    | "fill"
+                    | "check"
+                    | "enroll"
+                    | "view"
+                    | "tray"
+                    | "serve"
+            )
+        })
+        .unwrap_or("command");
+    let (actor, next, effect) = if code == "enrollment_unconfirmed" {
+        (
+            "operator",
+            "Check this profile with health before retrying. Storage may have changed.",
+            "possible",
+        )
+    } else if answer["status"] == "unknown" {
+        (
+            "agent",
+            "Do not repeat the action. Inspect the target and confirm its state first.",
+            "possible",
+        )
+    } else if answer["status"] == "refused"
+        && code == "missing_press"
+        && matches!(words, ["private", "app", "press", ..])
+    {
+        (
+            "agent",
+            "No press action was available. Observe controls again. To click the control, use click with the new reference and inspect the result.",
+            "blocked",
+        )
+    } else if code == "pairing_missing" {
+        (
+            "operator",
+            missing_pairing(target == "private_browser"),
+            "blocked",
+        )
+    } else {
+        recovery(code, target)
+    };
+    answer["recovery"] =
+        json!({ "target":target,"operation":operation,"actor":actor,"next":next,"effect":effect });
+    answer
+}
+
+mod recovery;
+use recovery::recovery;
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,95 @@
+# Credentials and secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+secrets/
+credentials/
+
+# Private evidence and source transcripts
+private/
+evidence/
+*.jsonl
+sessions/
+
+# Receipts, backups and live state
+receipts/
+backups/
+state/
+live/
+profiles/
+config/local.*
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+
+# Logs
+logs/
+*.log
+
+# Local builds and captures
+.venv/
+__pycache__/
+.pytest_cache/
+build/
+dist/
+captures/
+
+# Rust build output. Track Cargo.lock for release reproducibility.
+target/
+*.profraw
+*.profdata
+.cargo/credentials
+.cargo/credentials.toml
+node_modules/
+
+# Local developer settings and runtime data
+.direnv/
+.envrc
+.idea/
+.vscode/
+.local/
+.cache/
+.local-config/
+*.local.toml
+*.local.json
+*.sqlite*
+*.db-*
+*.sock
+*.pid
+*.dmp
+*.core
+
+# Private browser, desktop and test artifacts
+.playwright*/
+browser-data/
+user-data-dir/
+storageState*.json
+auth*.json
+cookies*.json
+*token*.json
+*.pfx
+*.kdbx
+*.keyring
+screenshots/
+recordings/
+traces/
+downloads/
+artifacts/
+*.har
+*.webm
+*.mp4
+*.zip
+*.tar.*
+
+# Generated unpacked development extension
+/provider/extension/
+
+# Workstation-only development and operator records
+/local-docs/
+/local-tests/
+AGENTS.md
+
+/target

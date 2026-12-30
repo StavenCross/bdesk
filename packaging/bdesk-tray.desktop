@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Bdesk tray
+Comment=Open the Bdesk viewer from the system tray
+Exec=bdesk tray
+TryExec=bdesk
+Icon=bdesk
+Terminal=false
+Categories=Utility;
+StartupNotify=false

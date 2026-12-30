@@ -1,0 +1,120 @@
+//! A KWin window ID is a location, never an input grant. Resolve it again
+//! before using an accessibility reference from the selected process.
+use super::*;
+
+impl Seat {
+    pub(super) fn details(&self, id: &str) -> Check<(u32, String)> {
+        let (pid, caption, minimized) = self.primary_window(id)?;
+        if minimized {
+            return Err("unsafe_window");
+        }
+        Ok((pid, caption))
+    }
+
+    // Discovery and explicit activation also need minimized windows. All
+    // accessibility and directed input still go through visible details.
+    fn primary_window(&self, id: &str) -> Check<(u32, String, bool)> {
+        let info: Props = Proxy::new(&self.bus, "org.kde.KWin", "/KWin", "org.kde.KWin")
+            .map_err(|_| "kwin")?
+            .call("getWindowInfo", &(id,))
+            .map_err(|_| "window")?;
+        let coord =
+            |key: &str| f64::try_from(info.get(key).ok_or("geometry")?).map_err(|_| "coord");
+        let minimized = info
+            .get("minimized")
+            .and_then(|p| bool::try_from(p).ok())
+            .ok_or("unsafe_window")?;
+        if !contains(
+            &self.layout[0],
+            [coord("x")?, coord("y")?, coord("width")?, coord("height")?],
+        ) {
+            return Err("unsafe_window");
+        }
+        let pid = info
+            .get("pid")
+            .and_then(|p| i32::try_from(p).ok())
+            .filter(|p| *p > 0)
+            .ok_or("unsafe_window")?;
+        let caption = info
+            .get("caption")
+            .and_then(|p| <&str>::try_from(p).ok())
+            .ok_or("unsafe_window")?;
+        Ok((pid as u32, caption.to_owned(), minimized))
+    }
+
+    // Return a visible screen rectangle relative to the checked primary.
+    pub fn region(&self, id: &str) -> Check<[i32; 4]> {
+        self.details(id)?;
+        let monitor = self.monitor()?;
+        let info: Props = Proxy::new(&self.bus, "org.kde.KWin", "/KWin", "org.kde.KWin")
+            .map_err(|_| "kwin")?
+            .call("getWindowInfo", &(id,))
+            .map_err(|_| "window")?;
+        let coord = |key: &str| {
+            f64::try_from(info.get(key).ok_or("geometry")?)
+                .map(|n| n as i32)
+                .map_err(|_| "coord")
+        };
+        Ok([
+            coord("x")? - monitor.position.0,
+            coord("y")? - monitor.position.1,
+            coord("width")?,
+            coord("height")?,
+        ])
+    }
+
+    pub fn find(&self, query: &str) -> Check<Value> {
+        if query.trim().is_empty() || query.len() > 100 || query.chars().any(char::is_control) {
+            return Err("invalid_query");
+        }
+        let mut windows = Vec::new();
+        let hits = self.matches(query)?;
+        let mut truncated = hits.len() > 32;
+        for hit in hits.iter().take(32) {
+            let Some(id) = hit.0.strip_prefix("0_") else {
+                continue;
+            };
+            let Ok((_, caption, minimized)) = self.primary_window(id) else {
+                continue;
+            };
+            if windows.len() == 10 {
+                truncated = true;
+                break;
+            }
+            windows.push(json!({"ref":id,"minimized":minimized,"title":caption.chars().take(100).collect::<String>()}));
+        }
+        self.check()?;
+        Ok(json!({"windows":windows,"truncated":truncated}))
+    }
+
+    /// Only invoke the switch-window action returned by this compositor.
+    pub fn focus(&self, id: &str, ready: impl FnOnce() -> Check<()>) -> Check<()> {
+        let (_, caption, _) = self
+            .primary_window(id)
+            .map_err(|_| "application_unavailable")?;
+        let action = format!("0_{id}");
+        if caption.is_empty() || !self.matches(&caption)?.iter().any(|h| h.0 == action) {
+            return Err("application_unavailable");
+        }
+        let runner = self.runner()?;
+        self.monitor()?;
+        ready()?;
+        runner
+            .call("Run", &(action, ""))
+            .map_err(|_| "focus_unverified")
+    }
+
+    pub fn active(&self, desktop: &bdesk::accessibility::Desktop, id: &str) -> Check<(u32, bool)> {
+        let (pid, caption) = self.details(id)?;
+        let (name, dialog) = desktop.active_surface(pid)?;
+        // KWin collapses spaces that Qt exposes around the modified marker.
+        // Compare the complete title, and still require the same process and ID.
+        if name.trim().is_empty()
+            || !caption.split_whitespace().eq(name.split_whitespace())
+            || self.window(pid, &caption)? != id
+        {
+            return Err("application_not_focused");
+        }
+        Ok((pid, dialog))
+    }
+}

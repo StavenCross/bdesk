@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Bdesk
+Comment=View the shared workspace and take over desktop control
+Exec=bdesk view
+TryExec=bdesk
+Icon=bdesk
+StartupWMClass=Bdesk
+Terminal=false
+Categories=Utility;
+StartupNotify=false

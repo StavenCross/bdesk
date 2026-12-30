@@ -1,0 +1,66 @@
+--- a/node_modules/playwright-core/lib/coreBundle.js
++++ b/node_modules/playwright-core/lib/coreBundle.js
+@@ -45581,3 +45581,3 @@
+     init_fileUtils();
+-    playwrightExtensionId = "mmlmfjhmonkocbjadbfplnigmagldckm";
++    playwrightExtensionId = "ffcdcoejebchammgfdpdggohegpblanj";
+     playwrightExtensionInstallUrl = `https://chromewebstore.google.com/detail/playwright-extension/${playwrightExtensionId}`;
+@@ -45631,2 +45631,3 @@
+   url3.searchParams.set("mcpRelayUrl", endpoint);
++  if (token && process.env.BDESK_CHROME_REQUEST) url3.searchParams.set("bdesk", process.env.BDESK_CHROME_REQUEST);
+   url3.searchParams.set("client", JSON.stringify({ name: clientName }));
+@@ -45705,2 +45706,21 @@
+           onConnection: (request2, url3, ws4) => {
++            // Bdesk discovery returns one notification over the paired loopback relay.
++            if (process.env.BDESK_CHROME_REQUEST?.startsWith("list:")) {
++              if (request2.headers.origin !== "chrome-extension://" + playwrightExtensionId) {
++                ws4.close();
++                return;
++              }
++              ws4.once("message", data => {
++                try {
++                  if (data.length > 14000) throw Error("Inventory oversized");
++                  const params = JSON.parse(data.toString());
++                  process.stdout.write(JSON.stringify({jsonrpc:"2.0", method:"notifications/bdesk/windows", params}) + "\n");
++                } catch { ws4.close(1003);
++                } finally {
++                  ws4.close();
++                  this.stop();
++                }
++              });
++              return;
++            }
+             if (this.transport.isDone())
+@@ -68936,2 +68956,10 @@
+         await this.ensureBrowserContext();
++        if (this.config.extension) {
++          // Bdesk never substitutes a blank page or another tab after target loss.
++          const selected = this._currentTab;
++          if (!selected || selected.crashed) throw new Error("No open pages available.");
++          await selected.waitForInitialized();
++          if (selected !== this._currentTab || selected.crashed) throw new Error("No open pages available.");
++          return selected;
++        }
+         const crashed = this._currentTab?.crashed;
+@@ -68953,2 +68981,3 @@
+         const tab2 = index === void 0 ? this._currentTab : this._tabs[index];
++        if (this.config.extension && tab2?.crashed) throw new Error("No open pages available.");
+         if (!tab2)
+@@ -69090,3 +69119,3 @@
+         this._tabs.push(tab2);
+-        if (!this._currentTab)
++        if (!this._currentTab && !this._bdeskLost)
+           this._setCurrentTab(tab2);
+@@ -69104,2 +69133,7 @@
+           this._closedCurrentTabUrls.push(tab2.page.url());
++        if (this.config.extension) {
++          this._bdeskLost = true;
++          this._setCurrentTab(void 0);
++          return;
++        }
+         this._setCurrentTab(this._tabs[Math.min(index, this._tabs.length - 1)]);
+@@ -74876,3 +74910,3 @@
+     import_path58 = __toESM(require("path"));
+-    playwrightExtensionId2 = "mmlmfjhmonkocbjadbfplnigmagldckm";
++    playwrightExtensionId2 = "ffcdcoejebchammgfdpdggohegpblanj";
+     playwrightExtensionInstallUrl2 = `https://chromewebstore.google.com/detail/playwright-extension/${playwrightExtensionId2}`;
