@@ -23,6 +23,7 @@ impl Tool {
     }
     fn optional_argument(&self) -> Option<(&'static str, usize)> {
         match self.0 {
+            "plugin_list" => Some(("app", 180)),
             "browser_links" | "browser_tabs" | "browser_windows" => Some(("cursor", 80)),
             "browser_attach" => Some(("url", 2048)),
             _ => None,
@@ -36,7 +37,7 @@ impl Tool {
         for key in self.2 {
             fields[*key] = json!({"type":"string","minLength":usize::from(!self.allows_empty(key))})
         }
-        if self.0 == "browser_call" {
+        if matches!(self.0, "browser_call" | "plugin_call") {
             fields["arguments"] = json!({"type":"object"});
         }
         if self.app() {
@@ -122,6 +123,9 @@ impl Tool {
             name if private_browser => {
                 crate::browser::task::invoke_private(name.strip_prefix("browser_")?, &values)
             }
+            "plugin_list" => crate::plugin::list(values.first().copied()),
+            "plugin_describe" => crate::plugin::describe(values[0]),
+            "plugin_call" => crate::plugin::call(values[0], values[1], &args["arguments"]),
             "health" => Ok(crate::health::report()),
             "personal_probe" => crate::personal::probe(),
             "browser_check" => crate::browser::check(),
@@ -161,25 +165,10 @@ impl Tool {
                 },
             );
         }
-        if self.0.ends_with("_screenshot") && answer["status"] == "verified" {
-            let image = answer["data"].as_object_mut()?.remove("png")?;
-            return Some(
-                json!({"content":[{"type":"text","text":answer["data"].to_string()},{"type":"image","mimeType":"image/png","data":image}],"isError":false}),
-            );
-        }
-        if self.0 == "private_crop"
-            && answer["status"] == "verified"
-            && answer["data"]["png"].is_string()
-        {
-            return Some(
-                json!({"content":[{"type":"image","mimeType":"image/png","data":answer["data"]["png"].take()}],"isError":false}),
-            );
-        }
-        Some(
-            json!({"content":[{"type":"text","text":answer.to_string()}],"isError":answer["status"]!="verified"}),
-        )
+        Self::format_response(self.0, answer)
     }
 }
+mod response;
 #[derive(Default, PartialEq)]
 enum Phase {
     #[default]
