@@ -11,13 +11,13 @@ impl Selected {
         &self,
         desktop: &bdesk::accessibility::Desktop,
         pid: u32,
-    ) -> std::result::Result<Vec<Control>, &'static str> {
-        match self {
-            Self::Private(_, true) | Self::Personal { web: true, .. } => {
-                desktop.web_controls(pid, self.dialog())
-            }
-            _ => desktop.controls_on(pid, self.dialog()),
-        }
+        start: i32,
+    ) -> std::result::Result<bdesk::accessibility::ControlPage, &'static str> {
+        let web = matches!(
+            self,
+            Self::Private(_, true) | Self::Personal { web: true, .. }
+        );
+        desktop.control_page(pid, self.dialog(), web, start)
     }
     pub(super) fn dialog(&self) -> bool {
         match self {
@@ -63,17 +63,19 @@ impl DesktopState {
         arg: &str,
         validate: impl Fn() -> Result<()>,
     ) -> Result<Value> {
-        let filter: Option<(String, String, Option<String>)> = if arg.starts_with('[') {
+        #[derive(serde::Deserialize)]
+        struct Query(String, String, Option<String>, #[serde(default)] String);
+        let filter: Option<Query> = if arg.starts_with('[') {
             Some(serde_json::from_str(arg).map_err(|_| ("refused", "invalid_query"))?)
         } else {
             None
         };
-        let arg = filter
-            .as_ref()
-            .map_or(arg, |(target, _, _)| target.as_str());
+        let arg = filter.as_ref().map_or(arg, |q| q.0.as_str());
+        let (start, offset) = page_offset(filter.as_ref().map_or("0", |q| q.3.as_str()))
+            .ok_or(("refused", "invalid_offset"))?;
         let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
         let mut reason = None;
-        let (pid, window, controls, partial) = wait(
+        let (pid, window, controls, partial, more_children) = wait(
             || {
                 if let Err(e) = validate() {
                     return Some(Err(e));
@@ -116,19 +118,23 @@ impl DesktopState {
                         )
                     }
                 };
-                let result = window.scan(&self.desktop, pid);
+                let result = window.scan(&self.desktop, pid, start);
                 reason = match &result {
-                    Ok(v) if v.is_empty() => Some("no_visible_controls"),
+                    Ok(v) if v.controls.is_empty() => Some("no_visible_controls"),
                     Err("no_app") => Some("accessibility_unavailable"),
                     Err(e) => Some(*e),
                     _ => None,
                 };
-                let mut controls = result.ok().filter(|v| !v.is_empty())?;
-                let incomplete = controls.iter().any(|c| c.truncated);
-                let partial = filter_rows(&mut controls, incomplete, |c| {
+                let page = result
+                    .ok()
+                    .filter(|v| start > 0 || v.more_children || !v.controls.is_empty())?;
+                let more_children = page.more_children;
+                let mut controls = page.controls;
+                let incomplete = more_children || controls.iter().any(|c| c.truncated);
+                let partial = filter_rows(&mut controls, incomplete, offset, |c| {
                     (op != "focused" || c.focused)
                         && (op != "wait" || c.enabled)
-                        && filter.as_ref().is_none_or(|(_, role, name)| {
+                        && filter.as_ref().is_none_or(|Query(_, role, name, _)| {
                             (role == "*" || role == c.role)
                                 && name.as_ref().is_none_or(|n| n == &c.name)
                         })
@@ -146,7 +152,7 @@ impl DesktopState {
                     Err(error) => return Some(Err(error)),
                     Ok(()) => {}
                 }
-                Some(Ok((pid, window, controls, partial)))
+                Some(Ok((pid, window, controls, partial, more_children)))
             },
             "controls_not_ready",
         )
@@ -163,7 +169,17 @@ impl DesktopState {
             }
         })??;
         validate()?;
+        let more = controls.len() > 64;
         let mut reply = self.publish_controls(pid, window, editor, controls)?;
+        if more {
+            reply["next_offset"] = json!(if start == 0 {
+                (offset + 64).to_string()
+            } else {
+                format!("{start}:{}", offset + 64)
+            });
+        } else if more_children {
+            reply["next_offset"] = json!(format!("{}:0", start.saturating_add(64)));
+        }
         if partial {
             reply["truncated"] = json!(true);
         }
@@ -211,14 +227,46 @@ impl DesktopState {
 }
 
 // Nonempty matches already carry the truncation flag into publish_controls.
-fn filter_rows<T>(rows: &mut Vec<T>, incomplete: bool, keep: impl FnMut(&T) -> bool) -> bool {
+fn filter_rows<T>(
+    rows: &mut Vec<T>,
+    incomplete: bool,
+    offset: usize,
+    keep: impl FnMut(&T) -> bool,
+) -> bool {
     rows.retain(keep);
+    rows.drain(..offset.min(rows.len()));
     incomplete && rows.is_empty()
 }
 
 #[test]
 fn filtered_empty_result_keeps_the_scan_limit() {
     let mut rows: Vec<_> = (0..64).collect();
-    let partial = filter_rows(&mut rows, true, |n| *n == 64);
+    let partial = filter_rows(&mut rows, true, 0, |n| *n == 64);
     assert!(rows.is_empty() && partial);
+}
+
+#[test]
+fn pages_follow_matching_rows_and_rescan_after_shrink() {
+    let mut rows: Vec<_> = (0..140).collect();
+    assert!(!filter_rows(&mut rows, false, 64, |n| n % 2 == 1));
+    assert_eq!(rows, [129, 131, 133, 135, 137, 139]);
+    assert!(filter_rows(&mut rows, true, 64, |_| true));
+    assert!(rows.is_empty());
+}
+
+// The first number in a compound offset selects a slice of large containers.
+// The second skips matches in that slice, after applying the original filters.
+fn page_offset(value: &str) -> Option<(i32, usize)> {
+    let (start, skip) = value.split_once(':').unwrap_or(("0", value));
+    let start = start.parse::<i32>().ok()?;
+    (start >= 0).then_some((start, skip.parse().ok()?))
+}
+
+#[test]
+fn offsets_reject_bad_indices() {
+    assert_eq!(page_offset("64"), Some((0, 64)));
+    assert_eq!(page_offset("128:64"), Some((128, 64)));
+    for bad in ["-1:0", "64:", "x", "64:0:1", "2147483648:0"] {
+        assert_eq!(page_offset(bad), None);
+    }
 }

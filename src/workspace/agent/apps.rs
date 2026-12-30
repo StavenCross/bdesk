@@ -249,8 +249,9 @@ impl DesktopState {
                         || {
                             check().ok()?;
                             window
-                                .scan(&self.desktop, pid)
+                                .scan(&self.desktop, pid, target.child_start)
                                 .ok()?
+                                .controls
                                 .into_iter()
                                 .find(|c| c.same_control(&target) && c.checked != target.checked)
                                 .map(|c| c.checked)

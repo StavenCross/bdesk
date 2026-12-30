@@ -1,0 +1,137 @@
+//! Each page observes the current focused frame. No tree survives the query.
+use super::*;
+pub struct ControlPage {
+    pub controls: Vec<Control>,
+    pub more_children: bool,
+}
+
+impl Desktop {
+    pub fn controls(&self, pid: u32) -> Result<Vec<Control>> {
+        self.controls_on(pid, false)
+    }
+    pub fn controls_on(&self, pid: u32, dialog: bool) -> Result<Vec<Control>> {
+        Ok(self.control_page(pid, dialog, false, 0)?.controls)
+    }
+    pub fn web_controls(&self, pid: u32, dialog: bool) -> Result<Vec<Control>> {
+        Ok(self.control_page(pid, dialog, true, 0)?.controls)
+    }
+    pub fn control_page(
+        &self,
+        pid: u32,
+        dialog: bool,
+        web: bool,
+        child_start: i32,
+    ) -> Result<ControlPage> {
+        if child_start < 0 {
+            return Err("invalid_offset");
+        }
+        let mut more_children = false;
+        let window = self.active_frame(pid, web)?;
+        // AT-SPI alert, dialog and file chooser must agree with the native surface.
+        if matches!(role(&self.interface(&window, API)?)?, 2 | 16 | 19) != dialog {
+            return Err("surface_changed");
+        }
+        let mut todo = VecDeque::from([(window.clone(), None, false, false)]);
+        let mut found: Vec<Control> = Vec::new();
+        let mut truncated = false;
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        // Web documents may be larger than a native dialog. Preserve
+        // results within a fixed budget and disclose partial searches.
+        let limit = if web { 1024 } else { 512 };
+        for _ in 0..limit {
+            if std::time::Instant::now() > deadline {
+                break;
+            }
+            let Some((node, parent, inside, in_batch)) = todo.pop_front() else {
+                break;
+            };
+            if node.0 != window.0 {
+                return Err("different_app");
+            }
+            let element = self.interface(&node, API)?;
+            let r = role(&element)?;
+            if matches!(r, 40 | 82 | 92..=94 | 96) || (r == 95 && !web) {
+                continue;
+            }
+            let state = flags(&element)?;
+            if state & VISIBLE != VISIBLE {
+                continue;
+            }
+            let inside = inside || r == 95;
+            if (child_start == 0 || in_batch)
+                && inside == web
+                && let Some(role) = semantic_role(r, state)
+            {
+                let name = self.control_name(&node, role)?;
+                if (matches!(
+                    role,
+                    "entry"
+                        | "text"
+                        | "table row"
+                        | "table cell"
+                        | "slider"
+                        | "spin button"
+                        | "combo box"
+                        | "tree item"
+                        | "list item"
+                ) || !name.is_empty())
+                    && name.len() <= 100
+                    && !name.chars().any(char::is_control)
+                {
+                    found.push(Control {
+                        object: node.clone(),
+                        window: window.clone(),
+                        parent,
+                        source: None,
+                        web,
+                        child_start,
+                        truncated: false,
+                        selected: (state & (1 << 22) != 0).then_some(state & (1 << 23) != 0),
+                        expanded: (state & (1 << 9) != 0).then_some(state & (1 << 10) != 0),
+                        role,
+                        name,
+                        enabled: state & ENABLED != 0,
+                        checked: state & (1 << 4) != 0,
+                        focused: state & (1 << 12) != 0,
+                    });
+                }
+            }
+            if !matches!(r, 61 | 79) {
+                let mut in_batch = in_batch;
+                let nodes = if web || matches!(r, 31 | 55 | 65 | 66 | 98) {
+                    let start = if in_batch { 0 } else { child_start };
+                    let (nodes, more, large) = collection::batch(self, &node, 64, start)?;
+                    more_children |= !in_batch && more;
+                    in_batch |= large;
+                    truncated |= more;
+                    nodes
+                } else {
+                    children(&element)?
+                };
+                todo.extend(
+                    nodes
+                        .into_iter()
+                        .map(|child| (child, Some(node.clone()), inside, in_batch)),
+                );
+            }
+        }
+        if !todo.is_empty() {
+            if found.is_empty() && !more_children {
+                return Err("traversal_limit");
+            }
+            truncated = true;
+        }
+        if self.active_frame(pid, web)? != window {
+            return Err("window_changed");
+        }
+        if truncated {
+            for c in &mut found {
+                c.truncated = true;
+            }
+        }
+        Ok(ControlPage {
+            controls: found,
+            more_children,
+        })
+    }
+}

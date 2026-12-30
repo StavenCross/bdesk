@@ -77,6 +77,7 @@ impl Desktop {
                 checked: false,
                 focused: false,
                 web: c.web,
+                child_start: c.child_start,
                 truncated,
             });
         }

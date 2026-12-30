@@ -13,22 +13,29 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
         "app",
         op @ ("controls" | "focused" | "wait" | "web"),
         id,
-        role,
-        rest @ ..,
+        filters @ ..,
     ] = args
+        && !filters.is_empty()
     {
-        if rest.len() > 1
+        let (filters, offset) = match filters {
+            [rest @ .., "--offset", n] => (rest, Some(n)),
+            ["--offset"] => return Err(BAD),
+            _ => (filters, None),
+        };
+        let role = filters.first().copied().unwrap_or("*");
+        let name = filters.get(1);
+        if filters.len() > 2
             || role.is_empty()
             || role.len() > 32
-            || rest.first().is_some_and(|s| s.is_empty() || s.len() > 100)
+            || name.is_some_and(|s| s.is_empty() || s.len() > 100)
         {
             return Err(BAD);
         }
-        return invoke(
-            target,
-            &["app", op],
-            json!([id, role, rest.first()]).to_string(),
-        );
+        let query = match offset {
+            Some(n) => json!([id, role, name, n]),
+            None => json!([id, role, name]),
+        };
+        return invoke(target, &["app", op], query.to_string());
     }
     if let [
         op @ ("point" | "crop" | "click" | "drag" | "app" | "select" | "shortcut"),

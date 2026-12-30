@@ -11,7 +11,7 @@ fn bounded_native_collections() {
     let file = ws.dir.path().join("example.ui");
     let xml = include_str!("collections.ui");
     let rows = (0..640)
-        .map(|_| r#"<row><col id="0">Example</col></row>"#)
+        .map(|i| format!(r#"<row><col id="0">Example {i}</col></row>"#))
         .collect::<String>();
     fs::write(&file, xml.replace("</data>", &format!("{rows}</data>"))).unwrap();
     let mut command = ws.command("/usr/bin/gtk-builder-tool");
@@ -26,6 +26,19 @@ fn bounded_native_collections() {
     )
     .unwrap();
     assert!(rows.len() < 128 && rows[0].truncated);
+    let last = desktop.control_page(pid, false, false, 640).unwrap();
+    assert!(!last.more_children);
+    let end = last
+        .controls
+        .iter()
+        .find(|c| c.name == "Example 639")
+        .unwrap();
+    assert_eq!(
+        desktop.read_entry(pid, end, "").unwrap()["text"],
+        "Example 639"
+    );
+    assert!(desktop.inspect(pid, false, end).is_ok());
+    assert!(last.controls.iter().all(|c| c.name != "Ready"));
     let label = rows
         .iter()
         .find(|c| c.role == "label" && c.name == "Ready")

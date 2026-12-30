@@ -1,6 +1,17 @@
 //! Keep collection lookups bounded before receiving a potentially huge array.
 use super::*;
 pub(super) fn bounded(desktop: &Desktop, node: &Object, limit: i32) -> Result<(Vec<Object>, bool)> {
+    let (rows, more, _) = batch(desktop, node, limit, 0)?;
+    Ok((rows, more))
+}
+
+// Only large containers advance. Traverse small ancestors again to find them.
+pub(super) fn batch(
+    desktop: &Desktop,
+    node: &Object,
+    limit: i32,
+    start: i32,
+) -> Result<(Vec<Object>, bool, bool)> {
     let proxy = desktop.interface(node, API)?;
     // Ask for one property. A provider may omit ChildCount from GetAll.
     let count: zbus::zvariant::OwnedValue = desktop
@@ -15,13 +26,14 @@ pub(super) fn bounded(desktop: &Desktop, node: &Object, limit: i32) -> Result<(V
         let mut all = children(&proxy)?;
         let extra = all.len() > limit as usize;
         all.truncate(limit as usize);
-        return Ok((all, extra));
+        return Ok((all, extra, false));
     }
     let mut rows = Vec::new();
-    for i in 0..limit {
+    let end = start.saturating_add(limit).min(count);
+    for i in start..end {
         rows.push(proxy.call("GetChildAtIndex", &(i,)).map_err(|_| EXPIRED)?);
     }
-    Ok((rows, true))
+    Ok((rows, end < count, true))
 }
 
 impl Desktop {

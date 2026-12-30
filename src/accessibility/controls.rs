@@ -19,6 +19,7 @@ pub struct Control {
     source: Option<options::OptionSource>,
     web: bool,
     pub truncated: bool,
+    pub child_start: i32,
     pub selected: Option<bool>,
     pub expanded: Option<bool>,
     pub role: &'static str,
@@ -68,118 +69,8 @@ fn semantic_role(r: u32, state: u32) -> Option<&'static str> {
     kind(r)
 }
 mod frame;
-impl Desktop {
-    pub fn controls(&self, pid: u32) -> Result<Vec<Control>> {
-        self.controls_on(pid, false)
-    }
-    pub fn controls_on(&self, pid: u32, dialog: bool) -> Result<Vec<Control>> {
-        self.scan_controls(pid, dialog, false)
-    }
-    pub fn web_controls(&self, pid: u32, dialog: bool) -> Result<Vec<Control>> {
-        self.scan_controls(pid, dialog, true)
-    }
-    fn scan_controls(&self, pid: u32, dialog: bool, web: bool) -> Result<Vec<Control>> {
-        let window = self.active_frame(pid, web)?;
-        // AT-SPI alert, dialog and file chooser must agree with the native surface.
-        if matches!(role(&self.interface(&window, API)?)?, 2 | 16 | 19) != dialog {
-            return Err("surface_changed");
-        }
-        let mut todo = VecDeque::from([(window.clone(), None, false)]);
-        let mut found: Vec<Control> = Vec::new();
-        let mut truncated = false;
-        let deadline = std::time::Instant::now() + Duration::from_secs(2);
-        // Web documents may be larger than a native dialog. Preserve
-        // results within a fixed budget and disclose partial searches.
-        let limit = if web { 1024 } else { 512 };
-        for _ in 0..limit {
-            if std::time::Instant::now() > deadline {
-                break;
-            }
-            let Some((node, parent, inside)) = todo.pop_front() else {
-                break;
-            };
-            if node.0 != window.0 {
-                return Err("different_app");
-            }
-            let element = self.interface(&node, API)?;
-            let r = role(&element)?;
-            if matches!(r, 40 | 82 | 92..=94 | 96) || (r == 95 && !web) {
-                continue;
-            }
-            let state = flags(&element)?;
-            if state & VISIBLE != VISIBLE {
-                continue;
-            }
-            let inside = inside || r == 95;
-            if inside == web
-                && let Some(role) = semantic_role(r, state)
-            {
-                let name = self.control_name(&node, role)?;
-                if (matches!(
-                    role,
-                    "entry"
-                        | "text"
-                        | "table row"
-                        | "table cell"
-                        | "slider"
-                        | "spin button"
-                        | "combo box"
-                        | "tree item"
-                        | "list item"
-                ) || !name.is_empty())
-                    && name.len() <= 100
-                    && !name.chars().any(char::is_control)
-                {
-                    found.push(Control {
-                        object: node.clone(),
-                        window: window.clone(),
-                        parent,
-                        source: None,
-                        web,
-                        truncated: false,
-                        selected: (state & (1 << 22) != 0).then_some(state & (1 << 23) != 0),
-                        expanded: (state & (1 << 9) != 0).then_some(state & (1 << 10) != 0),
-                        role,
-                        name,
-                        enabled: state & ENABLED != 0,
-                        checked: state & (1 << 4) != 0,
-                        focused: state & (1 << 12) != 0,
-                    });
-                }
-            }
-            if !matches!(r, 61 | 79) {
-                let nodes = if web || matches!(r, 31 | 55 | 65 | 66 | 98) {
-                    let (nodes, more) = bounded(self, &node, 64)?;
-                    truncated |= more;
-                    nodes
-                } else {
-                    children(&element)?
-                };
-                todo.extend(
-                    nodes
-                        .into_iter()
-                        .map(|child| (child, Some(node.clone()), inside)),
-                );
-            }
-        }
-        if !todo.is_empty() {
-            if !web || found.is_empty() {
-                return Err("traversal_limit");
-            }
-            truncated = true;
-        }
-        if self.active_frame(pid, web)? != window {
-            return Err("window_changed");
-        }
-        if truncated {
-            for c in &mut found {
-                c.truncated = true;
-            }
-        }
-        Ok(found)
-    }
-}
-
+mod scan;
+pub use scan::ControlPage;
 impl Control {
     fn item(&self) -> bool {
         matches!(

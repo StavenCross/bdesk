@@ -19,7 +19,7 @@ After `bdesk private app launch ID`, inspect `bdesk private app list owned`. A l
 
 ## Inspect and act
 
-Run `bdesk private app controls APP_REF`, or request an exact role and optional name, for example `bdesk private app controls APP_REF "list item" Sample`. The response contains up to 64 controls. Large collections expose the first 64 children. A truncated reply is incomplete. Narrow the query or filter the collection within the application. Reacquire references after every operation. Duplicate names require checking the individual references.
+Run `bdesk private app controls APP_REF`, or request an exact role and optional name, for example `bdesk private app controls APP_REF "list item" Sample`. Each response contains up to 64 controls. Reacquire references after every operation. Duplicate names require checking the individual references.
 
 Use the following verbs after `bdesk private app`. On the personal desktop, use `bdesk personal app` and an observed primary window reference from `find`. The compact MCP tools are `private_app` and `personal_app`. Pass the verb as `action`, the reference or query as `target`, and optional `role` and `name` filters for control discovery.
 
@@ -37,3 +37,15 @@ Text selection remains a separate desktop operation. Use `press` only when activ
 ## Qt Quick and Kirigami
 
 Use `controls APP_REF heading` to identify the visible page and `read REF` to retrieve a heading. Navigation is often a `list item`. For example, in System Monitor query `controls APP_REF "list item" Processes`, then `press REF` and check the resulting controls. Use `inspect` before assuming a control can be activated. Qt may repeat an identical Press action around Set Focus. Bdesk dispatches the first one once. Other ambiguous presses remain unavailable.
+
+## Page through a large result
+
+When a query returns `next_offset`, repeat the same query with that exact string. A page can be empty if none of its items match. In MCP pass the string as `offset` on the same app tool. For example, if the offset is `64`, run the following command.
+
+```bash
+bdesk private app controls APP_REF "table cell" --offset 64
+```
+
+Offsets select a position in a fresh scan. If the contents reorder between calls you can see repeats or miss rows. Start again without an offset after scrolling, changing filters or switching pages. Use only the latest references.
+
+Bdesk scans up to 64 children per large collection at a time. Continuation advances the first large collection on each branch. Deeper nested collections and traversal time or node limits can still cut off results. If `truncated` is true without a next offset, narrow the list in the application. A virtual list may expose only rendered items. Scroll in the application and query again. Bdesk never scrolls automatically.

@@ -1,6 +1,6 @@
 //! Limit traversal to a single application connection on the selected accessibility bus.
 mod controls;
-pub use controls::Control;
+pub use controls::{Control, ControlPage};
 mod append;
 pub use append::TextToolkit;
 mod discovery;

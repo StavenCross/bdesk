@@ -28,7 +28,9 @@ impl Desktop {
         dialog: bool,
         target: &Control,
     ) -> Result<(Vec<Control>, Vec<&'static str>)> {
-        let mut controls = self.scan_controls(pid, dialog, target.web)?;
+        let mut controls = self
+            .control_page(pid, dialog, target.web, target.child_start)?
+            .controls;
         let index = controls
             .iter()
             .position(|c| c.same_control(target))

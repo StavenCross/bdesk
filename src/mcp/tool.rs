@@ -27,7 +27,7 @@ impl Tool {
             fields["arguments"] = json!({"type":"object"});
         }
         if self.app() {
-            for key in ["role", "name", "range", "value"] {
+            for key in ["role", "name", "range", "value", "offset"] {
                 fields[key] = json!({"type":"string","minLength":1});
             }
         }
@@ -49,7 +49,7 @@ impl Tool {
         let setting = self.app() && args["action"] == "set-value";
         let ranged = self.app() && args["action"] == "read" && args.get("range").is_some();
         let extra = if filters {
-            ["role", "name"]
+            ["role", "name", "offset"]
                 .iter()
                 .filter(|k| args.get(**k).is_some())
                 .count()
@@ -108,6 +108,9 @@ impl Tool {
                 let mut query = vec!["app", values[0], values[1], role];
                 if let Some(name) = args.get("name") {
                     query.push(name.as_str()?);
+                }
+                if let Some(offset) = args.get("offset") {
+                    query.extend(["--offset", offset.as_str()?]);
                 }
                 service::call(desktop, &query)
             }
