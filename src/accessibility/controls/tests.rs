@@ -59,3 +59,9 @@ fn kirigami_headings_and_duplicate_press() {
         Err("ambiguous_action")
     );
 }
+
+#[test]
+fn empty_clipped_page_retains_incomplete_status_without_continuation() {
+    let page = ControlPage::finish(Vec::new(), true, false);
+    assert!(page.controls.is_empty() && page.truncated && !page.more_children);
+}

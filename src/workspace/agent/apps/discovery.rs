@@ -55,6 +55,20 @@ impl Selected {
         }
     }
 }
+#[derive(serde::Deserialize)]
+struct Query(
+    String,
+    String,
+    Option<String>,
+    #[serde(default)] Option<String>,
+);
+
+impl Query {
+    fn offset(&self) -> Option<(i32, usize)> {
+        page_offset(self.3.as_deref().unwrap_or("0"))
+    }
+}
+
 impl DesktopState {
     pub(super) fn discover(
         &mut self,
@@ -63,15 +77,15 @@ impl DesktopState {
         arg: &str,
         validate: impl Fn() -> Result<()>,
     ) -> Result<Value> {
-        #[derive(serde::Deserialize)]
-        struct Query(String, String, Option<String>, #[serde(default)] String);
         let filter: Option<Query> = if arg.starts_with('[') {
             Some(serde_json::from_str(arg).map_err(|_| ("refused", "invalid_query"))?)
         } else {
             None
         };
         let arg = filter.as_ref().map_or(arg, |q| q.0.as_str());
-        let (start, offset) = page_offset(filter.as_ref().map_or("0", |q| q.3.as_str()))
+        let (start, offset) = filter
+            .as_ref()
+            .map_or(Some((0, 0)), Query::offset)
             .ok_or(("refused", "invalid_offset"))?;
         let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
         let mut reason = None;
@@ -127,10 +141,10 @@ impl DesktopState {
                 };
                 let page = result
                     .ok()
-                    .filter(|v| start > 0 || v.more_children || !v.controls.is_empty())?;
+                    .filter(|v| start > 0 || v.truncated || !v.controls.is_empty())?;
                 let more_children = page.more_children;
                 let mut controls = page.controls;
-                let incomplete = more_children || controls.iter().any(|c| c.truncated);
+                let incomplete = page.truncated;
                 let partial = filter_rows(&mut controls, incomplete, offset, |c| {
                     (op != "focused" || c.focused)
                         && (op != "wait" || c.enabled)
@@ -269,4 +283,10 @@ fn offsets_reject_bad_indices() {
     for bad in ["-1:0", "64:", "x", "64:0:1", "2147483648:0"] {
         assert_eq!(page_offset(bad), None);
     }
+}
+
+#[test]
+fn legacy_filter_starts_at_the_first_page() {
+    let q: Query = serde_json::from_str(r#"["target","button",null]"#).unwrap();
+    assert_eq!(q.offset(), Some((0, 0)));
 }

@@ -3,6 +3,7 @@ use super::*;
 pub struct ControlPage {
     pub controls: Vec<Control>,
     pub more_children: bool,
+    pub truncated: bool,
 }
 
 impl Desktop {
@@ -124,14 +125,22 @@ impl Desktop {
         if self.active_frame(pid, web)? != window {
             return Err("window_changed");
         }
+        Ok(ControlPage::finish(found, truncated, more_children))
+    }
+}
+
+impl ControlPage {
+    // Empty pages still need a limit signal even when no control can carry it.
+    pub(super) fn finish(mut controls: Vec<Control>, truncated: bool, more_children: bool) -> Self {
         if truncated {
-            for c in &mut found {
+            for c in &mut controls {
                 c.truncated = true;
             }
         }
-        Ok(ControlPage {
-            controls: found,
+        Self {
+            controls,
             more_children,
-        })
+            truncated,
+        }
     }
 }
