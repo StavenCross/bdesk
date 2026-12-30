@@ -39,3 +39,27 @@ Explain what changed, why, how to reproduce the previous behavior and which chec
 ## Review
 
 Respond to feedback with a focused change or evidence. Re-run affected checks and describe the result. Contributions to original Bdesk code are made under the [MIT license](LICENSE). Preserve upstream notices.
+
+## Release versioning
+
+Use `MAJOR.MINOR.PATCH` for Bdesk releases and prefix Git tags with `v`.
+Group related commits into a release. The highest-impact change determines
+the bump. Reset lower numbers to zero and classify dependency updates by
+their actual impact.
+
+- **Patch** (`0.3.0` → `0.3.1`) for README and other documentation changes,
+  bug fixes, cosmetic changes and compatible dependency fixes. A docs-only
+  release needs no binary rebuild. State which application version still applies.
+- **Minor** (`0.3.1` → `0.4.0`) for compatible new functionality, including
+  new MCP tools and desktop capabilities.
+- **Major** for breaking changes, incompatible interfaces or required major
+  migrations (`1.x.x` → `2.0.0`). Reserve `1.0.0` for the first stable release
+  after verifying clean installation, dependable upgrades and stable CLI
+  and MCP interfaces. Before 1.0, flag breaking changes in your PR so the project owner can decide the version bump.
+
+Use `0.4.0-alpha.1` for experiments, `0.4.0-beta.1` for feature-complete
+testing and `0.4.0-rc.1` for release candidates. Increment the suffix number
+within each stage. Drop the suffix for the final release.
+
+Write a concise changelog for every release. Commits do not automatically
+trigger releases. Maintainers publish approved releases manually. Users choose when to update.
