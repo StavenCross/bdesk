@@ -253,3 +253,10 @@ impl DesktopState {
         }
     }
 }
+
+// This is per process. An already-running single-instance app must be
+// reopened by its owner for the new environment to take effect.
+pub(super) fn electron(cmd: &mut std::process::Command) {
+    cmd.env("ACCESSIBILITY_ENABLED", "1")
+        .arg("--force-renderer-accessibility");
+}

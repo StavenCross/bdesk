@@ -1,4 +1,4 @@
-//! Bounded semantic discovery for the selected process only. Skip documents,
+//! Bounded semantic discovery for the selected process only. Ordinary scans skip documents,
 //! password fields and hidden branches. Never cache entry contents.
 mod collection;
 mod entry;
@@ -17,6 +17,7 @@ pub struct Control {
     window: Object,
     parent: Option<Object>,
     source: Option<options::OptionSource>,
+    web: bool,
     pub truncated: bool,
     pub selected: Option<bool>,
     pub expanded: Option<bool>,
@@ -40,6 +41,7 @@ fn kind(role: u32) -> Option<&'static str> {
     Some(match role {
         7 | 8 => "checkbox",
         11 => "combo box",
+        88 => "link",
         29 | 116 => "label",
         32 => "list item",
         51 => "slider",
@@ -64,74 +66,53 @@ fn semantic_role(r: u32, state: u32) -> Option<&'static str> {
     }
     kind(r)
 }
+mod frame;
 impl Desktop {
-    fn active_frame(&self, pid: u32) -> Result<Object> {
-        let app = self.application(pid, None)?;
-        let mut active = None;
-        for frame in children(&self.interface(&app, API)?)? {
-            if frame.0 != app.0 {
-                return Err("different_app");
-            }
-            let element = self.interface(&frame, API)?;
-            let state = flags(&element)?;
-            if state & (VISIBLE | ACTIVE) == VISIBLE | ACTIVE {
-                if active.is_some() {
-                    return Err("ambiguous_window");
-                }
-                active = Some(frame.clone());
-            } else if state & (VISIBLE | 1 << 16) == VISIBLE | 1 << 16 {
-                return Err("modal_window");
-            }
-        }
-        active.ok_or("active_window_required")
-    }
-    /// Match the foreground accessibility frame to a selected compositor window.
-    pub fn active_surface(&self, pid: u32) -> Result<(String, bool)> {
-        let frame = self.active_frame(pid)?;
-        let dialog = matches!(role(&self.interface(&frame, API)?)?, 2 | 16 | 19);
-        Ok((self.name(&frame)?, dialog))
-    }
     pub fn controls(&self, pid: u32) -> Result<Vec<Control>> {
         self.controls_on(pid, false)
     }
     pub fn controls_on(&self, pid: u32, dialog: bool) -> Result<Vec<Control>> {
-        let window = self.active_frame(pid)?;
+        self.scan_controls(pid, dialog, false)
+    }
+    pub fn web_controls(&self, pid: u32, dialog: bool) -> Result<Vec<Control>> {
+        self.scan_controls(pid, dialog, true)
+    }
+    fn scan_controls(&self, pid: u32, dialog: bool, web: bool) -> Result<Vec<Control>> {
+        let window = self.active_frame(pid, web)?;
         // AT-SPI alert, dialog and file chooser must agree with the native surface.
         if matches!(role(&self.interface(&window, API)?)?, 2 | 16 | 19) != dialog {
             return Err("surface_changed");
         }
-        let mut todo = VecDeque::from([(window.clone(), None)]);
+        let mut todo = VecDeque::from([(window.clone(), None, false)]);
         let mut found: Vec<Control> = Vec::new();
         let mut truncated = false;
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
-        for _ in 0..512 {
-            let Some((node, parent)) = todo.pop_front() else {
-                if self.active_frame(pid)? != window {
-                    return Err("window_changed");
-                }
-                if truncated {
-                    for c in &mut found {
-                        c.truncated = true;
-                    }
-                }
-                return Ok(found);
+        // Web documents may be larger than a native dialog. Preserve
+        // results within a fixed budget and disclose partial searches.
+        let limit = if web { 1024 } else { 512 };
+        for _ in 0..limit {
+            if std::time::Instant::now() > deadline {
+                break;
+            }
+            let Some((node, parent, inside)) = todo.pop_front() else {
+                break;
             };
             if node.0 != window.0 {
                 return Err("different_app");
             }
-            if std::time::Instant::now() > deadline {
-                return Err("traversal_limit");
-            }
             let element = self.interface(&node, API)?;
             let r = role(&element)?;
-            if matches!(r, 40 | 82 | 92..=96) {
+            if matches!(r, 40 | 82 | 92..=94 | 96) || (r == 95 && !web) {
                 continue;
             }
             let state = flags(&element)?;
             if state & VISIBLE != VISIBLE {
                 continue;
             }
-            if let Some(role) = semantic_role(r, state) {
+            let inside = inside || r == 95;
+            if inside == web
+                && let Some(role) = semantic_role(r, state)
+            {
                 let name = self.control_name(&node, role)?;
                 if (matches!(
                     role,
@@ -153,6 +134,7 @@ impl Desktop {
                         window: window.clone(),
                         parent,
                         source: None,
+                        web,
                         truncated: false,
                         selected: (state & (1 << 22) != 0).then_some(state & (1 << 23) != 0),
                         expanded: (state & (1 << 9) != 0).then_some(state & (1 << 10) != 0),
@@ -165,17 +147,35 @@ impl Desktop {
                 }
             }
             if !matches!(r, 61 | 79) {
-                let nodes = if matches!(r, 31 | 55 | 65 | 66 | 98) {
+                let nodes = if web || matches!(r, 31 | 55 | 65 | 66 | 98) {
                     let (nodes, more) = bounded(self, &node, 64)?;
                     truncated |= more;
                     nodes
                 } else {
                     children(&element)?
                 };
-                todo.extend(nodes.into_iter().map(|child| (child, Some(node.clone()))));
+                todo.extend(
+                    nodes
+                        .into_iter()
+                        .map(|child| (child, Some(node.clone()), inside)),
+                );
             }
         }
-        Err("traversal_limit")
+        if !todo.is_empty() {
+            if !web || found.is_empty() {
+                return Err("traversal_limit");
+            }
+            truncated = true;
+        }
+        if self.active_frame(pid, web)? != window {
+            return Err("window_changed");
+        }
+        if truncated {
+            for c in &mut found {
+                c.truncated = true;
+            }
+        }
+        Ok(found)
     }
 }
 
@@ -200,7 +200,7 @@ impl Control {
 impl Desktop {
     fn confirmed(&self, pid: u32, control: &Control) -> Result<()> {
         if !control.enabled
-            || self.active_frame(pid)? != control.window
+            || self.active_frame(pid, control.web)? != control.window
             || self.pid(&control.object.0)? != pid
         {
             return Err("control_changed");

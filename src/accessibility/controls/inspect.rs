@@ -2,9 +2,22 @@
 use super::*;
 impl Desktop {
     pub(super) fn press_action(&self, action: &Proxy<'_>) -> Result<usize> {
-        let actions: Vec<(String, String, String)> =
+        press_index(&self.action_list(action)?)
+    }
+
+    // Chromium leaves localized names blank in GetActions. GetName
+    // exposes the actual action without guessing at an index.
+    pub(super) fn action_list(&self, action: &Proxy<'_>) -> Result<Vec<(String, String, String)>> {
+        let mut actions: Vec<(String, String, String)> =
             action.call("GetActions", &()).map_err(|_| "actions")?;
-        press_index(&actions)
+        if actions.len() <= 16 {
+            for (index, (name, _, _)) in actions.iter_mut().enumerate() {
+                if name.is_empty() {
+                    *name = action.call("GetName", &(index as i32,)).unwrap_or_default();
+                }
+            }
+        }
+        Ok(actions)
     }
 
     /// Return the current target first and up to four spatial neighbors.
@@ -15,7 +28,7 @@ impl Desktop {
         dialog: bool,
         target: &Control,
     ) -> Result<(Vec<Control>, Vec<&'static str>)> {
-        let mut controls = self.controls_on(pid, dialog)?;
+        let mut controls = self.scan_controls(pid, dialog, target.web)?;
         let index = controls
             .iter()
             .position(|c| c.same_control(target))

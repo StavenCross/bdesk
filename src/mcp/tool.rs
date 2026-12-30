@@ -44,7 +44,7 @@ impl Tool {
         let filters = self.app()
             && matches!(
                 args["action"].as_str(),
-                Some("controls" | "focused" | "wait")
+                Some("controls" | "focused" | "wait" | "web")
             );
         let setting = self.app() && args["action"] == "set-value";
         let ranged = self.app() && args["action"] == "read" && args.get("range").is_some();

@@ -11,7 +11,7 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
     }
     if let [
         "app",
-        op @ ("controls" | "focused" | "wait"),
+        op @ ("controls" | "focused" | "wait" | "web"),
         id,
         role,
         rest @ ..,

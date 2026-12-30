@@ -84,7 +84,9 @@ impl DesktopState {
             "focus" if !matches!(&previous, Some(Scan::Controls { items, .. }) if items.iter().any(|(r, _)| r == arg)) => {
                 self.focus(who, seat, proof, arg)
             }
-            "launch" => self.launch_app(who, seat, proof, arg),
+            "launch" | "launch-electron" => {
+                self.launch_app(who, seat, proof, arg, op == "launch-electron")
+            }
             "search" => {
                 let result =
                     catalog::search(arg, matches!(&self.backend, Backend::Personal { .. }))?;
@@ -110,7 +112,7 @@ impl DesktopState {
                 validate()?;
                 Ok(json!({"apps":apps}))
             }
-            "controls" | "focused" | "wait" => self.discover(who, op, arg, validate),
+            "controls" | "focused" | "wait" | "web" => self.discover(who, op, arg, validate),
             "options" | "inspect" | "focus" | "hover" | "click" | "double-click"
             | "right-click" | "scroll-up" | "scroll-down" | "press" | "type" | "read"
             | "select" | "insert" | "append" | "choose" | "expand" | "collapse" | "set-value" => {

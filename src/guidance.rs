@@ -41,6 +41,8 @@ pub fn explain(mut answer: Value, words: &[&str]) -> Value {
                     | "new"
                     | "new-x11"
                     | "launch"
+                    | "launch-electron"
+                    | "web"
                     | "search"
                     | "options"
                     | "choose"

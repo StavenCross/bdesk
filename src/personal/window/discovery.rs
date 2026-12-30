@@ -105,8 +105,17 @@ impl Seat {
     }
 
     pub fn active(&self, desktop: &bdesk::accessibility::Desktop, id: &str) -> Check<(u32, bool)> {
+        self.surface(desktop, id, false)
+    }
+    pub fn surface(
+        &self,
+        desktop: &bdesk::accessibility::Desktop,
+        id: &str,
+        web: bool,
+    ) -> Check<(u32, bool)> {
         let (pid, caption) = self.details(id)?;
-        let (name, dialog) = desktop.active_surface(pid)?;
+        let peer = desktop.surface_peer(pid)?;
+        let (name, dialog) = desktop.active_surface(peer, web)?;
         // KWin collapses spaces that Qt exposes around the modified marker.
         // Compare the complete title, and still require the same process and ID.
         if name.trim().is_empty()
@@ -115,6 +124,19 @@ impl Seat {
         {
             return Err("application_not_focused");
         }
-        Ok((pid, dialog))
+        Ok((peer, dialog))
     }
+}
+
+#[test]
+#[ignore = "read-only check of an explicitly selected Human Desktop window"]
+fn selected_web_window() {
+    let id = std::env::var("BDESK_TEST_WINDOW_ID").unwrap();
+    let seat = Seat::connect(zbus::blocking::Connection::session().unwrap()).unwrap();
+    let desktop = bdesk::accessibility::Desktop::connect().unwrap();
+    let (peer, dialog) = seat.surface(&desktop, &id, true).unwrap();
+    let rows = desktop.web_controls(peer, dialog).unwrap();
+    assert!(!rows.is_empty());
+    assert_eq!(seat.surface(&desktop, &id, true), Ok((peer, dialog)));
+    assert!(seat.surface(&desktop, "invalid-window", true).is_err());
 }

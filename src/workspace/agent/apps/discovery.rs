@@ -3,7 +3,7 @@ use super::*;
 
 pub(in crate::workspace::agent) enum Selected {
     Private(Surface),
-    Personal { id: String, dialog: bool },
+    Personal { id: String, dialog: bool, web: bool },
 }
 
 impl Selected {
@@ -31,8 +31,8 @@ impl Selected {
                     .then_some(())
                     .ok_or(STALE)
             }
-            (Self::Personal { id, dialog }, Backend::Personal { seat, .. }) => {
-                (seat.active(&state.desktop, id) == Ok((pid, *dialog)))
+            (Self::Personal { id, dialog, web }, Backend::Personal { seat, .. }) => {
+                (seat.surface(&state.desktop, id, *web) == Ok((pid, *dialog)))
                     .then_some(())
                     .ok_or(STALE)
             }
@@ -77,7 +77,7 @@ impl DesktopState {
                         (pid, Selected::Private(Surface::current(ws, pid)?))
                     }
                     Backend::Personal { seat, .. } => {
-                        let (pid, dialog) = match seat.active(&self.desktop, arg) {
+                        let (pid, dialog) = match seat.surface(&self.desktop, arg, op == "web") {
                             Ok(pair) => pair,
                             Err(_) if op == "wait" => return None,
                             Err("no_app") => {
@@ -89,12 +89,17 @@ impl DesktopState {
                             pid,
                             Selected::Personal {
                                 id: arg.to_owned(),
+                                web: op == "web",
                                 dialog,
                             },
                         )
                     }
                 };
-                let result = self.desktop.controls_on(pid, window.dialog());
+                let result = if op == "web" {
+                    self.desktop.web_controls(pid, window.dialog())
+                } else {
+                    self.desktop.controls_on(pid, window.dialog())
+                };
                 reason = match &result {
                     Ok(v) if v.is_empty() => Some("no_visible_controls"),
                     Err("no_app") => Some("accessibility_unavailable"),

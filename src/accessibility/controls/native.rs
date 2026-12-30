@@ -33,9 +33,7 @@ pub(super) fn requested(input: &str, low: f64, high: f64) -> Result<f64> {
 
 impl Desktop {
     fn actions(&self, c: &Control) -> Result<Actions> {
-        self.interface(&c.object, ACTION)?
-            .call("GetActions", &())
-            .map_err(|_| "actions")
+        self.action_list(&self.interface(&c.object, ACTION)?)
     }
     fn numbers(&self, c: &Control) -> Result<[f64; 3]> {
         let p = self.interface(&c.object, "org.freedesktop.DBus.Properties")?;

@@ -76,6 +76,7 @@ impl Desktop {
                 enabled: state & ENABLED != 0,
                 checked: false,
                 focused: false,
+                web: c.web,
                 truncated,
             });
         }

@@ -1,0 +1,54 @@
+# Electron and embedded app controls
+
+Some Linux applications render their controls inside a web document. Ordinary
+`app controls` skips those documents. Use `app web` to request their visible
+accessibility controls on one selected surface. This requires neither a browser
+extension nor a screenshot. It uses the same checkout and control references as
+other native operations.
+
+## Existing window on the Human Desktop
+
+Run each line separately, replacing the example ID, title and references.
+Use a window on the primary display. If minimized, restore it with
+`bdesk personal app focus WINDOW_REF` first.
+
+```sh
+bdesk personal checkout
+bdesk personal app find "Example"
+bdesk personal app web WINDOW_REF button "Show details"
+bdesk personal app press CONTROL_REF
+bdesk personal app web WINDOW_REF label
+bdesk personal app read LABEL_REF
+bdesk personal release
+```
+
+Reobserve after each action. A partial scan sets `truncated`, so an empty
+filtered result may be inconclusive. Web scans visit at most 1024 nodes and
+64 children per container, with a two-second traversal budget. Results show
+up to 64 matches. Password fields and hidden branches are skipped. Other
+visible text can be private. Keep the results out of logs.
+
+A Flatpak may expose its controls through a separate accessibility proxy.
+Bdesk checks the installed instance and proxy scope, then rechecks the
+selected window and title. Unmatched or ambiguous targets remain unavailable.
+A unique visible web frame can expose semantic controls without keyboard
+focus. This does not make that frame the target of global keystrokes.
+
+## New Electron process
+
+Use `bdesk private app launch-electron ID` on an eligible direct Agent Desktop
+launcher, then `bdesk private app web APP_REF`. The Human Desktop also accepts
+`bdesk personal app launch-electron ID` for a direct executable or an exported
+Flatpak with one installed ref. Find the window after launch. The Flatpak
+route uses the default app entry point without desktop-file arguments.
+Use the ordinary launcher for other applications.
+
+The new process receives the Linux accessibility bridge setting and the
+renderer accessibility flag. Running applications may reuse their old
+process. Save work and quit the application normally before relaunching if
+needed. Bdesk does not close existing apps or change global settings. Some
+versions expose only part of the document or no accessible controls.
+
+Both MCP catalogs accept the same actions on `private_app` and `personal_app`.
+Pass `action` and `target`. For `web`, optionally add `role` and `name`.
+Use the browser tools for Chrome.
