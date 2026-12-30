@@ -64,6 +64,16 @@ fn kind(role: u32) -> Option<&'static str> {
         _ => return None,
     })
 }
+// GTK4 toggle buttons report PRESSED. Switches use CHECKED.
+fn checked(role: u32, state: u32, enabled_flag: u32) -> bool {
+    let bit = if enabled_flag == SENSITIVE && role == 62 {
+        20
+    } else {
+        4
+    };
+    state & (1 << bit) != 0
+}
+
 fn semantic_role(r: u32, state: u32) -> Option<&'static str> {
     if matches!(r, 61 | 79) && state & (1 << 7) == 0 {
         return Some("text");
@@ -115,6 +125,26 @@ impl Desktop {
         ENABLED
     }
 
+    // A child can still report SENSITIVE when its containing panel is disabled.
+    // Recheck the live path to the same frame, including after a reparent.
+    fn sensitive_path(&self, node: &Object, window: &Object) -> Result<bool> {
+        let mut current = node.clone();
+        for _ in 0..64 {
+            if &current == window {
+                return Ok(true);
+            }
+            let parent: zbus::zvariant::OwnedValue = self
+                .interface(&current, "org.freedesktop.DBus.Properties")?
+                .call("Get", &(API, "Parent"))
+                .map_err(|_| EXPIRED)?;
+            current = Object::try_from(parent).map_err(|_| EXPIRED)?;
+            if current.0 != window.0 || flags(&self.interface(&current, API)?)? & SENSITIVE == 0 {
+                return Ok(false);
+            }
+        }
+        Err("traversal_limit")
+    }
+
     fn confirmed(&self, pid: u32, control: &Control) -> Result<()> {
         if !control.enabled
             || self.active_frame(pid, control.web)? != control.window
@@ -124,10 +154,13 @@ impl Desktop {
         }
         let element = self.interface(&control.object, API)?;
         let state = flags(&element)?;
+        let r = role(&element)?;
         if state & VISIBLE != VISIBLE
             || state & control.enabled_flag == 0
-            || (state & (1 << 4) != 0) != control.checked
-            || semantic_role(role(&element)?, state) != Some(control.role)
+            || (control.enabled_flag == SENSITIVE
+                && !self.sensitive_path(&control.object, &control.window)?)
+            || checked(r, state, control.enabled_flag) != control.checked
+            || semantic_role(r, state) != Some(control.role)
             || control
                 .expanded
                 .is_some_and(|v| state & (1 << 9) == 0 || v != (state & (1 << 10) != 0))

@@ -163,13 +163,18 @@ def create(app):
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     window.set_content(box)
     result = Gtk.Label(label="Before")
+    group = Gtk.Box()
+    entry = Gtk.Entry()
+    group.append(entry)
+    entry.connect("changed", lambda field: result.set_label("Changed"))
     button = Gtk.Button(label="Apply")
     def apply(widget):
+        group.set_sensitive(False)
         result.set_label("After")
         widget.set_sensitive(False)
     button.connect("clicked", apply)
     for item in (button, Gtk.Button(label="Disabled", sensitive=False), result,
-                 Gtk.Entry(), Gtk.PasswordEntry(), Gtk.Switch(tooltip_text="Power")):
+                 group, Gtk.PasswordEntry(), Gtk.ToggleButton(label="Pin"), Gtk.Switch(tooltip_text="Power")):
         box.append(item)
     window.present()
 app.connect("activate", create)
@@ -208,6 +213,25 @@ app.run([])
         desktop.read_entry(pid, entries[0], "").unwrap()["text"],
         "Example"
     );
+    let pin = find("toggle", "Pin");
+    desktop.press(pid, pin, focus).unwrap();
+    let pin_state = |checked| {
+        wait(
+            || {
+                desktop
+                    .controls(pid)
+                    .ok()?
+                    .into_iter()
+                    .find(|c| c.name == "Pin" && c.role == "toggle" && c.checked == checked)
+            },
+            "toggle_effect",
+        )
+        .unwrap()
+    };
+    let pinned = pin_state(true);
+    assert!(desktop.press(pid, pin, || panic!("stale toggle")).is_err());
+    desktop.press(pid, &pinned, focus).unwrap();
+    pin_state(false);
     desktop.press(pid, enabled, focus).unwrap();
     wait(
         || {
@@ -225,6 +249,11 @@ app.run([])
             .press(pid, enabled, || panic!("disabled after scan"))
             .is_err()
     );
+    let stale = desktop.edit_entry(pid, entries[0], "type", "Unexpected", focus);
+    let fresh = desktop.controls(pid).unwrap();
+    assert!(fresh.iter().any(|c| c.name == "After"));
+    assert_eq!(stale, Err("control_changed"));
+    assert!(fresh.iter().any(|c| c.role == "entry" && !c.enabled));
     let switch = find("toggle", "Power");
     desktop.press(pid, switch, focus).unwrap();
     wait(

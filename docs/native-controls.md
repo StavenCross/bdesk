@@ -52,4 +52,4 @@ Bdesk scans up to 64 children per large collection at a time. Continuation advan
 
 ## GTK4 and Libadwaita
 
-Use the same native commands for GTK4 apps. For example, find a named switch with `controls APP_REF toggle Power`, inspect it and request `press` with a fresh reference. Check the reported state. GTK4 can advertise an action on a disabled widget. Bdesk uses the AT-SPI sensitive state when the application identifies itself as GTK 4.x and rechecks it before input. Other or unidentified providers keep the standard enabled check. Availability alone does not tell you which actions a widget supports.
+Use the same native commands for GTK4 apps. For example, find a named switch with `controls APP_REF toggle Power`, inspect it and request `press` with a fresh reference. Check the reported state. GTK4 can advertise an action on a disabled widget. Bdesk uses the AT-SPI sensitive state when the application identifies itself as GTK 4.x and rechecks the widget and its exposed parents before input. Other or unidentified providers keep the standard enabled check. Availability alone does not tell you which actions a widget supports.

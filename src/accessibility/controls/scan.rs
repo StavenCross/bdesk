@@ -34,7 +34,7 @@ impl Desktop {
             return Err("surface_changed");
         }
         let enabled_flag = self.enabled_flag(&app);
-        let mut todo = VecDeque::from([(window.clone(), None, false, false)]);
+        let mut todo = VecDeque::from([(window.clone(), None, false, false, true)]);
         let mut found: Vec<Control> = Vec::new();
         let mut truncated = false;
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
@@ -45,7 +45,7 @@ impl Desktop {
             if std::time::Instant::now() > deadline {
                 break;
             }
-            let Some((node, parent, inside, in_batch)) = todo.pop_front() else {
+            let Some((node, parent, inside, in_batch, parent_enabled)) = todo.pop_front() else {
                 break;
             };
             if node.0 != window.0 {
@@ -60,6 +60,7 @@ impl Desktop {
             if state & VISIBLE != VISIBLE {
                 continue;
             }
+            let enabled = parent_enabled && state & enabled_flag != 0;
             let inside = inside || r == 95;
             if (child_start == 0 || in_batch)
                 && inside == web
@@ -94,8 +95,8 @@ impl Desktop {
                         role,
                         name,
                         enabled_flag,
-                        enabled: state & enabled_flag != 0,
-                        checked: state & (1 << 4) != 0,
+                        enabled,
+                        checked: checked(r, state, enabled_flag),
                         focused: state & (1 << 12) != 0,
                     });
                 }
@@ -112,11 +113,15 @@ impl Desktop {
                 } else {
                     children(&element)?
                 };
-                todo.extend(
-                    nodes
-                        .into_iter()
-                        .map(|child| (child, Some(node.clone()), inside, in_batch)),
-                );
+                todo.extend(nodes.into_iter().map(|child| {
+                    (
+                        child,
+                        Some(node.clone()),
+                        inside,
+                        in_batch,
+                        enabled_flag != SENSITIVE || enabled,
+                    )
+                }));
             }
         }
         if !todo.is_empty() {

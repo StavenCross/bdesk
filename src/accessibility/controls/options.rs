@@ -29,6 +29,8 @@ impl Desktop {
         let [container] = containers.as_slice() else {
             return Err(MISSING);
         };
+        let container_enabled = c.enabled_flag != SENSITIVE
+            || flags(&self.interface(container, API)?)? & SENSITIVE != 0;
         // Selecting a popup list child may only move its highlight. A
         // committed choice requires Selection on the combo itself.
         let interfaces: Vec<String> = self
@@ -74,7 +76,7 @@ impl Desktop {
                 role: "option",
                 name,
                 enabled_flag: c.enabled_flag,
-                enabled: state & c.enabled_flag != 0,
+                enabled: container_enabled && state & c.enabled_flag != 0,
                 checked: false,
                 focused: false,
                 web: c.web,
