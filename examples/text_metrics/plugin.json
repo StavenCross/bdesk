@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "text_metrics",
+  "version": "1.0.0",
+  "executable": "text_metrics",
+  "commands": {
+    "count": {
+      "description": "Count words, lines and Unicode scalar values in supplied text.",
+      "arguments": { "text": "string" }
+    }
+  }
+}

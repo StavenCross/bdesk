@@ -3,6 +3,7 @@ mod guidance;
 mod health;
 mod mcp;
 mod personal;
+mod plugin;
 mod tray;
 mod viewer;
 mod workspace;
@@ -36,6 +37,7 @@ fn main() -> ExitCode {
     }
     let words = args.iter().map(String::as_str).collect::<Vec<_>>();
     let result = match words.as_slice() {
+        ["plugin", rest @ ..] => plugin::cli(rest),
         ["health"] => Ok(health::report()),
         ["version"] => Ok(
             json!({"version":env!("CARGO_PKG_VERSION"),"packaged":bdesk::package::PACKAGED,"revision":option_env!("BDESK_REVISION")}),
@@ -61,7 +63,7 @@ fn main() -> ExitCode {
         ["browser", "serve", binding] => browser::task::serve(Some(binding)),
         ["browser", args @ ..] => browser::task::cli(args, browser::task::invoke),
         ["--help"] => {
-            println!("bdesk health          Check desktop services and browser prerequisites without launching them\nbdesk tray            Start the optional desktop tray launcher\nbdesk view            View the private workspace and take control\nbdesk mcp [--compact] Run the local stdio interface\nbdesk [private] browser enroll    Save or replace Playwright pairing in a local terminal\nbdesk browser check   Verify paired personal Chrome using a disposable Example Domain tab
+            println!("bdesk plugin list [APP_ID] | describe ID | enable ID | disable ID | ID COMMAND < arguments.json\nbdesk health          Check desktop services and browser prerequisites without launching them\nbdesk tray            Start the optional desktop tray launcher\nbdesk view            View the private workspace and take control\nbdesk mcp [--compact] Run the local stdio interface\nbdesk [private] browser enroll    Save or replace Playwright pairing in a local terminal\nbdesk browser check   Verify paired personal Chrome using a disposable Example Domain tab
 bdesk browser open < url | navigate REF < url | new-tab REF < url | observe REF | tabs REF [CURSOR] | links REF [CURSOR] | close REF
 bdesk [private] browser windows [CURSOR] | select TARGET   List eligible tabs or attach by target
 bdesk [private] browser reload-extension    Request an idle extension reload. Verify with windows.

@@ -14,6 +14,7 @@ mod tools;
 fn catalog_tools() -> impl Iterator<Item = &'static Tool> {
     tools::TOOLS.iter().chain(browser_tools::BROWSER)
 }
+mod response;
 mod tool;
 #[derive(Default, PartialEq)]
 enum Phase {
