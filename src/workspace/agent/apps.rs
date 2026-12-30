@@ -2,6 +2,8 @@
 //! Each control targets one observed frame under the current checkout.
 mod catalog;
 mod discovery;
+#[cfg(test)]
+mod electron;
 mod launch;
 pub(super) mod shortcut;
 mod surface;
@@ -246,8 +248,8 @@ impl DesktopState {
                     let checked = wait(
                         || {
                             check().ok()?;
-                            self.desktop
-                                .controls_on(pid, window.dialog())
+                            window
+                                .scan(&self.desktop, pid)
                                 .ok()?
                                 .into_iter()
                                 .find(|c| c.same_control(&target) && c.checked != target.checked)

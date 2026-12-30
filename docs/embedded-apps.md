@@ -31,6 +31,7 @@ visible text can be private. Keep the results out of logs.
 A Flatpak may expose its controls through a separate accessibility proxy.
 Bdesk checks the installed instance and proxy scope, then rechecks the
 selected window and title. Unmatched or ambiguous targets remain unavailable.
+On the Agent Desktop, web queries require a single top-level client for the application. Close extra windows or use an ordinary native control if the target is ambiguous.
 A unique visible web frame can expose semantic controls without keyboard
 focus. This does not make that frame the target of global keystrokes.
 

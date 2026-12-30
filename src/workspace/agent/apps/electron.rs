@@ -2,20 +2,35 @@ use super::*;
 #[test]
 #[ignore = "requires a local Electron binary and disposable private display"]
 fn embedded_document_actions() {
-    use crate::workspace::backend::{Backend, Target};
-    let (Backend::Private(mut ws), _bus, desktop) = Backend::start(Target::Private).unwrap() else {
-        unreachable!()
+    let mut state = DesktopState::start(Target::Private).unwrap();
+    let seat = Seat::default();
+    let who = Session::new("codex", "fixture", "visual").unwrap();
+    let proof = seat
+        .get()
+        .unwrap()
+        .control
+        .checkout(&who, Instant::now())
+        .unwrap();
+    let Backend::Private(ws) = &mut state.backend else {
+        panic!()
     };
     let file = ws.dir.path().join("app.cjs");
-    fs::write(&file, r#"const {app,BrowserWindow}=require("electron");
+    std::fs::write(&file, r#"const {app,BrowserWindow}=require("electron");
 app.whenReady().then(()=>{
  global.win=new BrowserWindow({width:520,height:350});
- win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button onclick="this.textContent=123">Count</button><span>Ready</span><input type=password aria-label="Secret">'));
+ win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button onclick="this.textContent=123">Count</button><span>Ready</span><input aria-label="Toggle" type=checkbox><input type=password aria-label="Secret">'));
 });"#).unwrap();
     let mut command = ws.command(std::env::var_os("BDESK_TEST_ELECTRON").unwrap());
     crate::workspace::agent::electron(&mut command);
     command.arg(file);
     let pid = ws.spawn(command).unwrap();
+    state.apps.push(App {
+        owner: who.clone(),
+        id: "fixture".into(),
+        pid,
+        name: "synthetic".into(),
+    });
+    let desktop = &state.desktop;
     let scan = || desktop.web_controls(pid, false);
     let controls = wait(
         || {
@@ -48,4 +63,15 @@ app.whenReady().then(()=>{
         "effect",
     )
     .unwrap();
+    let mut call = |op: &str, arg: &str| state.app(&who, &seat, &proof, op, arg, "");
+    let result = call("web", "fixture").unwrap();
+    let row = result["controls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "Toggle")
+        .unwrap();
+    let id = row["ref"].as_str().unwrap();
+    assert_eq!(call("press", id).unwrap()["checked"], true);
+    assert!(call("press", id).is_err());
 }

@@ -2,14 +2,26 @@
 use super::*;
 
 pub(in crate::workspace::agent) enum Selected {
-    Private(Surface),
+    Private(Surface, bool),
     Personal { id: String, dialog: bool, web: bool },
 }
 
 impl Selected {
+    pub(super) fn scan(
+        &self,
+        desktop: &bdesk::accessibility::Desktop,
+        pid: u32,
+    ) -> std::result::Result<Vec<Control>, &'static str> {
+        match self {
+            Self::Private(_, true) | Self::Personal { web: true, .. } => {
+                desktop.web_controls(pid, self.dialog())
+            }
+            _ => desktop.controls_on(pid, self.dialog()),
+        }
+    }
     pub(super) fn dialog(&self) -> bool {
         match self {
-            Self::Private(s) => s.dialog(),
+            Self::Private(s, _) => s.dialog(),
             Self::Personal { dialog, .. } => *dialog,
         }
     }
@@ -21,7 +33,10 @@ impl Selected {
         editor: bool,
     ) -> Result<()> {
         match (self, &state.backend) {
-            (Self::Private(s), Backend::Private(ws)) => {
+            (Self::Private(s, web), Backend::Private(ws)) => {
+                if *web && super::super::focus::single_client(ws, pid).is_none() {
+                    return Err(STALE);
+                }
                 if editor {
                     s.editor(state, who, pid)?;
                 } else if !state.apps.iter().any(|a| &a.owner == who && a.pid == pid) {
@@ -74,7 +89,13 @@ impl DesktopState {
                         {
                             return Some(Err(GONE));
                         }
-                        (pid, Selected::Private(Surface::current(ws, pid)?))
+                        if op == "web" && super::super::focus::single_client(ws, pid).is_none() {
+                            return Some(Err(("refused", "ambiguous_window")));
+                        }
+                        (
+                            pid,
+                            Selected::Private(Surface::current(ws, pid)?, op == "web"),
+                        )
                     }
                     Backend::Personal { seat, .. } => {
                         let (pid, dialog) = match seat.surface(&self.desktop, arg, op == "web") {
@@ -95,11 +116,7 @@ impl DesktopState {
                         )
                     }
                 };
-                let result = if op == "web" {
-                    self.desktop.web_controls(pid, window.dialog())
-                } else {
-                    self.desktop.controls_on(pid, window.dialog())
-                };
+                let result = window.scan(&self.desktop, pid);
                 reason = match &result {
                     Ok(v) if v.is_empty() => Some("no_visible_controls"),
                     Err("no_app") => Some("accessibility_unavailable"),

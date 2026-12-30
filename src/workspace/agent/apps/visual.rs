@@ -151,6 +151,10 @@ fn ambiguous_same_process_focus_is_refused() {
     )
     .unwrap();
     let active = view_test::active(ws).0;
+    assert_eq!(
+        state.dispatch(&who, &seat, &proof, "app", "web", "pair"),
+        Err(("refused", "ambiguous_window"))
+    );
     let result = state.dispatch(&who, &seat, &proof, "app", "focus", "pair");
     assert_eq!(result, Err(("refused", "private_focus_unavailable")));
     let Backend::Private(ws) = &state.backend else {

@@ -71,18 +71,7 @@ impl DesktopState {
             })
             .ok_or(UNVERIFIED)?;
         // A modal or a second top-level for either process makes focus ambiguous.
-        let list = ws
-            .root_windows(b"_NET_CLIENT_LIST", 128)
-            .filter(|r| r.bytes_after == 0)
-            .ok_or(UNVERIFIED)?;
-        let single = |pid| {
-            let mut windows = list
-                .value32()
-                .ok_or(UNVERIFIED)?
-                .filter(|w| Window::owned(x, *w, pid).is_some());
-            let id = windows.next().ok_or(UNVERIFIED)?;
-            windows.next().is_none().then_some(id).ok_or(UNVERIFIED)
-        };
+        let single = |pid| single_client(ws, pid).ok_or(UNVERIFIED);
         let target = single(pid)?;
         if single(source)? != active || draft.is_some_and(|d| d.private_window() != Some(target)) {
             return Err(UNVERIFIED);
@@ -147,4 +136,16 @@ impl DesktopState {
             .map_err(|_| LOST)?;
         Ok(result)
     }
+}
+
+// A PID alone cannot choose between two top-level clients.
+pub(super) fn single_client(ws: &crate::workspace::Workspace, pid: u32) -> Option<u32> {
+    let list = ws
+        .root_windows(b"_NET_CLIENT_LIST", 128)
+        .filter(|r| r.bytes_after == 0)?;
+    let mut windows = list
+        .value32()?
+        .filter(|w| Window::owned(&ws.x, *w, pid).is_some());
+    let id = windows.next()?;
+    windows.next().is_none().then_some(id)
 }

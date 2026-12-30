@@ -240,10 +240,12 @@ impl Editor<'_> {
 }
 
 fn press_index(actions: &[(String, String, String)]) -> Result<usize> {
-    let mut presses = actions
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| matches!(a.0.as_str(), "Press" | "press" | "click" | "Click"));
+    let mut presses = actions.iter().enumerate().filter(|(_, a)| {
+        matches!(
+            a.0.as_str(),
+            "Press" | "press" | "click" | "Click" | "check" | "uncheck"
+        )
+    });
     let (index, _) = presses.next().ok_or("missing_press")?;
     if presses.next().is_some() {
         return Err("ambiguous_action");
