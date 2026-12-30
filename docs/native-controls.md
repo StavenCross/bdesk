@@ -33,3 +33,7 @@ Use the following verbs after `bdesk private app`. On the personal desktop, use 
 | `set-value REF NUMBER` | Writes a finite number within observed bounds to a slider or spin button and reads the actual value. MCP takes a numeric string in `value`. Check `adjusted`. |
 
 Text selection remains a separate desktop operation. Use `press` only when activation is intended. A highlighted popup option may leave the displayed value unchanged. If native selection is unavailable, verify focus before using ordinary keyboard navigation. After an uncertain result inspect the current target before deciding what remains. Release the checkout when finished.
+
+## Qt Quick and Kirigami
+
+Use `controls APP_REF heading` to identify the visible page and `read REF` to retrieve a heading. Navigation is often a `list item`. For example, in System Monitor query `controls APP_REF "list item" Processes`, then `press REF` and check the resulting controls. Use `inspect` before assuming a control can be activated. Qt may repeat an identical Press action around Set Focus. Bdesk dispatches the first one once. Other ambiguous presses remain unavailable.

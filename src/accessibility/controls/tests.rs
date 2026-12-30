@@ -39,3 +39,23 @@ fn expansion_never_activates_or_guesses() {
     }
     assert_eq!(native::requested("0.125", 0., 10.), Ok(0.125));
 }
+
+#[test]
+fn kirigami_headings_and_duplicate_press() {
+    assert_eq!(kind(83), Some("heading"));
+    let action = |name: &str, hint: &str| (name.to_owned(), hint.to_owned(), String::new());
+    let press = action("Press", "Triggers the action");
+    let focus = action("Set Focus", "Sets the focus");
+    assert_eq!(
+        inspect::press_index(&[press.clone(), focus.clone(), press.clone()]),
+        Ok(0)
+    );
+    assert_eq!(
+        inspect::press_index(&[press.clone(), focus, action("Press", "Other")]),
+        Err("ambiguous_action")
+    );
+    assert_eq!(
+        inspect::press_index(&[press.clone(), press]),
+        Err("ambiguous_action")
+    );
+}

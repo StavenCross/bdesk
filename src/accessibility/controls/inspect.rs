@@ -39,6 +39,7 @@ impl Desktop {
             if matches!(
                 current.role,
                 "label"
+                    | "heading"
                     | "text"
                     | "table cell"
                     | "table row"
@@ -106,4 +107,38 @@ impl Desktop {
             .map_err(|_| "unknown")?;
         accepted.then_some(()).ok_or("declined")
     }
+}
+
+pub(super) fn press_index(actions: &[(String, String, String)]) -> Result<usize> {
+    // Qt Quick can advertise one trigger twice around its focus action.
+    // Match the complete records and dispatch only the first index.
+    if let [first, focus, last] = actions
+        && first == last
+        && first.0 == "Press"
+        && focus.0 == "Set Focus"
+    {
+        return Ok(0);
+    }
+    let mut presses = actions.iter().enumerate().filter(|(_, a)| {
+        matches!(
+            a.0.as_str(),
+            "Press" | "press" | "click" | "Click" | "check" | "uncheck"
+        )
+    });
+    let (index, _) = presses.next().ok_or("missing_press")?;
+    if presses.next().is_some() {
+        return Err("ambiguous_action");
+    }
+    Ok(index)
+}
+
+#[test]
+fn accept_only_one_recognized_button_action() {
+    let action = |name: &str| (name.to_owned(), String::new(), String::new());
+    assert_eq!(press_index(&[action("Open Menu"), action("Click")]), Ok(1));
+    assert_eq!(press_index(&[action("Hold")]), Err("missing_press"));
+    assert_eq!(
+        press_index(&[action("Press"), action("Click")]),
+        Err("ambiguous_action")
+    );
 }

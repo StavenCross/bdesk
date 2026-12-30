@@ -239,31 +239,6 @@ impl Editor<'_> {
     }
 }
 
-fn press_index(actions: &[(String, String, String)]) -> Result<usize> {
-    let mut presses = actions.iter().enumerate().filter(|(_, a)| {
-        matches!(
-            a.0.as_str(),
-            "Press" | "press" | "click" | "Click" | "check" | "uncheck"
-        )
-    });
-    let (index, _) = presses.next().ok_or("missing_press")?;
-    if presses.next().is_some() {
-        return Err("ambiguous_action");
-    }
-    Ok(index)
-}
-
-#[test]
-fn accept_only_one_recognized_button_action() {
-    let action = |name: &str| (name.to_owned(), String::new(), String::new());
-    assert_eq!(press_index(&[action("Open Menu"), action("Click")]), Ok(1));
-    assert_eq!(press_index(&[action("Hold")]), Err("missing_press"));
-    assert_eq!(
-        press_index(&[action("Press"), action("Click")]),
-        Err("ambiguous_action")
-    );
-}
-
 // AT-SPI state bits: editable, enabled, focused, showing and visible.
 fn ready(flags: u32) -> bool {
     const REQUIRED: u32 = (1 << 7) | (1 << 8) | (1 << 12) | (1 << 25) | (1 << 30);

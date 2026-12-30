@@ -23,7 +23,13 @@ impl Desktop {
         self.confirmed(pid, control)?;
         if matches!(
             control.role,
-            "label" | "table cell" | "table row" | "list item" | "tree item" | "combo box"
+            "heading"
+                | "label"
+                | "table cell"
+                | "table row"
+                | "list item"
+                | "tree item"
+                | "combo box"
         ) && range.is_empty()
             && !control.name.is_empty()
         {
