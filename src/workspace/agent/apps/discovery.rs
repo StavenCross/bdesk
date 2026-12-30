@@ -58,7 +58,7 @@ impl DesktopState {
             .map_or(arg, |(target, _, _)| target.as_str());
         let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
         let mut reason = None;
-        let (pid, window, controls) = wait(
+        let (pid, window, controls, partial) = wait(
             || {
                 if let Err(e) = validate() {
                     return Some(Err(e));
@@ -102,7 +102,8 @@ impl DesktopState {
                     _ => None,
                 };
                 let mut controls = result.ok().filter(|v| !v.is_empty())?;
-                controls.retain(|c| {
+                let incomplete = controls.iter().any(|c| c.truncated);
+                let partial = filter_rows(&mut controls, incomplete, |c| {
                     (op != "focused" || c.focused)
                         && (op != "wait" || c.enabled)
                         && filter.as_ref().is_none_or(|(_, role, name)| {
@@ -111,6 +112,9 @@ impl DesktopState {
                         })
                 });
                 if op == "wait" && controls.is_empty() {
+                    if partial {
+                        reason = Some("traversal_limit");
+                    }
                     return None;
                 }
                 // Startup can move focus to a GTK child during the scan.
@@ -120,7 +124,7 @@ impl DesktopState {
                     Err(error) => return Some(Err(error)),
                     Ok(()) => {}
                 }
-                Some(Ok((pid, window, controls)))
+                Some(Ok((pid, window, controls, partial)))
             },
             "controls_not_ready",
         )
@@ -137,7 +141,11 @@ impl DesktopState {
             }
         })??;
         validate()?;
-        self.publish_controls(pid, window, editor, controls)
+        let mut reply = self.publish_controls(pid, window, editor, controls)?;
+        if partial {
+            reply["truncated"] = json!(true);
+        }
+        Ok(reply)
     }
     pub(super) fn publish_controls(
         &mut self,
@@ -178,4 +186,17 @@ impl DesktopState {
         }
         Ok(reply)
     }
+}
+
+// Nonempty matches already carry the truncation flag into publish_controls.
+fn filter_rows<T>(rows: &mut Vec<T>, incomplete: bool, keep: impl FnMut(&T) -> bool) -> bool {
+    rows.retain(keep);
+    incomplete && rows.is_empty()
+}
+
+#[test]
+fn filtered_empty_result_keeps_the_scan_limit() {
+    let mut rows: Vec<_> = (0..64).collect();
+    let partial = filter_rows(&mut rows, true, |n| *n == 64);
+    assert!(rows.is_empty() && partial);
 }

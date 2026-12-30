@@ -135,9 +135,10 @@ impl Desktop {
         op: &str,
         input: &str,
         check: impl Fn() -> Result<()>,
+        lease: impl Fn() -> Result<()>,
     ) -> Result<Value> {
         if op == "choose" && c.role == "option" {
-            self.choose_option(pid, c, check)?;
+            self.choose_option(pid, c, check, lease)?;
             return Ok(json!({"status":"dispatched","observation_required":true}));
         }
         let before = || {
@@ -163,8 +164,7 @@ impl Desktop {
             "choose" if c.item() => {
                 let parent = c.parent.as_ref().ok_or(MISSING)?;
                 let selector = self.interface(parent, SELECTION)?;
-                let index = self.child_index(c)?;
-                before()?;
+                let index = selection_index(before, || self.child_index(c), lease)?;
                 let accepted: bool = selector
                     .call("SelectChild", &(index,))
                     .map_err(|_| "unknown")?;
@@ -190,4 +190,35 @@ impl Desktop {
             _ => Err("unsupported_control"),
         }
     }
+}
+
+// Resolve indices after slow window checks. Only the local checkout check
+// may intervene between verifying the child and dispatching selection.
+pub(super) fn selection_index(
+    confirm: impl FnOnce() -> Result<()>,
+    resolve: impl FnOnce() -> Result<i32>,
+    lease: impl FnOnce() -> Result<()>,
+) -> Result<i32> {
+    confirm()?;
+    let index = resolve()?;
+    lease()?;
+    Ok(index)
+}
+
+#[test]
+fn selection_uses_position_after_window_check_and_honors_stop() {
+    let position = std::cell::Cell::new(1);
+    let result = selection_index(
+        || {
+            position.set(3);
+            Ok(())
+        },
+        || Ok(position.get()),
+        || Ok(()),
+    );
+    assert_eq!(result, Ok(3));
+    assert_eq!(
+        selection_index(|| Ok(()), || Ok(3), || Err("stopped")),
+        Err("stopped")
+    );
 }

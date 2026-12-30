@@ -52,7 +52,14 @@ fn bounded_native_collections() {
         .unwrap();
     assert!(
         desktop
-            .change_control(pid, disabled, "set-value", "1", || panic!("disabled"))
+            .change_control(
+                pid,
+                disabled,
+                "set-value",
+                "1",
+                || panic!("disabled"),
+                || Ok(())
+            )
             .is_err()
     );
     for (role, value) in [("slider", "5"), ("spin button", "8")] {
@@ -63,11 +70,11 @@ fn bounded_native_collections() {
             .unwrap();
         assert!(
             desktop
-                .change_control(pid, c, "set-value", "300", focus)
+                .change_control(pid, c, "set-value", "300", focus, || Ok(()))
                 .is_err()
         );
         let result = desktop
-            .change_control(pid, c, "set-value", value, focus)
+            .change_control(pid, c, "set-value", value, focus, || Ok(()))
             .unwrap();
         assert_eq!(result["value"], value.parse::<f64>().unwrap());
     }
@@ -85,7 +92,7 @@ fn bounded_native_collections() {
         "Second"
     );
     desktop
-        .change_control(pid, cells[1], "choose", "", focus)
+        .change_control(pid, cells[1], "choose", "", focus, || Ok(()))
         .unwrap();
     let selection = scan();
     assert!(
@@ -123,7 +130,7 @@ fn choose_named_option_without_activation() {
     };
     let item = find("list item", "Beta");
     desktop
-        .change_control(pid, &item, "choose", "", focus)
+        .change_control(pid, &item, "choose", "", focus, || Ok(()))
         .unwrap();
     assert_eq!(find("list item", "Beta").selected, Some(true));
     let combo = find("combo box", "");
@@ -133,7 +140,7 @@ fn choose_named_option_without_activation() {
     let options = desktop.options(pid, &combo).unwrap();
     let option = options.iter().find(|o| o.name == "South").unwrap();
     desktop
-        .change_control(pid, option, "choose", "", focus)
+        .change_control(pid, option, "choose", "", focus, || Ok(()))
         .unwrap();
     let fresh = find("combo box", "South");
     let options = desktop.options(pid, &fresh).unwrap();

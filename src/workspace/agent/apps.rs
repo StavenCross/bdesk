@@ -157,7 +157,14 @@ impl DesktopState {
                     let _flight = seat.begin(who, proof, "control")?;
                     let data = self
                         .desktop
-                        .change_control(pid, &target, op, text, || check().map_err(|e| e.1))
+                        .change_control(
+                            pid,
+                            &target,
+                            op,
+                            text,
+                            || check().map_err(|e| e.1),
+                            || validate().map_err(|e| e.1),
+                        )
                         .map_err(|e| match e {
                             "unknown" | "declined" => ("unknown", "control_unverified"),
                             _ => ("refused", e),

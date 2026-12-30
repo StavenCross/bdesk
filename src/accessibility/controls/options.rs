@@ -91,6 +91,7 @@ impl Desktop {
         pid: u32,
         c: &Control,
         check: impl Fn() -> Result<()>,
+        lease: impl Fn() -> Result<()>,
     ) -> Result<()> {
         let src = c.source.as_ref().ok_or(MISSING)?;
         if !src.selectable {
@@ -108,9 +109,21 @@ impl Desktop {
             return Err("control_changed");
         }
         let selection = self.interface(&src.combo.object, SELECT)?;
-        check()?;
+        let parent = self.interface(c.parent.as_ref().ok_or(MISSING)?, API)?;
+        let index = super::native::selection_index(
+            check,
+            || {
+                let item: Object = parent
+                    .call("GetChildAtIndex", &(src.index,))
+                    .map_err(|_| MISSING)?;
+                (item == c.object)
+                    .then_some(src.index)
+                    .ok_or("control_changed")
+            },
+            lease,
+        )?;
         let accepted: bool = selection
-            .call("SelectChild", &(src.index,))
+            .call("SelectChild", &(index,))
             .map_err(|_| "unknown")?;
         accepted.then_some(()).ok_or("declined")
     }
