@@ -213,7 +213,7 @@ impl Editor<'_> {
     }
     pub fn activate_checked(&self, label: &str, before: impl FnOnce() -> Result<()>) -> Result<()> {
         let button = discover(|| self.find_button(label))?;
-        self.desktop.press_object(&button, || {
+        self.desktop.press_object(&button, "button", || {
             self.verify_focus()?;
             before()
         })

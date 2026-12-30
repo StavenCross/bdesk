@@ -2,11 +2,6 @@
 use super::*;
 use serde_json::{Value, json};
 
-pub(super) fn editable(state: u32) -> bool {
-    const REQUIRED: u32 = VISIBLE | ENABLED | (1 << 7);
-    state & REQUIRED == REQUIRED
-}
-
 fn offsets(input: &str, count: i32) -> Result<(i32, i32)> {
     let (a, b) = input.split_once(':').ok_or("invalid_range")?;
     let a = a.parse::<i32>().map_err(|_| "invalid_range")?;
@@ -139,11 +134,7 @@ impl Desktop {
                 let field = self.interface(&control.object, EDITABLE)?;
                 // GTK expects UTF-8 bytes for length. Qt counts UTF-16 units.
                 let app = self.application(pid, None)?;
-                let name: zbus::zvariant::OwnedValue = self
-                    .interface(&app, "org.freedesktop.DBus.Properties")?
-                    .call("Get", &("org.a11y.atspi.Application", "ToolkitName"))
-                    .map_err(|_| "toolkit_unknown")?;
-                let name = String::try_from(name).map_err(|_| "toolkit_unknown")?;
+                let name = self.toolkit_field(&app, "ToolkitName")?;
                 let length = if name.eq_ignore_ascii_case("qt") {
                     value.encode_utf16().count()
                 } else {

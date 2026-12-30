@@ -9,6 +9,7 @@ mod native;
 use super::*;
 pub(super) const VISIBLE: u32 = (1 << 25) | (1 << 30);
 const ENABLED: u32 = 1 << 8;
+const SENSITIVE: u32 = 1 << 24;
 const ACTIVE: u32 = 1 << 1;
 
 #[derive(PartialEq, Clone)]
@@ -24,6 +25,7 @@ pub struct Control {
     pub expanded: Option<bool>,
     pub role: &'static str,
     pub name: String,
+    enabled_flag: u32,
     pub enabled: bool,
     pub checked: bool,
     pub focused: bool,
@@ -57,7 +59,7 @@ fn kind(role: u32) -> Option<&'static str> {
         37 => "tab",
         43 | 129 => "button",
         44 | 45 => "radio",
-        62 => "toggle",
+        62 | 130 => "toggle",
         61 | 79 => "entry",
         _ => return None,
     })
@@ -90,6 +92,29 @@ impl Control {
     }
 }
 impl Desktop {
+    fn toolkit_field(&self, app: &Object, key: &str) -> Result<String> {
+        let value: zbus::zvariant::OwnedValue = self
+            .interface(app, "org.freedesktop.DBus.Properties")?
+            .call("Get", &("org.a11y.atspi.Application", key))
+            .map_err(|_| "toolkit_unknown")?;
+        String::try_from(value).map_err(|_| "toolkit_unknown")
+    }
+
+    // GTK4 publishes SENSITIVE instead of ENABLED, including on Libadwaita widgets.
+    // Bind the flag to the discovered peer and re-read its value before dispatch.
+    fn enabled_flag(&self, app: &Object) -> u32 {
+        if self
+            .toolkit_field(app, "ToolkitName")
+            .is_ok_and(|name| name.eq_ignore_ascii_case("gtk"))
+            && self
+                .toolkit_field(app, "Version")
+                .is_ok_and(|v| v.starts_with("4."))
+        {
+            return SENSITIVE;
+        }
+        ENABLED
+    }
+
     fn confirmed(&self, pid: u32, control: &Control) -> Result<()> {
         if !control.enabled
             || self.active_frame(pid, control.web)? != control.window
@@ -99,13 +124,13 @@ impl Desktop {
         }
         let element = self.interface(&control.object, API)?;
         let state = flags(&element)?;
-        if state & (VISIBLE | ENABLED) != VISIBLE | ENABLED
+        if state & VISIBLE != VISIBLE
+            || state & control.enabled_flag == 0
             || (state & (1 << 4) != 0) != control.checked
             || semantic_role(role(&element)?, state) != Some(control.role)
             || control
                 .expanded
                 .is_some_and(|v| state & (1 << 9) == 0 || v != (state & (1 << 10) != 0))
-            || (control.role == "entry" && !entry::editable(state))
             || self.control_name(&control.object, control.role)? != control.name
         {
             return Err("control_changed");
@@ -156,7 +181,7 @@ impl Desktop {
             return Err("missing_press");
         }
         self.confirmed(pid, control)?;
-        self.press_object(&control.object, || {
+        self.press_object(&control.object, control.role, || {
             self.confirmed(pid, control)?;
             before()
         })

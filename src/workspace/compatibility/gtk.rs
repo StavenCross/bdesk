@@ -142,3 +142,100 @@ fn gtk_multiline_controls() {
     edit("type", "");
     assert_eq!(read()["text"], "");
 }
+
+#[test]
+#[ignore = "isolated GTK4 and Libadwaita fixture requires PyGObject"]
+fn adwaita_control_states() {
+    let (Backend::Private(mut ws), _bus, desktop) = Backend::start(Target::Private).unwrap() else {
+        unreachable!()
+    };
+    let mut cmd = ws.command("/usr/bin/python3");
+    cmd.args([
+        "-c",
+        r#"
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk
+app = Adw.Application(application_id="org.example.WidgetTest")
+def create(app):
+    window = Adw.ApplicationWindow(application=app, title="Example")
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    window.set_content(box)
+    result = Gtk.Label(label="Before")
+    button = Gtk.Button(label="Apply")
+    def apply(widget):
+        result.set_label("After")
+        widget.set_sensitive(False)
+    button.connect("clicked", apply)
+    for item in (button, Gtk.Button(label="Disabled", sensitive=False), result,
+                 Gtk.Entry(), Gtk.PasswordEntry(), Gtk.Switch(tooltip_text="Power")):
+        box.append(item)
+    window.present()
+app.connect("activate", create)
+app.run([])
+"#,
+    ]);
+    let pid = ws.spawn(cmd).unwrap();
+    let focus = || Window::focused(&ws.x, pid).map(drop);
+    let rows = wait(
+        || {
+            focus().ok()?;
+            desktop
+                .controls(pid)
+                .ok()
+                .filter(|v| v.iter().any(|c| c.name == "Apply"))
+        },
+        "adwaita",
+    )
+    .unwrap();
+    let find = |role: &str, name: &str| {
+        rows.iter()
+            .find(|c| c.role == role && c.name == name)
+            .unwrap()
+    };
+    let enabled = find("button", "Apply");
+    let disabled = find("button", "Disabled");
+    assert!(!disabled.enabled);
+    assert!(desktop.press(pid, disabled, || panic!("disabled")).is_err());
+    assert!(enabled.enabled);
+    let entries: Vec<_> = rows.iter().filter(|c| c.role == "entry").collect();
+    assert_eq!(entries.len(), 1);
+    desktop
+        .edit_entry(pid, entries[0], "type", "Example", focus)
+        .unwrap();
+    assert_eq!(
+        desktop.read_entry(pid, entries[0], "").unwrap()["text"],
+        "Example"
+    );
+    desktop.press(pid, enabled, focus).unwrap();
+    wait(
+        || {
+            desktop
+                .controls(pid)
+                .ok()?
+                .into_iter()
+                .find(|c| c.name == "After")
+        },
+        "effect",
+    )
+    .unwrap();
+    assert!(
+        desktop
+            .press(pid, enabled, || panic!("disabled after scan"))
+            .is_err()
+    );
+    let switch = find("toggle", "Power");
+    desktop.press(pid, switch, focus).unwrap();
+    wait(
+        || {
+            desktop
+                .controls(pid)
+                .ok()?
+                .into_iter()
+                .find(|c| c.name == "Power" && c.checked)
+        },
+        "switch",
+    )
+    .unwrap();
+}

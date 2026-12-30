@@ -49,3 +49,7 @@ bdesk private app controls APP_REF "table cell" --offset 64
 Offsets select a position in a fresh scan. If the contents reorder between calls you can see repeats or miss rows. Start again without an offset after scrolling, changing filters or switching pages. Use only the latest references.
 
 Bdesk scans up to 64 children per large collection at a time. Continuation advances the first large collection on each branch. Deeper nested collections and traversal time or node limits can still cut off results. If `truncated` is true without a next offset, narrow the list in the application. A virtual list may expose only rendered items. Scroll in the application and query again. Bdesk never scrolls automatically.
+
+## GTK4 and Libadwaita
+
+Use the same native commands for GTK4 apps. For example, find a named switch with `controls APP_REF toggle Power`, inspect it and request `press` with a fresh reference. Check the reported state. GTK4 can advertise an action on a disabled widget. Bdesk uses the AT-SPI sensitive state when the application identifies itself as GTK 4.x and rechecks it before input. Other or unidentified providers keep the standard enabled check. Availability alone does not tell you which actions a widget supports.

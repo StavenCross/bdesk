@@ -27,11 +27,13 @@ impl Desktop {
             return Err("invalid_offset");
         }
         let mut more_children = false;
-        let window = self.active_frame(pid, web)?;
+        let app = self.application(pid, None)?;
+        let window = self.frame_for(&app, web)?;
         // AT-SPI alert, dialog and file chooser must agree with the native surface.
         if matches!(role(&self.interface(&window, API)?)?, 2 | 16 | 19) != dialog {
             return Err("surface_changed");
         }
+        let enabled_flag = self.enabled_flag(&app);
         let mut todo = VecDeque::from([(window.clone(), None, false, false)]);
         let mut found: Vec<Control> = Vec::new();
         let mut truncated = false;
@@ -91,7 +93,8 @@ impl Desktop {
                         expanded: (state & (1 << 9) != 0).then_some(state & (1 << 10) != 0),
                         role,
                         name,
-                        enabled: state & ENABLED != 0,
+                        enabled_flag,
+                        enabled: state & enabled_flag != 0,
                         checked: state & (1 << 4) != 0,
                         focused: state & (1 << 12) != 0,
                     });

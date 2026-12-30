@@ -1,8 +1,17 @@
 //! Inspect the selected control without expanding ordinary discovery.
 use super::*;
 impl Desktop {
-    pub(super) fn press_action(&self, action: &Proxy<'_>) -> Result<usize> {
-        press_index(&self.action_list(action)?)
+    pub(super) fn press_action(&self, action: &Proxy<'_>, role: &str) -> Result<usize> {
+        let actions = self.action_list(action)?;
+        if role == "toggle"
+            && actions.len() == 1
+            && action
+                .call::<_, _, String>("GetName", &(0i32,))
+                .is_ok_and(|v| v == "toggle")
+        {
+            return Ok(0);
+        }
+        press_index(&actions)
     }
 
     // Chromium leaves localized names blank in GetActions. GetName
@@ -55,7 +64,7 @@ impl Desktop {
                 actions.extend(["read", "select", "type", "insert", "append"]);
             } else if self
                 .interface(&current.object, "org.a11y.atspi.Action")
-                .and_then(|action| self.press_action(&action))
+                .and_then(|action| self.press_action(&action, current.role))
                 .is_ok()
             {
                 actions.push("press");
@@ -99,10 +108,11 @@ impl Desktop {
     pub(in crate::accessibility) fn press_object(
         &self,
         object: &Object,
+        role: &str,
         before: impl FnOnce() -> Result<()>,
     ) -> Result<()> {
         let action = self.interface(object, "org.a11y.atspi.Action")?;
-        let index = self.press_action(&action)?;
+        let index = self.press_action(&action, role)?;
         before()?;
         let accepted: bool = action
             .call("DoAction", &(index as i32,))

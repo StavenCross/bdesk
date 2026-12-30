@@ -1,10 +1,12 @@
 use super::*;
 impl Desktop {
     pub(super) fn active_frame(&self, pid: u32, web: bool) -> Result<Object> {
-        let app = self.application(pid, None)?;
+        self.frame_for(&self.application(pid, None)?, web)
+    }
+    pub(super) fn frame_for(&self, app: &Object, web: bool) -> Result<Object> {
         let mut active = None;
         let mut visible = Vec::new();
-        for frame in children(&self.interface(&app, API)?)? {
+        for frame in children(&self.interface(app, API)?)? {
             if frame.0 != app.0 {
                 return Err("different_app");
             }
