@@ -98,3 +98,63 @@ fn visual_fallback() {
         Some(11)
     );
 }
+
+#[test]
+#[ignore = "two GTK top levels in one private client process"]
+fn ambiguous_same_process_focus_is_refused() {
+    let mut state = DesktopState::start(Target::Private).unwrap();
+    let seat = Seat::default();
+    let who = Session::new("codex", "fixture", "windows").unwrap();
+    let proof = seat
+        .get()
+        .unwrap()
+        .control
+        .checkout(&who, Instant::now())
+        .unwrap();
+    let Backend::Private(ws) = &mut state.backend else {
+        panic!()
+    };
+    let file = ws.dir.path().join("two.ui");
+    let win = |id: &str| {
+        format!(
+            r#"<object class="GtkWindow" id="{id}"><property name="visible">True</property><property name="title">Same title</property></object>"#
+        )
+    };
+    fs::write(
+        &file,
+        format!("<interface>{}{}</interface>", win("a"), win("b")),
+    )
+    .unwrap();
+    let mut cmd = ws.command("/usr/bin/gtk-builder-tool");
+    cmd.args(["preview", "--id=b"]).arg(file);
+    let child = cmd.spawn().unwrap();
+    let pid = child.id();
+    ws.editors.0.push(child);
+    state.apps.push(App {
+        owner: who.clone(),
+        id: "pair".into(),
+        pid,
+        name: "fixture".into(),
+    });
+    wait(
+        || {
+            let count = ws
+                .root_windows(b"_NET_CLIENT_LIST", 128)?
+                .value32()?
+                .filter(|w| Window::owned(&ws.x, *w, pid).is_some())
+                .count();
+            (count == 2)
+                .then(|| Window::focused(&ws.x, pid).ok())
+                .flatten()
+        },
+        "two_clients",
+    )
+    .unwrap();
+    let active = view_test::active(ws).0;
+    let result = state.dispatch(&who, &seat, &proof, "app", "focus", "pair");
+    assert_eq!(result, Err(("refused", "private_focus_unavailable")));
+    let Backend::Private(ws) = &state.backend else {
+        panic!()
+    };
+    assert_eq!(view_test::active(ws).0, active);
+}

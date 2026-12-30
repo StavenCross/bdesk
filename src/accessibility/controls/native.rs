@@ -1,0 +1,193 @@
+//! Native item operations never fall back to activation or pointer events.
+use super::*;
+use serde_json::{Value, json};
+
+const SELECTION: &str = "org.a11y.atspi.Selection";
+const ACTION: &str = "org.a11y.atspi.Action";
+const VALUE: &str = "org.a11y.atspi.Value";
+const MISSING: &str = "selection_unavailable";
+const CHANGED: &str = "control_changed";
+
+type Actions = Vec<(String, String, String)>;
+
+pub(super) fn expansion(actions: &Actions, expand: bool) -> Result<i32> {
+    let mut matches = actions.iter().enumerate().filter(|(_, a)| {
+        a.0.eq_ignore_ascii_case(if expand { "expand" } else { "collapse" })
+            || a.0.eq_ignore_ascii_case("expand or contract")
+            || a.0.eq_ignore_ascii_case("expand or collapse")
+    });
+    let (i, _) = matches.next().ok_or("expansion_unavailable")?;
+    if matches.next().is_some() {
+        return Err("ambiguous_action");
+    }
+    Ok(i as i32)
+}
+
+pub(super) fn requested(input: &str, low: f64, high: f64) -> Result<f64> {
+    input
+        .parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite() && (low..=high).contains(v))
+        .ok_or("invalid_value")
+}
+
+impl Desktop {
+    fn actions(&self, c: &Control) -> Result<Actions> {
+        self.interface(&c.object, ACTION)?
+            .call("GetActions", &())
+            .map_err(|_| "actions")
+    }
+    fn numbers(&self, c: &Control) -> Result<[f64; 3]> {
+        let p = self.interface(&c.object, "org.freedesktop.DBus.Properties")?;
+        let field = |key: &str| -> Result<f64> {
+            let v: zbus::zvariant::OwnedValue = p
+                .call("Get", &(VALUE, key))
+                .map_err(|_| "value_unavailable")?;
+            f64::try_from(v)
+                .ok()
+                .filter(|n| n.is_finite())
+                .ok_or("value_unavailable")
+        };
+        Ok([
+            field("MinimumValue")?,
+            field("MaximumValue")?,
+            field("CurrentValue")?,
+        ])
+    }
+
+    // A selection method accepts a child index. Recheck the indexed object
+    // to prevent a model reorder from selecting a different, identically named item.
+    fn child_index(&self, c: &Control) -> Result<i32> {
+        let parent = c.parent.as_ref().ok_or(MISSING)?;
+        let index: i32 = self
+            .interface(&c.object, API)?
+            .call("GetIndexInParent", &())
+            .map_err(|_| MISSING)?;
+        if index < 0 {
+            return Err(CHANGED);
+        }
+        let proxy = self.interface(parent, API)?;
+        let interfaces: Vec<String> = proxy.call("GetInterfaces", &()).map_err(|_| MISSING)?;
+        if !interfaces.iter().any(|i| i == SELECTION) {
+            return Err(MISSING);
+        }
+        let child: Object = proxy
+            .call("GetChildAtIndex", &(index,))
+            .map_err(|_| CHANGED)?;
+        if child != c.object {
+            return Err(CHANGED);
+        }
+        Ok(index)
+    }
+
+    pub fn details(&self, c: &Control, actions: &mut Vec<&'static str>) -> Value {
+        let advertised = self.actions(c).unwrap_or_default();
+        let names = advertised
+            .iter()
+            .map(|a| &a.0)
+            .filter(|s| s.len() <= 80 && !s.chars().any(char::is_control))
+            .take(16)
+            .collect::<Vec<_>>();
+        let mut details = json!({"advertised":names});
+        if c.enabled && c.role == "combo box" {
+            actions.push("options");
+        }
+        if c.enabled
+            && c.item()
+            && let Ok(i) = self.child_index(c)
+        {
+            actions.push("choose");
+            details["index"] = json!(i);
+            if c.role == "table cell"
+                && let Some(parent) = &c.parent
+                && let Ok(table) = self.interface(parent, "org.a11y.atspi.Table")
+            {
+                for (key, op) in [("row", "GetRowAtIndex"), ("column", "GetColumnAtIndex")] {
+                    if let Ok(v) = table.call::<_, _, i32>(op, &(i,))
+                        && v >= 0
+                    {
+                        details[key] = json!(v);
+                    }
+                }
+            }
+        }
+        if c.enabled
+            && let Some(open) = c.expanded
+            && expansion(&advertised, !open).is_ok()
+        {
+            actions.push(if open { "collapse" } else { "expand" });
+        }
+        if c.numeric()
+            && let Ok([min, max, current]) = self.numbers(c)
+        {
+            details["value"] = json!({"min":min,"max":max,"current":current});
+            if c.enabled {
+                actions.push("set-value");
+            }
+        }
+        details
+    }
+
+    pub fn change_control(
+        &self,
+        pid: u32,
+        c: &Control,
+        op: &str,
+        input: &str,
+        check: impl Fn() -> Result<()>,
+    ) -> Result<Value> {
+        if op == "choose" && c.role == "option" {
+            self.choose_option(pid, c, check)?;
+            return Ok(json!({"status":"dispatched","observation_required":true}));
+        }
+        let before = || {
+            self.confirmed(pid, c)?;
+            check()
+        };
+        before()?;
+        match op {
+            "set-value" if c.numeric() => {
+                let [lo, hi, _] = self.numbers(c)?;
+                let value = requested(input, lo, hi)?;
+                let p = self.interface(&c.object, "org.freedesktop.DBus.Properties")?;
+                before()?;
+                p.call::<_, _, ()>(
+                    "Set",
+                    &(VALUE, "CurrentValue", zbus::zvariant::Value::from(value)),
+                )
+                .map_err(|_| "unknown")?;
+                before().map_err(|_| "unknown")?;
+                let [_, _, actual] = self.numbers(c).map_err(|_| "unknown")?;
+                Ok(json!({"status":"observed","value":actual,"adjusted":actual!=value}))
+            }
+            "choose" if c.item() => {
+                let parent = c.parent.as_ref().ok_or(MISSING)?;
+                let selector = self.interface(parent, SELECTION)?;
+                let index = self.child_index(c)?;
+                before()?;
+                let accepted: bool = selector
+                    .call("SelectChild", &(index,))
+                    .map_err(|_| "unknown")?;
+                if !accepted {
+                    return Err("declined");
+                }
+                Ok(json!({"status":"dispatched","observation_required":true}))
+            }
+            "expand" | "collapse" if c.expanded.is_some() => {
+                let expand = op == "expand";
+                if c.expanded == Some(expand) {
+                    return Ok(json!({"expanded":expand}));
+                }
+                let index = expansion(&self.actions(c)?, expand)?;
+                let a = self.interface(&c.object, ACTION)?;
+                before()?;
+                let accepted: bool = a.call("DoAction", &(index,)).map_err(|_| "unknown")?;
+                if !accepted {
+                    return Err("declined");
+                }
+                Ok(json!({"status":"dispatched","observation_required":true}))
+            }
+            _ => Err("unsupported_control"),
+        }
+    }
+}

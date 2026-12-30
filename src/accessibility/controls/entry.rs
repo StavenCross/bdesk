@@ -20,10 +20,18 @@ fn offsets(input: &str, count: i32) -> Result<(i32, i32)> {
 impl Desktop {
     /// Only a targeted read returns field text. Discovery and writes omit it.
     pub fn read_entry(&self, pid: u32, control: &Control, range: &str) -> Result<Value> {
-        if control.role != "entry" {
+        self.confirmed(pid, control)?;
+        if matches!(
+            control.role,
+            "label" | "table cell" | "table row" | "list item" | "tree item" | "combo box"
+        ) && range.is_empty()
+            && !control.name.is_empty()
+        {
+            return Ok(json!({"text":control.name,"truncated":false}));
+        }
+        if !matches!(control.role, "entry" | "text" | "label" | "table cell") {
             return Err("invalid_entry");
         }
-        self.confirmed(pid, control)?;
         let count = self.character_count(&control.object)?;
         if count < 0 {
             return Err("count_type");
@@ -38,9 +46,11 @@ impl Desktop {
             return Err("invalid_range");
         }
         let text: String = field.call("GetText", &(start, end)).map_err(|_| "read")?;
-        if !range.is_empty() {
+        if !range.is_empty() || control.role != "entry" {
             self.confirmed(pid, control)?;
-            return Ok(json!({"text":text,"range":[start,end],"length":count}));
+            return Ok(
+                json!({"text":text,"range":[start,end],"length":count,"truncated":count>end}),
+            );
         }
         let mut data = json!({"text":text,"truncated":count>end,"length":count,"caret":self.caret_offset(&control.object).ok()});
         if let Ok(range) = selection::range(&field) {

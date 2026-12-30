@@ -1,8 +1,7 @@
-//! A dialog is actionable only while its managed parent, focused child
-//! and accessibility frame all belong to the requested application.
+//! Keep the focused client and its transient parent bound to one owned process.
 use super::*;
 use crate::workspace::{Workspace, manager::normal_client};
-use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, MapState};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(in crate::workspace::agent) struct Surface {
@@ -68,7 +67,42 @@ impl Surface {
                 return None;
             }
             Window::owned(x, parent, pid)?;
-            normal_client(x, parent)?;
+            if normal_client(x, parent).is_none() {
+                // A standalone dialog may be transient for an unmapped group
+                // leader. Require an explicit managed dialog, not a popup.
+                let atom = |name: &[u8]| {
+                    x.intern_atom(true, name)
+                        .ok()?
+                        .reply()
+                        .ok()
+                        .map(|a| a.atom)
+                        .filter(|a| *a != 0)
+                };
+                let kind = x
+                    .get_property(
+                        false,
+                        active,
+                        atom(b"_NET_WM_WINDOW_TYPE")?,
+                        AtomEnum::ATOM,
+                        0,
+                        1,
+                    )
+                    .ok()?
+                    .reply()
+                    .ok()?;
+                let clients = ws.root_windows(b"_NET_CLIENT_LIST", 128)?;
+                if kind.value32()?.next()? != atom(b"_NET_WM_WINDOW_TYPE_DIALOG")?
+                    || x.get_window_attributes(parent)
+                        .ok()?
+                        .reply()
+                        .ok()?
+                        .map_state
+                        != MapState::UNMAPPED
+                    || !clients.value32()?.any(|id| id == active)
+                {
+                    return None;
+                }
+            }
             parent
         };
         Some(Self {

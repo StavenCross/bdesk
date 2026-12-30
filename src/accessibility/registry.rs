@@ -23,6 +23,9 @@ impl Desktop {
     // GTK icon views can expose the caption only through AT-SPI Text.
     pub(super) fn control_name(&self, node: &Object, role: &str) -> Result<String> {
         let name = self.name(node)?;
+        if role == "list item" && name.is_empty() {
+            return self.row_name(node);
+        }
         if role == "icon" && name.is_empty() {
             return Ok(self
                 .interface(node, TEXT)?

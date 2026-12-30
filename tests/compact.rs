@@ -266,3 +266,27 @@ fn native_page_tools_use_the_two_existing_browser_groups() {
         }
     }
 }
+
+#[test]
+fn numeric_value_only_belongs_to_explicit_set_value() {
+    for name in ["private_app", "personal_app"] {
+        let replies = catalog(
+            true,
+            &[
+                (
+                    name,
+                    json!({"action":"set-value","target":"synthetic","value":"0.25"}),
+                ),
+                (name, json!({"action":"set-value","target":"synthetic"})),
+                (
+                    name,
+                    json!({"action":"choose","target":"synthetic","value":"1"}),
+                ),
+            ],
+        );
+        assert!(replies[2].get("result").is_some());
+        for row in &replies[3..] {
+            assert_eq!(row["error"]["code"], -32602);
+        }
+    }
+}

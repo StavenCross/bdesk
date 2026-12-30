@@ -1,0 +1,173 @@
+//! Shared argument handling for compact and expanded catalogs.
+use super::*;
+impl Tool {
+    pub(super) fn private_browser(&self) -> bool {
+        self.0.starts_with("browser_") && self.0 != "browser_attach"
+    }
+    pub(super) fn app(&self) -> bool {
+        matches!(self.0, "private_app" | "personal_app")
+    }
+    pub(super) fn optional_argument(&self) -> Option<(&'static str, usize)> {
+        match self.0 {
+            "browser_links" | "browser_tabs" | "browser_windows" => Some(("cursor", 80)),
+            "browser_attach" => Some(("url", 2048)),
+            _ => None,
+        }
+    }
+    fn allows_empty(&self, key: &str) -> bool {
+        matches!(self.0, "private_type" | "personal_type" | "browser_fill") && key == "text"
+    }
+    pub(super) fn schema(&self) -> Value {
+        let mut fields = json!({});
+        for key in self.2 {
+            fields[*key] = json!({"type":"string","minLength":usize::from(!self.allows_empty(key))})
+        }
+        if self.0 == "browser_call" {
+            fields["arguments"] = json!({"type":"object"});
+        }
+        if self.app() {
+            for key in ["role", "name", "range", "value"] {
+                fields[key] = json!({"type":"string","minLength":1});
+            }
+        }
+        if let Some((key, max)) = self.optional_argument() {
+            fields[key] = json!({"type":"string","minLength":1,"maxLength":max});
+        }
+        json!({"name":self.0,"description":self.1,"inputSchema":{"type":"object","properties":fields,
+            "required":self.2,"additionalProperties":false}})
+    }
+    pub(super) fn run(&self, args: &Value, private_browser: bool) -> Option<Value> {
+        let optional = self
+            .optional_argument()
+            .filter(|(key, _)| args.get(*key).is_some());
+        let filters = self.app()
+            && matches!(
+                args["action"].as_str(),
+                Some("controls" | "focused" | "wait")
+            );
+        let setting = self.app() && args["action"] == "set-value";
+        let ranged = self.app() && args["action"] == "read" && args.get("range").is_some();
+        let extra = if filters {
+            ["role", "name"]
+                .iter()
+                .filter(|k| args.get(**k).is_some())
+                .count()
+        } else {
+            usize::from(ranged || setting)
+        };
+        if args.as_object()?.len() != self.2.len() + usize::from(optional.is_some()) + extra {
+            return None;
+        }
+        let body = args
+            .get("arguments")
+            .filter(|v| v.is_object())
+            .map(Value::to_string);
+        let mut values = self
+            .2
+            .iter()
+            .map(|k| {
+                if *k == "arguments" {
+                    return body.as_deref();
+                }
+                args[*k]
+                    .as_str()
+                    .filter(|s| !s.is_empty() || self.allows_empty(k))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        if let Some((key, max)) = optional {
+            values.push(
+                args[key]
+                    .as_str()
+                    .filter(|s| (1..=max).contains(&s.len()))?,
+            );
+        }
+        let operation = self
+            .0
+            .split_once('_')
+            .map(|(scope, op)| (scope, if op == "new_x11" { "new-x11" } else { op }));
+        let desktop = if self.0 == "personal_app" {
+            service::Target::Personal
+        } else {
+            service::Target::Private
+        };
+        let result = match self.0 {
+            _ if setting => service::call(
+                desktop,
+                &["app", "set-value", values[1], args["value"].as_str()?],
+            ),
+            _ if ranged => service::call(
+                desktop,
+                &["app", "read", values[1], args["range"].as_str()?],
+            ),
+            _ if extra > 0 => {
+                let role = match args.get("role") {
+                    Some(v) => v.as_str()?,
+                    None => "*",
+                };
+                let mut query = vec!["app", values[0], values[1], role];
+                if let Some(name) = args.get("name") {
+                    query.push(name.as_str()?);
+                }
+                service::call(desktop, &query)
+            }
+            name if private_browser => {
+                crate::browser::task::invoke_private(name.strip_prefix("browser_")?, &values)
+            }
+            "health" => Ok(crate::health::report()),
+            "personal_probe" => crate::personal::probe(),
+            "browser_check" => crate::browser::check(),
+            name if name.starts_with("browser_") => {
+                crate::browser::task::invoke(name.strip_prefix("browser_")?, &values)
+            }
+            _ => {
+                let (prefix, op) = operation?;
+                let target = match prefix {
+                    "private" => service::Target::Private,
+                    "personal" => service::Target::Personal,
+                    _ => return None,
+                };
+                let mut action = vec![op];
+                if let Some(arg) = values.first() {
+                    action.push(*arg)
+                }
+                service::invoke(
+                    target,
+                    &action,
+                    values.get(1).copied().unwrap_or("").to_owned(),
+                )
+            }
+        };
+        let mut answer = envelope(result);
+        if let Some((scope, op)) = operation {
+            let words = ["private", scope, op];
+            let app = [scope, op, values.first().copied().unwrap_or_default()];
+            answer = crate::guidance::explain(
+                answer,
+                if op == "app" {
+                    &app
+                } else if private_browser {
+                    &words
+                } else {
+                    &words[1..]
+                },
+            );
+        }
+        if self.0.ends_with("_screenshot") && answer["status"] == "verified" {
+            let image = answer["data"].as_object_mut()?.remove("png")?;
+            return Some(
+                json!({"content":[{"type":"text","text":answer["data"].to_string()},{"type":"image","mimeType":"image/png","data":image}],"isError":false}),
+            );
+        }
+        if self.0 == "private_crop"
+            && answer["status"] == "verified"
+            && answer["data"]["png"].is_string()
+        {
+            return Some(
+                json!({"content":[{"type":"image","mimeType":"image/png","data":answer["data"]["png"].take()}],"isError":false}),
+            );
+        }
+        Some(
+            json!({"content":[{"type":"text","text":answer.to_string()}],"isError":answer["status"]!="verified"}),
+        )
+    }
+}

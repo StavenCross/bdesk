@@ -287,4 +287,5 @@ fn directed_window_events() {
 
 mod gtk;
 
+mod collections;
 mod controls;

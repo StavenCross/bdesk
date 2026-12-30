@@ -57,6 +57,7 @@ impl DesktopState {
             .as_ref()
             .map_or(arg, |(target, _, _)| target.as_str());
         let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
+        let mut reason = None;
         let (pid, window, controls) = wait(
             || {
                 if let Err(e) = validate() {
@@ -93,11 +94,14 @@ impl DesktopState {
                         )
                     }
                 };
-                let mut controls = self
-                    .desktop
-                    .controls_on(pid, window.dialog())
-                    .ok()
-                    .filter(|c| !c.is_empty())?;
+                let result = self.desktop.controls_on(pid, window.dialog());
+                reason = match &result {
+                    Ok(v) if v.is_empty() => Some("no_visible_controls"),
+                    Err("no_app") => Some("accessibility_unavailable"),
+                    Err(e) => Some(*e),
+                    _ => None,
+                };
+                let mut controls = result.ok().filter(|v| !v.is_empty())?;
                 controls.retain(|c| {
                     (op != "focused" || c.focused)
                         && (op != "wait" || c.enabled)
@@ -126,6 +130,8 @@ impl DesktopState {
                 && Surface::status(ws, pid).0 == "background"
             {
                 ("refused", "application_not_focused")
+            } else if let Some(code) = reason {
+                ("unavailable", code)
             } else {
                 e
             }
@@ -140,11 +146,22 @@ impl DesktopState {
         editor: bool,
         controls: Vec<Control>,
     ) -> Result<Value> {
+        // Filter first so exact queries can still address later matches.
+        let truncated = controls.len() > 64 || controls.iter().any(|c| c.truncated);
         let mut items = vec![];
         let mut rows = vec![];
-        for control in controls {
+        for control in controls.into_iter().take(64) {
             let reference = nonce().map_err(|e| ("unavailable", e))?;
-            let row = json!({"ref":reference,"role":control.role,"name":control.name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
+            let mut row = json!({"ref":reference,"role":control.role,"name":control.name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
+            if let Some(v) = control.option_selectable() {
+                row["can_choose"] = json!(v && control.enabled);
+            }
+            if let Some(v) = control.selected {
+                row["selected"] = json!(v);
+            }
+            if let Some(v) = control.expanded {
+                row["expanded"] = json!(v);
+            }
             rows.push(row);
             items.push((reference, control));
         }
@@ -155,6 +172,10 @@ impl DesktopState {
             editor,
             items,
         });
-        Ok(json!({"controls":rows,"surface":if dialog { "dialog" } else { "window" }}))
+        let mut reply = json!({"controls":rows,"surface":if dialog { "dialog" } else { "window" }});
+        if truncated {
+            reply["truncated"] = json!(true);
+        }
+        Ok(reply)
     }
 }

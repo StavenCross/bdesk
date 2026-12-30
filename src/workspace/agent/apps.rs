@@ -2,6 +2,7 @@
 //! Each control targets one observed frame under the current checkout.
 mod catalog;
 mod discovery;
+mod launch;
 pub(super) mod shortcut;
 mod surface;
 #[cfg(test)]
@@ -83,52 +84,12 @@ impl DesktopState {
             "focus" if !matches!(&previous, Some(Scan::Controls { items, .. }) if items.iter().any(|(r, _)| r == arg)) => {
                 self.focus(who, seat, proof, arg)
             }
-            "launch" => {
-                if let Backend::Personal { seat: display, .. } = &self.backend {
-                    use super::super::backend::personal_command;
-                    let (mut cmd, receipt) = match catalog::resolve(arg, true)? {
-                        Launch::Direct(program) => (
-                            personal_command(&program, false)?,
-                            json!({"state":"started","next":"find"}),
-                        ),
-                        Launch::Desktop(path) => {
-                            let mut cmd = personal_command("/usr/bin/gio", false)?;
-                            cmd.arg("launch").arg(path);
-                            (
-                                cmd,
-                                json!({"state":"dispatched","observation_required":true,"next":"find"}),
-                            )
-                        }
-                    };
-                    display.monitor().map_err(|e| ("refused", e))?;
-                    let _flight = seat.begin(who, proof, "launch")?;
-                    let child = cmd
-                        .stdin(std::process::Stdio::null())
-                        .stdout(std::process::Stdio::null())
-                        .stderr(std::process::Stdio::null())
-                        .spawn()
-                        .map_err(|_| ("unavailable", "application_launch"))?;
-                    self.backend.editors().push(child);
-                    return Ok(receipt);
-                }
-                let Launch::Direct(program) = catalog::resolve(arg, false)? else {
-                    return Err(GONE);
-                };
-                let mut cmd = private()?.command(&program);
-                let id = nonce().map_err(|e| ("unavailable", e))?;
-                let _flight = seat.begin(who, proof, "launch")?;
-                let child = cmd
-                    .spawn()
-                    .map_err(|_| ("unavailable", "application_launch"))?;
-                let pid = child.id();
-                self.backend.editors().push(child);
-                self.apps.push(App {
-                    owner: who.clone(),
-                    id: id.clone(),
-                    name: arg.to_owned(),
-                    pid,
-                });
-                Ok(json!({"app":id,"state":"started","next":"controls"}))
+            "launch" => self.launch_app(who, seat, proof, arg),
+            "search" => {
+                let result =
+                    catalog::search(arg, matches!(&self.backend, Backend::Personal { .. }))?;
+                validate()?;
+                Ok(result)
             }
             "list" if arg == "available" => {
                 let ids = catalog::available(matches!(&self.backend, Backend::Personal { .. }))?;
@@ -150,9 +111,9 @@ impl DesktopState {
                 Ok(json!({"apps":apps}))
             }
             "controls" | "focused" | "wait" => self.discover(who, op, arg, validate),
-            "inspect" | "focus" | "hover" | "click" | "double-click" | "right-click"
-            | "scroll-up" | "scroll-down" | "press" | "type" | "read" | "select" | "insert"
-            | "append" => {
+            "options" | "inspect" | "focus" | "hover" | "click" | "double-click"
+            | "right-click" | "scroll-up" | "scroll-down" | "press" | "type" | "read"
+            | "select" | "insert" | "append" | "choose" | "expand" | "collapse" | "set-value" => {
                 let Scan::Controls {
                     pid,
                     window,
@@ -168,11 +129,20 @@ impl DesktopState {
                     validate()
                 };
                 check()?;
+                if op == "options" {
+                    let controls = self
+                        .desktop
+                        .options(pid, &target)
+                        .map_err(|e| ("refused", e))?;
+                    check()?;
+                    return self.publish_controls(pid, window, editor, controls);
+                }
                 if op == "inspect" {
-                    let (controls, actions) = self
+                    let (controls, mut actions) = self
                         .desktop
                         .inspect(pid, window.dialog(), &target)
                         .map_err(|e| ("refused", e))?;
+                    let details = self.desktop.details(&controls[0], &mut actions);
                     check()?;
                     let bounds = self.desktop.control_bounds(pid, &target).ok();
                     let mut reply = self.publish_controls(pid, window, editor, controls)?;
@@ -180,7 +150,20 @@ impl DesktopState {
                         reply["bounds"] = json!(rect)
                     }
                     reply["actions"] = json!(actions);
+                    reply["native"] = details;
                     return Ok(reply);
+                }
+                if matches!(op, "choose" | "expand" | "collapse" | "set-value") {
+                    let _flight = seat.begin(who, proof, "control")?;
+                    let data = self
+                        .desktop
+                        .change_control(pid, &target, op, text, || check().map_err(|e| e.1))
+                        .map_err(|e| match e {
+                            "unknown" | "declined" => ("unknown", "control_unverified"),
+                            _ => ("refused", e),
+                        })?;
+                    check().map_err(|_| ("unknown", "control_unverified"))?;
+                    return Ok(data);
                 }
                 if op == "focus" {
                     let _flight = seat.begin(who, proof, "focus")?;

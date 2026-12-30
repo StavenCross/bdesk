@@ -61,6 +61,14 @@ impl DesktopState {
                     .find(|a| Window::owned(x, active, a.pid).is_some())
                     .map(|a| a.pid)
             })
+            // Private Chrome is tracked separately from registered apps.
+            // It can only be the source of a deliberate focus request.
+            .or_else(|| {
+                ws.chrome.filter(|pid| {
+                    ws.children.0.iter().any(|c| c.id() == *pid)
+                        && Window::owned(x, active, *pid).is_some()
+                })
+            })
             .ok_or(UNVERIFIED)?;
         // A modal or a second top-level for either process makes focus ambiguous.
         let list = ws

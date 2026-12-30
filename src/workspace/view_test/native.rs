@@ -269,3 +269,5 @@ fn native_agent_controls() {
     );
     assert_eq!(call(&["release"])["status"], "verified");
 }
+
+mod dialogs;

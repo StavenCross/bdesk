@@ -73,14 +73,14 @@ bdesk private|personal pointer desktop|IMAGE_REF ACTION:X,Y    hover, click, dou
 bdesk personal probe  Check primary output and advertised capabilities
 bdesk personal serve | status | checkout | stop | handback | release
 bdesk personal screen-check   Verify indicator via temporary primary monitor sharing
-bdesk personal app list available | launch ID | find TITLE | focus WINDOW_OR_CONTROL | controls WINDOW [ROLE [NAME]] | focused WINDOW [ROLE [NAME]] | wait WINDOW [ROLE [NAME]] | inspect CONTROL | read ENTRY [START:END] | press CONTROL
+bdesk personal app list available | search NAME_OR_ID | launch ID | find TITLE | focus WINDOW_OR_CONTROL | controls WINDOW [ROLE [NAME]] | focused WINDOW [ROLE [NAME]] | wait WINDOW [ROLE [NAME]] | inspect CONTROL | read CONTROL [START:END] | options COMBO | choose ITEM | expand REF | collapse REF | set-value REF NUMBER | press CONTROL
 bdesk personal select ENTRY START:END | insert ENTRY < input | type ENTRY < input | append ENTRY < input
 bdesk personal new PATH | observe | type REF | append REF | save REF | close REF | reopen
 bdesk personal new-x11 PATH | hover REF BUTTON_NAME | drag REF X,Y:X,Y | click REF X,Y | key REF < letter    Explicit foreground authority only
 bdesk private shortcut APP_OR_editor KEYS    One chord such as Ctrl+A or Escape
 bdesk private select ENTRY_REF START:END | insert ENTRY_REF < input | append ENTRY_REF < input
 bdesk private type ENTRY_REF < input    Replace the whole field. Empty input clears it.
-bdesk private app launch ID | window APP_OR_editor | list available | list owned | focus APP_OR_editor_OR_control | controls APP_OR_editor [ROLE [NAME]] | focused APP_OR_editor [ROLE [NAME]] | wait APP_OR_editor [ROLE [NAME]] | inspect CONTROL_REF | read ENTRY_REF [START:END] | hover REF | press REF | click REF | double-click REF | right-click REF | scroll-up REF | scroll-down REF
+bdesk private app search NAME_OR_ID | launch ID | window APP_OR_editor | list available | list owned | focus APP_OR_editor_OR_control | controls APP_OR_editor [ROLE [NAME]] | focused APP_OR_editor [ROLE [NAME]] | wait APP_OR_editor [ROLE [NAME]] | inspect CONTROL_REF | read CONTROL [START:END] | options COMBO | choose ITEM | expand REF | collapse REF | set-value REF NUMBER | hover REF | press REF | click REF | double-click REF | right-click REF | scroll-up REF | scroll-down REF
 bdesk private check   Test a disposable Xvfb and Openbox workspace
 bdesk private serve   Run a private workspace service
 bdesk private browser OP ...  Paired private operations including check, excluding attach

@@ -121,7 +121,31 @@ pub(super) fn recovery(code: &str, target: &str) -> (&'static str, &'static str,
             "Request focus for the original window, then inspect its controls again.",
             "blocked",
         ),
-        "controls_not_ready" => (
+        "combo_selection_unavailable" => (
+            "agent",
+            "This list can highlight items without changing the combo value. Check focus, use an ordinary keyboard selection where available and read the displayed value.",
+            "blocked",
+        ),
+        "selection_unavailable"
+        | "options_unavailable"
+        | "expansion_unavailable"
+        | "unsupported_control"
+        | "value_unavailable" => (
+            "agent",
+            "Inspect this control for supported actions. Selection cannot be replaced by activation.",
+            "blocked",
+        ),
+        "invalid_value" => (
+            "agent",
+            "Inspect the current numeric bounds and supply an in-range finite value.",
+            "blocked",
+        ),
+        "ambiguous_window" | "modal_window" | "surface_changed" => (
+            "agent",
+            "Inspect the foreground application and resolve the active window before requesting controls.",
+            "blocked",
+        ),
+        "no_visible_controls" | "controls_not_ready" => (
             "agent",
             "Check the running application and focus before requesting controls. Do not launch another instance.",
             "unconfirmed",

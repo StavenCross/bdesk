@@ -6,8 +6,8 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
     if let ["screenshot", scope] = args {
         return invoke(target, &["screenshot", scope], "file".into());
     }
-    if let ["app", "read", reference, range] = args {
-        return invoke(target, &["read", reference], range.to_string());
+    if let ["app", op @ ("read" | "set-value"), reference, range] = args {
+        return invoke(target, &[op, reference], range.to_string());
     }
     if let [
         "app",
@@ -67,7 +67,10 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
         {
             (*op, *arg)
         }
-        [op @ ("app" | "read" | "select" | "insert"), arg] if !body.is_empty() => (*op, *arg),
+        [
+            op @ ("app" | "read" | "set-value" | "select" | "insert"),
+            arg,
+        ] if !body.is_empty() => (*op, *arg),
         ["browser", op] if target == Target::Private && !body.is_empty() => ("browser", *op),
         [op @ ("point" | "crop" | "click" | "drag" | "shortcut"), arg]
             if target == Target::Private && !body.is_empty() =>

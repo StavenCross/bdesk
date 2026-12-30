@@ -1,15 +1,25 @@
 //! Bounded semantic discovery for the selected process only. Skip documents,
 //! password fields and hidden branches. Never cache entry contents.
+mod collection;
 mod entry;
+mod options;
+use collection::bounded;
+mod inspect;
+mod native;
 use super::*;
 pub(super) const VISIBLE: u32 = (1 << 25) | (1 << 30);
 const ENABLED: u32 = 1 << 8;
 const ACTIVE: u32 = 1 << 1;
 
-#[derive(PartialEq)]
+#[derive(PartialEq, Clone)]
 pub struct Control {
     object: Object,
     window: Object,
+    parent: Option<Object>,
+    source: Option<options::OptionSource>,
+    pub truncated: bool,
+    pub selected: Option<bool>,
+    pub expanded: Option<bool>,
     pub role: &'static str,
     pub name: String,
     pub enabled: bool,
@@ -29,6 +39,14 @@ fn children(element: &Proxy<'_>) -> Result<Vec<Object>> {
 fn kind(role: u32) -> Option<&'static str> {
     Some(match role {
         7 | 8 => "checkbox",
+        11 => "combo box",
+        29 | 116 => "label",
+        32 => "list item",
+        51 => "slider",
+        52 => "spin button",
+        56 => "table cell",
+        90 => "table row",
+        91 => "tree item",
         26 => "icon",
         33 => "menu",
         35 => "menu item",
@@ -39,6 +57,12 @@ fn kind(role: u32) -> Option<&'static str> {
         61 | 79 => "entry",
         _ => return None,
     })
+}
+fn semantic_role(r: u32, state: u32) -> Option<&'static str> {
+    if matches!(r, 61 | 79) && state & (1 << 7) == 0 {
+        return Some("text");
+    }
+    kind(r)
 }
 impl Desktop {
     fn active_frame(&self, pid: u32) -> Result<Object> {
@@ -76,13 +100,19 @@ impl Desktop {
         if matches!(role(&self.interface(&window, API)?)?, 2 | 16 | 19) != dialog {
             return Err("surface_changed");
         }
-        let mut todo = VecDeque::from([window.clone()]);
-        let mut found = Vec::new();
+        let mut todo = VecDeque::from([(window.clone(), None)]);
+        let mut found: Vec<Control> = Vec::new();
+        let mut truncated = false;
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
         for _ in 0..512 {
-            let Some(node) = todo.pop_front() else {
+            let Some((node, parent)) = todo.pop_front() else {
                 if self.active_frame(pid)? != window {
                     return Err("window_changed");
+                }
+                if truncated {
+                    for c in &mut found {
+                        c.truncated = true;
+                    }
                 }
                 return Ok(found);
             };
@@ -94,25 +124,38 @@ impl Desktop {
             }
             let element = self.interface(&node, API)?;
             let r = role(&element)?;
-            if matches!(r, 40 | 82 | 94) {
+            if matches!(r, 40 | 82 | 92..=96) {
                 continue;
             }
             let state = flags(&element)?;
             if state & VISIBLE != VISIBLE {
                 continue;
             }
-            if matches!(r, 61 | 79) && !entry::editable(state) {
-                continue;
-            }
-            if let Some(role) = kind(r) {
+            if let Some(role) = semantic_role(r, state) {
                 let name = self.control_name(&node, role)?;
-                if (role == "entry" || !name.is_empty())
+                if (matches!(
+                    role,
+                    "entry"
+                        | "text"
+                        | "table row"
+                        | "table cell"
+                        | "slider"
+                        | "spin button"
+                        | "combo box"
+                        | "tree item"
+                        | "list item"
+                ) || !name.is_empty())
                     && name.len() <= 100
                     && !name.chars().any(char::is_control)
                 {
                     found.push(Control {
                         object: node.clone(),
                         window: window.clone(),
+                        parent,
+                        source: None,
+                        truncated: false,
+                        selected: (state & (1 << 22) != 0).then_some(state & (1 << 23) != 0),
+                        expanded: (state & (1 << 9) != 0).then_some(state & (1 << 10) != 0),
                         role,
                         name,
                         enabled: state & ENABLED != 0,
@@ -122,7 +165,14 @@ impl Desktop {
                 }
             }
             if !matches!(r, 61 | 79) {
-                todo.extend(children(&element)?);
+                let nodes = if matches!(r, 31 | 55 | 65 | 66 | 98) {
+                    let (nodes, more) = bounded(self, &node, 64)?;
+                    truncated |= more;
+                    nodes
+                } else {
+                    children(&element)?
+                };
+                todo.extend(nodes.into_iter().map(|child| (child, Some(node.clone()))));
             }
         }
         Err("traversal_limit")
@@ -130,8 +180,18 @@ impl Desktop {
 }
 
 impl Control {
+    fn item(&self) -> bool {
+        matches!(
+            self.role,
+            "list item" | "table cell" | "table row" | "tree item" | "icon"
+        )
+    }
+    fn numeric(&self) -> bool {
+        matches!(self.role, "slider" | "spin button")
+    }
     pub fn same_control(&self, other: &Self) -> bool {
         self.object == other.object
+            && self.parent == other.parent
             && self.window == other.window
             && self.role == other.role
             && self.name == other.name
@@ -149,7 +209,10 @@ impl Desktop {
         let state = flags(&element)?;
         if state & (VISIBLE | ENABLED) != VISIBLE | ENABLED
             || (state & (1 << 4) != 0) != control.checked
-            || kind(role(&element)?) != Some(control.role)
+            || semantic_role(role(&element)?, state) != Some(control.role)
+            || control
+                .expanded
+                .is_some_and(|v| state & (1 << 9) == 0 || v != (state & (1 << 10) != 0))
             || (control.role == "entry" && !entry::editable(state))
             || self.control_name(&control.object, control.role)? != control.name
         {
@@ -206,84 +269,6 @@ impl Desktop {
             before()
         })
     }
-    fn press_action(&self, action: &Proxy<'_>) -> Result<usize> {
-        let actions: Vec<(String, String, String)> =
-            action.call("GetActions", &()).map_err(|_| "actions")?;
-        press_index(&actions)
-    }
-
-    /// Return the current target first and up to four spatial neighbors.
-    /// Geometry and action queries are deliberately off the ordinary scan path.
-    pub fn inspect(
-        &self,
-        pid: u32,
-        dialog: bool,
-        target: &Control,
-    ) -> Result<(Vec<Control>, Vec<&'static str>)> {
-        let mut controls = self.controls_on(pid, dialog)?;
-        let index = controls
-            .iter()
-            .position(|c| c.same_control(target))
-            .ok_or("control_changed")?;
-        let current = controls.swap_remove(index);
-        let mut actions = Vec::new();
-        if current.enabled {
-            if current.role == "entry" {
-                actions.extend(["read", "select", "type", "insert", "append"]);
-            } else if self
-                .interface(&current.object, "org.a11y.atspi.Action")
-                .and_then(|action| self.press_action(&action))
-                .is_ok()
-            {
-                actions.push("press");
-            }
-        }
-        let mut nearby = Vec::new();
-        if let Ok(bounds) = self.extents(&current) {
-            if current.enabled {
-                actions.extend([
-                    "hover",
-                    "click",
-                    "double-click",
-                    "right-click",
-                    "scroll-up",
-                    "scroll-down",
-                ]);
-            }
-            let center = |(x, y, w, h): (i32, i32, i32, i32)| {
-                (
-                    i64::from(x) * 2 + i64::from(w),
-                    i64::from(y) * 2 + i64::from(h),
-                )
-            };
-            let (x, y) = center(bounds);
-            let deadline = std::time::Instant::now() + Duration::from_secs(1);
-            for c in controls {
-                if std::time::Instant::now() > deadline {
-                    break;
-                }
-                if let Ok(area) = self.extents(&c) {
-                    let (a, b) = center(area);
-                    nearby.push((x.abs_diff(a) + y.abs_diff(b), c));
-                }
-            }
-            nearby.sort_by_key(|(distance, _)| *distance);
-        }
-        let mut result = vec![current];
-        result.extend(nearby.into_iter().take(4).map(|(_, c)| c));
-        Ok((result, actions))
-    }
-    pub(super) fn press_object(
-        &self,
-        object: &Object,
-        before: impl FnOnce() -> Result<()>,
-    ) -> Result<()> {
-        let action = self.interface(object, "org.a11y.atspi.Action")?;
-        let index = self.press_action(&action)?;
-        before()?;
-        let accepted: bool = action
-            .call("DoAction", &(index as i32,))
-            .map_err(|_| "unknown")?;
-        accepted.then_some(()).ok_or("declined")
-    }
 }
+#[cfg(test)]
+mod tests;

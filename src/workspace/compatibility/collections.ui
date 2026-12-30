@@ -1,0 +1,44 @@
+<interface>
+<object class="GtkAdjustment" id="amount"><property name="upper">20</property><property name="value">2</property><property name="step-increment">1</property></object>
+<object class="GtkListStore" id="rows">
+ <columns><column type="gchararray"/></columns>
+ <data>
+  <row><col id="0">First</col></row>
+  <row><col id="0">Second</col></row>
+  <row><col id="0">Second</col></row>
+ </data>
+</object>
+<object class="GtkWindow" id="test"><property name="visible">True</property>
+ <property name="default-width">340</property>
+ <child><object class="GtkBox"><property name="visible">True</property>
+  <property name="orientation">vertical</property>
+  <child><object class="GtkLabel"><property name="visible">True</property><property name="label">Ready</property></object></child>
+  <child><object class="GtkEntry">
+    <property name="visible">True</property>
+    <property name="editable">False</property>
+    <property name="text">Synthetic result</property>
+  </object></child>
+  <child><object class="GtkEntry">
+    <property name="visible">True</property>
+    <property name="visibility">False</property>
+    <property name="text">Synthetic hidden</property>
+  </object></child>
+  <child><object class="GtkScale"><property name="visible">True</property><property name="adjustment">amount</property></object></child>
+  <child><object class="GtkSpinButton"><property name="visible">True</property><property name="adjustment">amount</property></object></child>
+  <child><object class="GtkSpinButton"><property name="visible">True</property><property name="sensitive">False</property><property name="adjustment">amount</property></object></child>
+  <child><object class="GtkComboBoxText"><property name="visible">True</property>
+   <items><item>North</item><item>South</item></items><property name="active">0</property>
+  </object></child>
+  <child><object class="GtkScrolledWindow"><property name="visible">True</property><property name="min-content-height">140</property><child><object class="GtkTreeView"><property name="visible">True</property><property name="model">rows</property>
+    <child><object class="GtkTreeViewColumn"><property name="title">Column</property>
+     <child><object class="GtkCellRendererText"/><attributes><attribute name="text">0</attribute></attributes></child>
+    </object></child>
+  </object></child>
+  </object></child>
+  <child><object class="GtkListBox"><property name="visible">True</property>
+    <child><object class="GtkListBoxRow"><property name="visible">True</property><child><object class="GtkLabel"><property name="visible">True</property><property name="label">Alpha</property></object></child></object></child>
+    <child><object class="GtkListBoxRow"><property name="visible">True</property><child><object class="GtkLabel"><property name="visible">True</property><property name="label">Beta</property></object></child></object></child>
+  </object></child>
+ </object></child>
+</object>
+</interface>
