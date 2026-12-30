@@ -18,7 +18,9 @@ Bdesk gives your agent a second desktop on the same Linux machine. It can browse
 
 ## Two desktops, one computer
 
-**Agent Desktop** is where your agent works by default. It has its own windows, cursor and Chrome profile. Its apps stay open between tasks. Ask it to save the packing list in your Documents folder and you can open it from your own desktop. No file transfer required.
+**Agent Desktop** is where your agent works by default. It has its own windows and cursor, and its apps stay open between tasks. Ask it to save the packing list in your Documents folder and you can open it from your own desktop. No file transfer required.
+
+**The Agent Desktop runs its own instance of Chrome.** Give your agent a profile of its own, or sign in with your Google account just as you would on a second computer. You can sync your bookmarks and saved passwords. Some sites will still ask you to sign in again.
 
 **Human Desktop** is the one you’re using right now. Already found the route? Ask your agent to work with the tab you have open in Chrome. It can also help in an app on your main screen. When it uses the mouse or keyboard here, you’ll be sharing them.
 
@@ -45,7 +47,7 @@ Open **⋯** to stop or resume either desktop. Chrome setup appears here when a 
 
 ## Install
 
-Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been tested. Bring your own AI agent with terminal or MCP support. Bdesk runs locally and needs no Bdesk account.
+Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been tested. Bring your own AI agent with terminal or MCP support.
 
 **Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
 
@@ -56,6 +58,8 @@ Once connected, try asking for a packing list.
 > On the Agent Desktop, read the trail guide I linked and make a packing list in a new note. Leave it open so I can add a few things.
 
 ## Privacy
+
+**Your work is between you and your agent. You can leave us out of it.** Bdesk runs locally, with no Bdesk account and no telemetry. We don’t receive or store your screenshots, keystrokes, files or browsing activity. Your agent provider and the services you use have their own data practices.
 
 The Agent Desktop separates windows and keyboard focus. **It shares your Linux account and files.** Only connect agents you trust. Clipboard text can move between desktops, and a paired browser can use signed-in accounts. Stopping desktop input doesn’t disconnect browser control. Read [Security](SECURITY.md) before pairing.
 
