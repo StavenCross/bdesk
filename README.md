@@ -2,41 +2,99 @@
 
 # Bdesk
 
-**Give your agent a Linux desktop of its own.** Keep working while it uses Chrome, opens apps and edits documents. Watch from a small preview, expand it to see the details, or click inside to take over.
+**Give your AI agent its own Linux desktop. Keep yours.**
 
-[Install](#install) · [Agent install instructions](#agent-install-instructions) · [Usage](#usage) · [Screenshots](#screenshots) · [Privacy](#privacy) · [Contribute](CONTRIBUTING.md)
+You ask your agent to look up a hiking route and put together a packing list. You go back to writing an email. Three words in, Chrome jumps to the front and now you’re typing into a search box.
 
-![Bdesk showing a trail guide in Chrome and the agent pointing inside KWrite](assets/demos/hero.png)
+That’s the part of computer use that still feels half-baked on Linux. The promise is familiar if you’ve seen agents work in the background on Mac or Windows. You should be able to hand off a task **without handing over your computer**.
 
-*An agent turns a hiking itinerary into a packing note. The browser and editor run on the private desktop while your keyboard stays on yours.*
+Bdesk gives your agent a second desktop on the same Linux machine. It can browse, type and switch between apps over there while you keep working over here.
 
-## Features
+[Get Bdesk](#install) · [See it in action](#screenshots) · [Agent install instructions](#agent-install-instructions) · [Contribute](CONTRIBUTING.md)
 
-- **Two desktops.** Start in a persistent 1920 × 1080 workspace. Explicitly switch to the primary KDE display to help with something already open.
-- **Chrome in either workspace.** Keep profiles separate, find a particular tab and use native Playwright operations on it.
-- **Work by reference.** Read accessible controls, enter text, use shortcuts or request a screenshot and point at a location. The calling agent interprets the image.
-- **Take over and return.** Click into the viewer, use the app, then click away. The agent reads the current state before continuing. Choose Stop to keep a desktop paused.
-- **One interface for scripts and agents.** Run the Rust CLI or connect a local MCP client. No Bdesk cloud account is required.
+![The Agent Desktop with a hiking guide open in Chrome and a packing list taking shape in KWrite](assets/demos/hero.png)
+
+*The agent has the trail guide and a text editor open. You still have the keyboard.*
+
+## Two desktops, one computer
+
+**Agent Desktop** is where your agent works by default. It has its own windows, cursor and Chrome profile. Its apps stay open between tasks. Ask it to save the packing list in your Documents folder and you can open it from your own desktop. No file transfer required.
+
+**Human Desktop** is the one you’re using right now. Already found the route? Ask your agent to work with the tab you have open in Chrome. It can also help in an app on your main screen. When it uses the mouse or keyboard here, you’ll be sharing them.
+
+Bdesk goes deeper than pointing at pixels. Your agent can ask an app which buttons and text fields are on screen, read a page through Playwright or request a screenshot when it needs to see the layout.
 
 ## Screenshots
+
+### Watch from the corner of your screen, or jump in
 
 | Follow progress | Step in |
 | --- | --- |
 | ![Compact preview](assets/demos/preview.png) | ![Green handback indicator while the user controls the desktop](assets/demos/takeover.png) |
 | Activity brings up the preview. Open it from the tray at any time. | The first click takes control. The next click goes to the app. |
 
-<details><summary>Control Center and browser setup status</summary>
+Want to add something to the list yourself? Expand the preview, click in and make your edit. Click back into your own work to hand control back. After 45 seconds of inactivity, control can also return automatically.
+
+<details><summary>See the Control Center</summary>
 
 ![Control Center with desktop controls and local setup status](assets/demos/panel.png)
 
-Open **⋯** to control each desktop independently. This disposable demo has no personal service or account keyring. In normal use, stored enrollments hide their setup rows.
+Open **⋯** to stop or resume either desktop. Chrome setup appears here when a profile needs attention.
+
 </details>
 
 ## Install
 
-Download the [v0.3.0 release](https://github.com/StavenCross/bdesk/releases/tag/v0.3.0) for **x86-64 Bazzite KDE**. It includes the app, Node.js, Xvfb, Openbox, Playwright and the Chrome extension. The installer works offline once you have both files. It runs as your user and leaves your browser profiles alone.
+Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been tested. Bring your own AI agent with terminal or MCP support. Bdesk runs locally and needs no Bdesk account.
 
-From a new directory in your desktop terminal, download and verify the archive before running the installer. Existing users should [prepare for an upgrade](docs/build.md#maintenance) first.
+**Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
+
+**Doing it yourself?** [Download v0.3.0](https://github.com/StavenCross/bdesk/releases/tag/v0.3.0) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
+
+Once connected, try asking for a packing list.
+
+> On the Agent Desktop, read the trail guide I linked and make a packing list in a new note. Leave it open so I can add a few things.
+
+## Privacy
+
+The Agent Desktop separates windows and keyboard focus. **It shares your Linux account and files.** Only connect agents you trust. Clipboard text can move between desktops, and a paired browser can use signed-in accounts. Stopping desktop input doesn’t disconnect browser control. Read [Security](SECURITY.md) before pairing.
+
+## License
+
+[MIT](LICENSE) for original Bdesk code. Dependencies retain their own [licenses and notices](THIRD_PARTY_NOTICES.md).
+
+<a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" width="148" alt="Made with Slint"></a>
+
+---
+
+## AGENT INSTALL INSTRUCTIONS
+
+Set up Bdesk as the logged-in desktop user. Default to the **Agent Desktop** (`private` in commands). Use the **Human Desktop** (`personal`) when requested. Browser commands for the Human Desktop omit the prefix.
+
+### Requirements
+
+- A Fedora 45 based Bazzite KDE Wayland session with XWayland, a systemd user manager, KDE desktop portals, PipeWire and a working Secret Service.
+- Agent Desktop host tools include xauth, D-Bus, xdg-dbus-proxy and AT-SPI. The installer needs Bash, coreutils, grep, jq, flock, diff, ldd and xargs. Install KWrite for the note example.
+- Browser control uses native Google Chrome Stable, secret-tool and the supplied extension. You can use desktop controls without pairing Chrome.
+- The workspace uses host applications, fonts, XKB data and system libraries including libXfont2, OpenSSL and GL. Other Linux distributions are untested.
+
+### 1. Check the environment
+
+Run the following **as the desktop user**. Keep the same terminal through setup. Do not start a second copy of an existing installation.
+
+```bash
+type -a bdesk || true
+systemctl --user is-active graphical-session.target
+for path in /usr/bin/{xauth,dbus-daemon,xdg-dbus-proxy,kwrite,secret-tool,google-chrome-stable,kscreen-doctor,gio,gst-launch-1.0} /usr/libexec/{at-spi-bus-launcher,at-spi2-registryd}; do
+  test -x "$path" || echo "Missing $path"
+done
+```
+
+Resolve missing prerequisites for the requested features. Use a real graphical login. If Bdesk is absent, run the [installer](#install-the-package) or [build from source](docs/build.md). Verify `bdesk version` reports a packaged build. Run `bdesk health`. Offline services before first use are normal.
+
+### Install the package
+
+From a new directory in the desktop user’s terminal, download and verify the archive before running the installer. For an existing installation, [prepare for an upgrade](docs/build.md#maintenance) first.
 
 ```bash
 (
@@ -55,30 +113,7 @@ bdesk health
 
 Check the digest against the release notes as well. A checksum detects damaged downloads. Get both files from the official release. For source builds, see [Building Bdesk](docs/build.md).
 
-## Requirements
-
-- A Fedora 45 based Bazzite KDE Wayland session with XWayland, a systemd user manager, KDE desktop portals, PipeWire and a working Secret Service.
-- Private desktop host tools include xauth, D-Bus, xdg-dbus-proxy and AT-SPI. The installer needs Bash, coreutils, grep, jq, flock, diff, ldd and xargs. Install KWrite for the note example.
-- Browser control uses native Google Chrome Stable, secret-tool and the supplied extension. You can use desktop controls without pairing Chrome.
-- The workspace uses host applications, fonts, XKB data and system libraries including libXfont2, OpenSSL and GL. Other Linux distributions are untested.
-
-## AGENT INSTALL INSTRUCTIONS
-
-### 1. Check the environment
-
-Run the following **as the desktop user**. Keep the same terminal through setup. Do not start a second copy of an existing installation.
-
-```bash
-type -a bdesk || true
-systemctl --user is-active graphical-session.target
-for path in /usr/bin/{xauth,dbus-daemon,xdg-dbus-proxy,kwrite,secret-tool,google-chrome-stable,kscreen-doctor,gio,gst-launch-1.0} /usr/libexec/{at-spi-bus-launcher,at-spi2-registryd}; do
-  test -x "$path" || echo "Missing $path"
-done
-```
-
-Resolve missing prerequisites for the requested features. Use a real graphical login. If Bdesk is absent, run the [installer](#install) or [build from source](docs/build.md). Verify `bdesk version` reports a packaged build. Run `bdesk health`. Offline services before first use are normal.
-
-### 2. Start a private session
+### 2. Start an Agent Desktop session
 
 A client that already supplies a supported session ID should keep it. For a standalone Bash terminal assign a unique ID once per session.
 
@@ -88,11 +123,11 @@ bdesk private checkout
 bdesk view &
 ```
 
-Wait for the private desktop. If busy, wait for the current operator. If stopped, ask the owner to press Play. For a tray icon start `bdesk tray` once, then use its right-click menu for optional login startup.
+Wait for the Agent Desktop. If busy, wait for the current operator. If stopped, ask the owner to press Play. For a tray icon start `bdesk tray` once, then use its right-click menu for optional login startup.
 
 ### 3. Load the supplied browser extension
 
-Skip this step for desktop-only use. For private Chrome, run `bdesk private chrome` and expand the viewer. For personal Chrome, open the regular Default profile separately. Repeat the following in **each profile you intend to control**.
+Skip this step for desktop-only use. For Chrome on the Agent Desktop, run `bdesk private chrome` and expand the viewer. For Chrome on the Human Desktop, open the regular Default profile separately. Repeat the following in **each profile you intend to control**.
 
 1. Prepare a stable copy once per installation. Run this on the host in Bash, outside the viewer.
    ```bash
@@ -103,9 +138,9 @@ Skip this step for desktop-only use. For private Chrome, run `bdesk private chro
    realpath "$root/extension"
    ```
 2. In the intended Chrome profile open `chrome://extensions`. Enable **Developer mode** and choose **Load unpacked**.
-3. Press **Ctrl+L** in the folder picker. Enter the absolute directory printed above. The private file picker can show a different home folder. Select the folder containing manifest.json.
+3. Press **Ctrl+L** in the folder picker. Enter the absolute directory printed above. The Agent Desktop file picker can show a different home folder. Select the folder containing manifest.json.
 4. Confirm **Bdesk for Playwright** is enabled. Review its [permissions](SECURITY.md). Pin it from the extensions menu. This build uses its own extension, separate from the stock Playwright extension.
-5. Sign into desired sites in private Chrome as needed. Browser sync does not guarantee that existing website sessions carry over.
+5. Sign into desired sites in Chrome on the Agent Desktop as needed. Browser sync does not guarantee that existing website sessions carry over.
 
 ### 4. Pair one profile at a time
 
@@ -113,16 +148,16 @@ Open the Bdesk extension from Chrome's toolbar. On its management page locate **
 
 | Profile | Save pairing | Test connection |
 | --- | --- | --- |
-| Private | `bdesk private browser enroll` | `bdesk private browser check` |
-| Personal | `bdesk browser enroll` | `bdesk browser check` |
+| Agent Desktop | `bdesk private browser enroll` | `bdesk private browser check` |
+| Human Desktop | `bdesk browser enroll` | `bdesk browser check` |
 
 Return control from the viewer before checking. Each check opens a disposable Example Domain tab. A stored entry alone does not verify the connection. If a check fails, verify the selected profile, enabled extension and unlocked wallet before replacing the entry. Chrome may display a debugging banner during automation.
 
 ### 5. Verify desktop control and release it
 
-Run `bdesk private app list available` and the [note example](#usage) under the current checkout. Finish with `bdesk private release`. Applications remain open. To use the existing desktop, run `bdesk personal probe`, then `bdesk personal checkout`. With the user ready, request `bdesk personal screenshot desktop`. The first capture and first foreground action can require separate KDE dialogs. Have the user select the main screen and remember their choices if desired. Delete the temporary image when done. Run `bdesk personal release`.
+Run `bdesk private app list available` and the [note example](#usage) under the current checkout. Finish with `bdesk private release`. Applications remain open. To use the Human Desktop, run `bdesk personal probe`, then `bdesk personal checkout`. With the user ready, request `bdesk personal screenshot desktop`. The first capture and first foreground action can require separate KDE dialogs. Have the user select the main screen and remember their choices if desired. Delete the temporary image when done. Run `bdesk personal release`.
 
-### 6. Connect your agent
+### 6. Connect the MCP client
 
 Use the **absolute path** printed by `command -v bdesk` in the client's stdio MCP configuration. A typical client entry looks like this.
 
@@ -139,11 +174,9 @@ Use the **absolute path** printed by `command -v bdesk` in the client's stdio MC
 
 Pass a unique BDESK_SESSION_ID from the launcher for each independent conversation if the client does not already supply session identity. Never hard-code one shared ID. Restart the client, list tools, and call `health`. Confirm the session is available. The optional [usage skill](packaging/skills/bdesk/SKILL.md) can be linked from the installed current/skills/bdesk directory into the client's local skills folder.
 
-## Usage
+### Usage
 
-Try asking a connected agent to read a public webpage and draft a summary in a new KWrite note on the private desktop. Expand the preview to edit the draft. Click back into chat when finished. Ordinary idle takeover can return after 45 seconds.
-
-In an existing private checkout, create a disposable note from a Bash terminal.
+In an existing Agent Desktop checkout, create a disposable note from a Bash terminal.
 
 ```bash
 note="$(mktemp -d)/Walk.txt"
@@ -152,7 +185,7 @@ printf '%s' 'Pack a camera and a trail map.' | bdesk private type "$ref"
 bdesk private observe
 ```
 
-This leaves the draft open. Save it in the viewer or use the fresh reference with `bdesk private save`. For a paired private Chrome task.
+This leaves the draft open. Save it in the viewer or use the fresh reference with `bdesk private save`. To check paired Chrome on the Agent Desktop, run this example.
 
 ```bash
 tab=$(printf %s https://example.com/ | bdesk private browser open | jq -er '.data.ref')
@@ -162,17 +195,3 @@ bdesk private browser close "$tab"
 ```
 
 After human navigation, observe again and retain the new reference. Never repeat an uncertain action blindly. See `bdesk --help` and the [usage skill](packaging/skills/bdesk/SKILL.md) for more examples.
-
-## Privacy
-
-**A private desktop is a separate display, not a sandbox.** It shares your Linux user account and files. Only connect trusted agents. Personal foreground input follows focus. The clipboard can carry private text. A browser task may use your signed-in accounts. Desktop Stop and browser disconnection are separate. Read [Security](SECURITY.md) before pairing.
-
-## Development
-
-Start with [Contributing](CONTRIBUTING.md). The Rust application lives in src, the Chrome changes in extension, the locked Playwright dependency in provider and the staging tools in packaging and examples. File issues with a minimal disposable reproduction.
-
-## License
-
-[MIT](LICENSE) for original Bdesk code. Dependencies retain their own [licenses and notices](THIRD_PARTY_NOTICES.md).
-
-<a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png" width="148" alt="Made with Slint"></a>

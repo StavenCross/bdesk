@@ -1,8 +1,8 @@
 # Trust and incident response
 
-Use Bdesk only with trusted clients in a trusted Linux login. The private desktop isolates display and focus. Its processes run as you, share your files and can use your network. The local sockets trust the same user. A checkout coordinates operators and does not authenticate a remote user. Never expose the stdio server over an unauthenticated network.
+Use Bdesk only with trusted clients in a trusted Linux login. The Agent Desktop isolates display and focus. Its processes run as you, share your files and can use your network. The local sockets trust the same user. A checkout coordinates operators and does not authenticate a remote user. Never expose the stdio server over an unauthenticated network.
 
-The extension requests debugger, activeTab, tabs, tabGroups, storage and access to all URLs. A paired client may operate websites as the signed-in user. Keep the unpacked extension directory writable only by you. Inspect updates before loading them. A browser debugging banner is expected. Personal browser tasks can operate separately from desktop Stop.
+The extension requests debugger, activeTab, tabs, tabGroups, storage and access to all URLs. A paired client may operate websites as the signed-in user. Keep the unpacked extension directory writable only by you. Inspect updates before loading them. A browser debugging banner is expected. Browser tasks on the Human Desktop can operate separately from desktop Stop.
 
 Use the viewer's Stop for the affected desktop, disconnect the client, and cancel Chrome debugging or disable the extension if necessary. Stop cannot recall an already dispatched action. Revoke KDE sharing permissions in system settings. If pairing material escaped, disconnect existing clients, rotate the token in that profile and repeat enrollment. Inspect any uncertain effects before trying again.
 
