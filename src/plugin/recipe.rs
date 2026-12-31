@@ -92,6 +92,7 @@ impl Recipe {
         value["missing"] = json!(missing);
         if detail {
             value["path"] = json!(c.root.join(&self.id));
+            value = crate::guide::describe("recipe", &self.id, value);
         }
         Ok(value)
     }

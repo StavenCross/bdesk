@@ -1,5 +1,6 @@
 use super::Tool;
 pub(super) const TOOLS: &[Tool] = &[
+    Tool("guide", crate::guide::HELP, &["action"]),
     Tool(
         "recipe",
         "Discover local workflows with list (optional search), describe with id, or run an enabled id with arguments and optional desktop agent or human. Inspect possible effects before retrying.",

@@ -1,5 +1,6 @@
 mod browser;
 mod guidance;
+mod guide;
 mod health;
 mod mcp;
 mod personal;
@@ -75,6 +76,7 @@ fn main() -> ExitCode {
         };
     }
     let result = match words.as_slice() {
+        ["guide", rest @ ..] => guide::cli(rest),
         ["recipe", rest @ ..] => plugin::recipe::cli(rest, None),
         ["private", "recipe", rest @ ..] => plugin::recipe::cli(rest, Some("agent")),
         ["personal", "recipe", rest @ ..] => plugin::recipe::cli(rest, Some("human")),
@@ -106,6 +108,10 @@ fn main() -> ExitCode {
         ["browser", "serve", binding] => browser::task::serve(Some(binding)),
         ["browser", args @ ..] => browser::task::cli(args, browser::task::invoke),
         ["--help"] => {
+            println!(
+                "bdesk guide list [--oldest] | search QUERY [--offset N] | show ID | delete ID\nbdesk guide save | update ID < guide.json\nbdesk guide report ID worked | report ID mismatch --reason TEXT\n{}",
+                guide::HELP
+            );
             println!("bdesk recipe list [SEARCH] | describe ID | enable ID | disable ID\nbdesk [private|personal] recipe run ID < arguments.json\nbdesk plugin install FILE.tar.gz | remove ID\nbdesk [private|personal] plugin ID COMMAND < arguments.json\nbdesk plugin list [APP_ID] | describe ID | enable ID | disable ID | ID COMMAND < arguments.json\nbdesk health          Check desktop services and browser prerequisites without launching them\nbdesk tray            Start the optional desktop tray launcher\nbdesk view            View the private workspace and take control\nbdesk mcp [--compact] Run the local stdio interface\nbdesk [private] browser enroll    Save or replace Playwright pairing in a local terminal\nbdesk browser check   Verify paired personal Chrome using a disposable Example Domain tab
 bdesk browser open < url | navigate REF < url | new-tab REF < url | observe REF | tabs REF [CURSOR] | links REF [CURSOR] | close REF
 bdesk [private] browser windows [CURSOR] | select TARGET   List eligible tabs or attach by target

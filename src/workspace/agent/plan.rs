@@ -9,6 +9,10 @@ use step::{Step, parse};
 #[cfg(test)]
 mod tests;
 
+pub(crate) fn valid_guide_plan(body: &str) -> bool {
+    parse(body, true).is_ok()
+}
+
 fn unique(page: &Value, input: bool) -> Result<&str> {
     if page["truncated"] == true || page.get("next_offset").is_some() {
         return Err(("refused", "incomplete_scan"));

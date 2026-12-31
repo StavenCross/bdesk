@@ -1,5 +1,6 @@
 //! Self-owned Xvfb and bus. Only Chrome uses a filtered Secret Service connection.
 mod agent;
+pub(crate) use agent::valid_guide_plan;
 mod backend;
 mod check;
 mod chrome;
