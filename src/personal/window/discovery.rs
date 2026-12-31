@@ -2,9 +2,24 @@
 //! before using an accessibility reference from the selected process.
 use super::*;
 
+fn window_class(info: &Props) -> Option<&str> {
+    info.get("resourceClass")
+        .and_then(|v| <&str>::try_from(v).ok())
+}
+struct WindowInfo {
+    pid: u32,
+    caption: String,
+    minimized: bool,
+    class: Option<String>,
+}
 impl Seat {
     pub(super) fn details(&self, id: &str) -> Check<(u32, String)> {
-        let (pid, caption, minimized) = self.primary_window(id)?;
+        let WindowInfo {
+            pid,
+            caption,
+            minimized,
+            ..
+        } = self.primary_window(id)?;
         if minimized {
             return Err("unsafe_window");
         }
@@ -13,7 +28,7 @@ impl Seat {
 
     // Discovery and explicit activation also need minimized windows. All
     // accessibility and directed input still go through visible details.
-    fn primary_window(&self, id: &str) -> Check<(u32, String, bool)> {
+    fn primary_window(&self, id: &str) -> Check<WindowInfo> {
         let info: Props = Proxy::new(&self.bus, "org.kde.KWin", "/KWin", "org.kde.KWin")
             .map_err(|_| "kwin")?
             .call("getWindowInfo", &(id,))
@@ -39,7 +54,12 @@ impl Seat {
             .get("caption")
             .and_then(|p| <&str>::try_from(p).ok())
             .ok_or("unsafe_window")?;
-        Ok((pid as u32, caption.to_owned(), minimized))
+        Ok(WindowInfo {
+            pid: pid as u32,
+            caption: caption.to_owned(),
+            minimized,
+            class: window_class(&info).map(str::to_owned),
+        })
     }
 
     // Return a visible screen rectangle relative to the checked primary.
@@ -74,14 +94,20 @@ impl Seat {
             let Some(id) = hit.0.strip_prefix("0_") else {
                 continue;
             };
-            let Ok((_, caption, minimized)) = self.primary_window(id) else {
+            let Ok(WindowInfo {
+                caption,
+                minimized,
+                class,
+                ..
+            }) = self.primary_window(id)
+            else {
                 continue;
             };
             if windows.len() == 10 {
                 truncated = true;
                 break;
             }
-            windows.push(json!({"ref":id,"minimized":minimized,"title":caption.chars().take(100).collect::<String>()}));
+            windows.push(json!({"ref":id,"window_class":class,"minimized":minimized,"title":caption.chars().take(100).collect::<String>()}));
         }
         self.check()?;
         Ok(json!({"windows":windows,"truncated":truncated}))
@@ -89,7 +115,7 @@ impl Seat {
 
     /// Only invoke the switch-window action returned by this compositor.
     pub fn focus(&self, id: &str, ready: impl FnOnce() -> Check<()>) -> Check<()> {
-        let (_, caption, _) = self
+        let WindowInfo { caption, .. } = self
             .primary_window(id)
             .map_err(|_| "application_unavailable")?;
         let action = format!("0_{id}");
@@ -139,4 +165,19 @@ fn selected_web_window() {
     assert!(!rows.is_empty());
     assert_eq!(seat.surface(&desktop, &id, true), Ok((peer, dialog)));
     assert!(seat.surface(&desktop, "invalid-window", true).is_err());
+}
+
+#[test]
+fn report_application_class_independently_of_caption() {
+    let mut info = Props::new();
+    info.insert(
+        "caption".into(),
+        zbus::zvariant::Str::from("Discord").into(),
+    );
+    assert_eq!(window_class(&info), None);
+    info.insert(
+        "resourceClass".into(),
+        zbus::zvariant::Str::from("browser").into(),
+    );
+    assert_eq!(window_class(&info), Some("browser"));
 }

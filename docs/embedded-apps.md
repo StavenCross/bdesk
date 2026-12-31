@@ -12,6 +12,7 @@ with a `web` query. The plan uses this document for each subsequent step.
 ## Existing window on the Human Desktop
 
 Run each line separately, replacing the example ID, title and references.
+Since 0.12.0, `personal app find` includes `window_class` from KWin when available (null otherwise). Use it to distinguish applications with similar titles. A class is descriptive metadata, not proof of identity.
 Use a window on the primary display. If minimized, restore it with
 `bdesk personal app focus WINDOW_REF` first.
 

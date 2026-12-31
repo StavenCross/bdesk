@@ -70,7 +70,7 @@ Use 1–64 ASCII characters for IDs, command names, argument names and each file
 segment separated by a dot. Start with a lowercase letter, followed by lowercase
 letters, digits, underscores or hyphens. A command has a nonempty `description`
 and an `arguments` map. Types are string, integer, number, boolean, array and object.
-All named fields are required. Use an empty map for a zero-argument command.
+Fields are required by default. Since 0.12.0, append `?` to an argument type (for example `"desktop":"string?"`) to allow omission. An explicit null or an unknown field is rejected. Older hosts reject manifests that use this syntax. Use an empty map for a zero-argument command.
 Validate nested structures and domain values inside the plugin.
 
 ## Call protocol

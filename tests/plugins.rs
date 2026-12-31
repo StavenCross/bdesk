@@ -37,7 +37,7 @@ fn plugin_contract() {
     assert_eq!(cli(h, &["list"])["data"]["plugins"], json!([]));
     let p = h.join(".local/share/bdesk/plugins/sample");
     fs::create_dir_all(&p).unwrap();
-    let manifest = json!({"api":1,"id":"sample","version":"1.0","executable":"run","apps":["sample.desktop"],"commands":{"echo":{"description":"Echo payload","arguments":{"number":"integer"}}}});
+    let manifest = json!({"api":1,"id":"sample","version":"1.0","executable":"run","apps":["sample.desktop"],"commands":{"echo":{"description":"Echo payload","arguments":{"number":"integer","desktop":"string?"}}}});
     fs::write(p.join("plugin.json"), manifest.to_string()).unwrap();
     let exe = p.join("run");
     fs::write(&exe,"#!/bin/sh\ntouch ran\necho private >&2\nprintf '{\"status\":\"ok\",\"data\":'\n/bin/cat\nprintf '}'\n").unwrap();
@@ -55,6 +55,22 @@ fn plugin_contract() {
     assert_eq!(cli(h, &["enable", "sample"])["status"], "verified");
     assert_ne!(cli(h, &["sample", "unknown"])["status"], "verified");
     assert!(!p.join("ran").exists());
+    for args in [
+        r#"{"desktop":"human"}"#,
+        r#"{"number":42,"desktop":null}"#,
+        r#"{"number":42,"extra":true}"#,
+    ] {
+        let reply: Value =
+            serde_json::from_str(&cmd(h, &["plugin", "sample", "echo"], args)).unwrap();
+        assert_eq!(reply["code"], "invalid_plugin_arguments");
+    }
+    let reply: Value = serde_json::from_str(&cmd(
+        h,
+        &["plugin", "sample", "echo"],
+        r#"{"number":42,"desktop":"human"}"#,
+    ))
+    .unwrap();
+    assert_eq!(reply["data"]["arguments"]["desktop"], "human");
     assert_eq!(
         cli(h, &["sample", "echo"])["data"]["arguments"]["number"],
         42

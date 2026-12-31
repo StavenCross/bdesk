@@ -42,10 +42,12 @@ struct Signature {
 impl Signature {
     fn accepts(&self, args: &Value) -> bool {
         args.as_object().is_some_and(|obj| {
-            obj.len() == self.arguments.len()
+            obj.keys().all(|k| self.arguments.contains_key(k))
                 && self.arguments.iter().all(|(k, t)| {
-                    let v = &args[k];
-                    match t.as_str() {
+                    let Some(v) = obj.get(k) else {
+                        return t.ends_with('?');
+                    };
+                    match t.strip_suffix('?').unwrap_or(t) {
                         "string" => v.is_string(),
                         "integer" => v.is_i64() || v.is_u64(),
                         "number" => v.is_number(),
@@ -108,7 +110,7 @@ impl Catalog {
                     && sig.arguments.iter().all(|(k, t)| {
                         id_ok(k)
                             && matches!(
-                                t.as_str(),
+                                t.strip_suffix('?').unwrap_or(t),
                                 "string" | "integer" | "number" | "boolean" | "object" | "array"
                             )
                     })
