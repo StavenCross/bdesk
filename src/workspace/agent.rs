@@ -264,6 +264,9 @@ impl DesktopState {
                             e,
                         )
                     })?;
+                    if let Backend::Private(ws) = &self.backend {
+                        seat.private_focus(ws, draft.pid, editor.bounds().ok());
+                    }
                     self.observe(client)
                         .map_err(|_| ("unknown", "observe_after_edit"))
                 } else {

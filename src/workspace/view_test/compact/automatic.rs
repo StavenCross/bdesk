@@ -42,6 +42,42 @@ fn activity_preview_preserves_focus() {
     };
     let first = wait(find_preview, "preview").unwrap();
     let size = |id| outer.x.get_geometry(id).unwrap().reply().unwrap();
+    // Read the actual tip from the packaged viewer after the shorter action
+    // label has expired. Exercise the same native input in both window sizes.
+    let check_tip = |window, bar: u16| {
+        let label = call(&["status"])["data"]["control"]["label"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let tint = bdesk::indicator::color(&label);
+        assert_eq!(
+            call(&["pointer", "desktop", "hover:960,540"])["status"],
+            "verified"
+        );
+        thread::sleep(Duration::from_millis(900));
+        let area = size(window);
+        let pixel = outer
+            .x
+            .get_image(
+                ImageFormat::Z_PIXMAP,
+                window,
+                (area.width / 2) as i16 - 1,
+                ((area.height + bar) / 2) as i16 - 1,
+                3,
+                3,
+                u32::MAX,
+            )
+            .unwrap()
+            .reply()
+            .unwrap();
+        assert!(
+            pixel
+                .data
+                .chunks_exact(4)
+                .any(|pixel| pixel[..3] == tint[..3])
+        );
+    };
+    check_tip(first, 41);
     let g = size(first);
     // Model a compositor carrying the full viewer's origin onto the mini.
     outer
@@ -120,6 +156,7 @@ fn activity_preview_preserves_focus() {
     until(|| active(&outer).0 != prior);
     until(|| find_preview().is_none());
     let manual_id = active(&outer).0;
+    check_tip(manual_id, 52);
     outer
         .x
         .configure_window(

@@ -157,7 +157,12 @@ impl DesktopState {
         match &self.backend {
             Backend::Private(ws) => {
                 let (p, act) = action.ok_or(BAD)?;
+                let end = match act {
+                    Action::Drag(to) => to,
+                    _ => p,
+                };
                 Device::Private(&ws.x).act(p, act, validate)?;
+                seat.desktop_point(end);
             }
             Backend::Personal { seat: display, .. } => {
                 let monitor = display.monitor().map_err(|e| ("refused", e))?;

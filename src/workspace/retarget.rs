@@ -180,6 +180,13 @@ fn point_inside_editor() {
     seat.get().unwrap().display = Some(ws.x.clone());
     let frame = || super::view::fixture_frame(&seat);
     assert_eq!(frame()["pointer"], point);
+    seat.get().unwrap().activity =
+        Some(("point", Instant::now() - std::time::Duration::from_secs(2)));
+    assert_eq!(
+        frame()["pointer"],
+        point,
+        "cursor outlives the action label"
+    );
     let size = || ws.x.get_geometry(id).unwrap().reply().unwrap().height;
     let original = size();
     let resize = |height: u16| {
@@ -283,5 +290,6 @@ fn slow_child_keeps_its_original_reference() {
     };
     assert_eq!(Pid::from_child(same), pid);
 }
+mod cursor;
 mod instance;
 mod picker;

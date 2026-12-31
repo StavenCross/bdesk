@@ -141,6 +141,14 @@ impl DesktopState {
             }
             result?;
         }
+        // A successful text batch can extend an observed focus. Arbitrary
+        // shortcuts may change focus, so do not renew it on those.
+        if matches!(op, "keys" | "paste")
+            && let Ok(mut state) = seat.get()
+            && let Some(cue) = state.pointer.as_mut()
+        {
+            cue.renew_focus(pid);
+        }
         Ok(json!({"dispatched":true,"observation_required":true}))
     }
 }

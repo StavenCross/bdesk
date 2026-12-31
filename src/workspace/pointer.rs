@@ -161,7 +161,7 @@ impl Workspace {
         }
         let mut state = seat.get().map_err(|_| LOST)?;
         if matches!(state.control, bdesk::checkout::Control::Agent { .. }) {
-            state.pointer = Some(end.unwrap_or(p))
+            state.pointer = Some(Cue::new(Kind::Pointer(end.unwrap_or(p))))
         }
         if button == 0 {
             Ok(pos)
@@ -169,4 +169,83 @@ impl Workspace {
             Ok(json!({"dispatched":true,"observation_required":true}))
         }
     }
+}
+
+// A cue is presentation only. Focus never moves the X pointer. Root
+// gestures can land outside a client, including on the window manager.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Cue {
+    at: std::time::Instant,
+    kind: Kind,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Pointer(Point),
+    Desktop([u32; 2]),
+    Focus(Point),
+}
+impl Cue {
+    fn new(kind: Kind) -> Self {
+        Self {
+            at: std::time::Instant::now(),
+            kind,
+        }
+    }
+    pub fn renew_focus(&mut self, pid: u32) {
+        if !self.expired() && matches!(self.kind, Kind::Focus(p) if p.pid == pid) {
+            self.at = std::time::Instant::now();
+        }
+    }
+    pub fn expired(self) -> bool {
+        self.at.elapsed() >= bdesk::indicator::CURSOR_HOLD
+    }
+    pub fn confirmed(self, x: &RustConnection) -> Option<Value> {
+        match self.kind {
+            Kind::Pointer(p) => p.confirmed(x),
+            Kind::Desktop([px, py]) => {
+                let pos = x
+                    .query_pointer(x.setup().roots[0].root)
+                    .ok()?
+                    .reply()
+                    .ok()?;
+                (pos.root_x as u32 == px && pos.root_y as u32 == py).then(|| json!({"x":px,"y":py}))
+            }
+            Kind::Focus(p) => (target(x, p.pid, p.x, p.y)? == p).then(|| json!({"x":p.x,"y":p.y})),
+        }
+    }
+}
+impl super::seat::Seat {
+    fn show(&self, cue: Option<Cue>) {
+        if let Ok(mut s) = self.get()
+            && matches!(s.control, bdesk::checkout::Control::Agent { .. })
+        {
+            s.pointer = cue;
+        }
+    }
+    pub fn desktop_point(&self, xy: [u32; 2]) {
+        self.show(Some(Cue::new(Kind::Desktop(xy))));
+    }
+    pub fn private_focus(&self, ws: &Workspace, pid: u32, bounds: Option<(i32, i32, i32, i32)>) {
+        let cue = bounds.and_then(|(x, y, w, h)| {
+            if w <= 0 || h <= 0 {
+                return None;
+            }
+            let mid = y.checked_add(h / 2)?;
+            if !(0..1920).contains(&x) || !(0..1080).contains(&mid) {
+                return None;
+            }
+            let hit = target(&ws.x, pid, x as i16, mid as i16)?;
+            Some(Cue::new(Kind::Focus(hit)))
+        });
+        self.show(cue);
+    }
+}
+
+#[test]
+fn desktop_cue_expires_after_five_seconds() {
+    let mut cue = Cue::new(Kind::Desktop([20, 30]));
+    cue.at -= std::time::Duration::from_secs(4);
+    assert!(!cue.expired());
+    cue.at -= std::time::Duration::from_secs(1);
+    assert!(cue.expired());
 }

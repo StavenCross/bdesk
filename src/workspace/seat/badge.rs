@@ -39,7 +39,7 @@ impl State {
     }
     pub(super) fn focus_tip(&self) -> Option<Endpoint> {
         self.focus
-            .filter(|(when, _)| when.elapsed().as_secs() < 5)
+            .filter(|(when, _)| when.elapsed() < bdesk::indicator::CURSOR_HOLD)
             .map(|(_, tip)| tip)
     }
     fn desired(&self) -> Option<Key> {

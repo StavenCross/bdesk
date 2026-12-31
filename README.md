@@ -53,13 +53,15 @@ Only the Stop button in the viewer or tray puts the Human Desktop in **Stopped**
 
 ## Install
 
-**New in 0.14.1** — Agents can [upload files, handle dialogs and use Playwright](docs/browser-tools.md) from the same browser task. Before installing or upgrading, review which clients you trust. **Browser CLI and MCP access now includes local code execution** through `browser_run_code_unsafe`, enabled by default.
+**New in 0.14.2** — The Agent Desktop [cursor](docs/accessibility.md#cursor-movement) follows pointer actions and focused fields in both viewer sizes.
+
+**Browser access since 0.14.1** — Agents can [upload files, handle dialogs and use Playwright](docs/browser-tools.md) from the same browser task. Before installing or upgrading, review which clients you trust. **Browser CLI and MCP access now includes local code execution** through `browser_run_code_unsafe`, enabled by default.
 
 Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been tested. Bring your own AI agent with terminal or MCP support.
 
 **Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
 
-**Doing it yourself?** [Download v0.14.1](https://github.com/StavenCross/bdesk/releases/tag/v0.14.1) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
+**Doing it yourself?** [Download v0.14.2](https://github.com/StavenCross/bdesk/releases/tag/v0.14.2) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
 
 Once connected, try asking for a packing list.
 
@@ -129,8 +131,8 @@ From a new directory in the desktop user’s terminal, download and verify the a
 ```bash
 (
   set -euo pipefail
-  base=https://github.com/StavenCross/bdesk/releases/download/v0.14.1
-  name=bdesk-0.14.1-bazzite-x86_64
+  base=https://github.com/StavenCross/bdesk/releases/download/v0.14.2
+  name=bdesk-0.14.2-bazzite-x86_64
   curl -fLO "$base/$name.tar.gz"
   curl -fLO "$base/$name.tar.gz.sha256"
   sha256sum -c "$name.tar.gz.sha256"

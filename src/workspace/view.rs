@@ -104,7 +104,6 @@ impl Viewer {
                 let x = s.display.clone().ok_or(XERR)?;
                 let pointer = s.pointer;
                 let flight = s.flight;
-                let activity = s.activity;
                 drop(s);
                 let root = &x.setup().roots[0];
                 let frame = x
@@ -134,11 +133,7 @@ impl Viewer {
                 }
                 // Retire a mismatched cue permanently. A new point at the
                 // same pixel can finish while this frame is in transit.
-                if current.pointer == pointer
-                    && current.activity == activity
-                    && status["activity"] == "point"
-                    && status["control"]["owner"] == "agent"
-                {
+                if current.pointer == pointer && status["control"]["owner"] == "agent" {
                     if let Some(pos) = pos {
                         status["pointer"] = pos;
                     } else {
