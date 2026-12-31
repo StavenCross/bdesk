@@ -149,16 +149,32 @@ impl Seat {
             .map_err(|_| "focus_unverified")
     }
 
-    pub fn active(&self, desktop: &bdesk::accessibility::Desktop, id: &str) -> Check<(u32, bool)> {
+    pub fn focus_output(&self, id: &str, web: bool) -> Option<bdesk::portal::Monitor> {
+        if web {
+            let (pid, title) = self.details(id).ok()?;
+            xwayland_focus(pid, &title)?;
+        }
+        primary_monitor(&self.layout).ok()
+    }
+    pub fn active(
+        &self,
+        desktop: &bdesk::accessibility::Desktop,
+        id: &str,
+    ) -> Check<Option<(u32, bdesk::accessibility::Control)>> {
         match self.surface(desktop, id, false) {
             Err("active_window_required") => {
                 let surface = self.surface(desktop, id, true)?;
-                require_document(!desktop.web_controls(surface.0, surface.1)?.is_empty())?;
+                let controls = desktop.web_controls(surface.0, surface.1)?;
+                require_document(!controls.is_empty())?;
                 let (pid, caption) = self.details(id)?;
                 xwayland_focus(pid, &caption).ok_or("active_window_required")?;
-                Ok(surface)
+                let mut focused = controls.into_iter().filter(|c| c.focused);
+                let first = focused.next();
+                Ok(first
+                    .filter(|_| focused.next().is_none())
+                    .map(|c| (surface.0, c)))
             }
-            other => other,
+            other => other.map(|_| None),
         }
     }
     pub fn surface(

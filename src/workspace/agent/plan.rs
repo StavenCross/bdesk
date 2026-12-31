@@ -82,7 +82,7 @@ impl Run<'_> {
         .to_string();
         desktop.scan = None;
         desktop.observation = None;
-        let page = desktop.discover(self.who, op, &query, self.web, || self.ready())?;
+        let page = desktop.discover(self.who, op, &query, self.web, self.seat, || self.ready())?;
         let key = desktop
             .scan
             .as_ref()

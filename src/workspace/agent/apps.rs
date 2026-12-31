@@ -112,7 +112,7 @@ impl DesktopState {
                 Ok(json!({"apps":apps}))
             }
             "controls" | "focused" | "wait" | "web" | "tree" | "web-tree" | "diagnose"
-            | "diagnose-web" => self.discover(who, op, arg, web, validate),
+            | "diagnose-web" => self.discover(who, op, arg, web, seat, validate),
             "options" | "inspect" | "invoke" | "focus" | "hover" | "click" | "double-click"
             | "right-click" | "scroll-up" | "scroll-down" | "press" | "type" | "read"
             | "select" | "insert" | "append" | "choose" | "expand" | "collapse" | "set-value" => {

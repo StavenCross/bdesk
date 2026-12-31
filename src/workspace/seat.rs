@@ -37,6 +37,7 @@ pub struct State {
     pub output: Option<String>,
     probe_visible: bool,
     badge: Option<badge::Presentation>,
+    focus: Option<(Instant, bdesk::indicator::Endpoint)>,
     gesture: Option<Arc<badge::Gesture>>,
     pub(super) wake: Option<std::thread::Thread>,
     pub monitor_loss: Option<&'static str>,
@@ -174,6 +175,9 @@ impl Seat {
         state.pointer = None;
         if op != "observe" {
             state.gesture = None;
+            if !matches!(op, "shortcut" | "key" | "type" | "control") {
+                state.focus = None;
+            }
         }
         state.flight = Some(op);
         if let Some(worker) = &state.wake {
@@ -185,6 +189,7 @@ impl Seat {
 impl State {
     pub(super) fn clear_gesture(&mut self) {
         self.gesture = None;
+        self.focus = None;
     }
     pub fn status(&mut self) -> Value {
         let control = if self.stopped {
@@ -201,6 +206,9 @@ impl State {
             self.activity = None;
         }
         let mut status = json!({"control":control,"indicator":self.indicator(),"running":self.running,"in_flight":self.flight,"activity":self.activity.map(|a|a.0)});
+        if self.focus_tip().is_some() && self.indicator() == Some("shown") {
+            status["focus_marker"] = true.into();
+        }
         if self.gesture.is_some() && self.indicator() == Some("shown") {
             status["gesture_configured"] = true.into();
         }
@@ -243,58 +251,8 @@ impl Drop for Flight {
     }
 }
 
-#[test]
-fn stop_revokes_even_during_an_effect() {
-    let seat = Seat::default();
-    let who = Session::new("codex", "Test", "one").unwrap();
-    let proof = seat
-        .get()
-        .unwrap()
-        .control
-        .checkout(&who, Instant::now())
-        .unwrap();
-    let action = seat.begin(&who, &proof, "save").unwrap();
-    assert_eq!(seat.operator("stop").unwrap()["in_flight"], "save");
-    assert!(seat.operator("handback").is_err());
-    drop(action);
-    seat.operator("handback").unwrap();
-    assert!(seat.begin(&who, &proof, "save").is_err());
-}
-
-#[test]
-fn brief_action_label_never_leaks_to_the_next_controller() {
-    let seat = Seat::default();
-    let who = Session::new("codex", "Test", "a").unwrap();
-    let proof = seat
-        .get()
-        .unwrap()
-        .control
-        .checkout(&who, Instant::now())
-        .unwrap();
-    drop(seat.begin(&who, &proof, "type").unwrap());
-    let status = seat.operator("status").unwrap();
-    assert!(status["in_flight"].is_null());
-    assert_eq!(status["activity"], "type");
-    assert!(seat.operator("stop").unwrap()["activity"].is_null());
-}
-
-#[test]
-fn intervening_screen_lock_invalidates_personal_checkout() {
-    let seat = Seat::default();
-    let user = Session::new("codex", "Test", "a").unwrap();
-    let lease = seat
-        .get()
-        .unwrap()
-        .control
-        .checkout(&user, Instant::now())
-        .unwrap();
-    seat.session_changed();
-    assert_eq!(
-        seat.operator("status").unwrap()["control"]["owner"],
-        "paused"
-    );
-    assert!(seat.begin(&user, &lease, "type").is_err());
-}
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 mod transitions;

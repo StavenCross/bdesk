@@ -176,9 +176,14 @@ impl DesktopState {
                 let result = if let Some((p, act)) = action {
                     Device::Personal(&remote).act(p, act, primary)
                 } else {
-                    display
+                    if let Some((pid, control)) = display
                         .active(&self.desktop, reference)
-                        .map_err(|e| ("refused", e))?;
+                        .map_err(|e| ("refused", e))?
+                        && let Ok(bounds) = self.desktop.control_bounds(pid, &control)
+                        && let Ok(mut state) = seat.get()
+                    {
+                        state.note_focus(monitor, bounds);
+                    }
                     chord(&symbols, primary, |key, down| {
                         remote.key(key, down).map_err(|_| UNKNOWN)
                     })

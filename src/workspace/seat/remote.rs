@@ -33,6 +33,7 @@ fn take_idle<T>(cached: &mut Option<Arc<T>>) -> Option<T> {
 }
 impl State {
     pub fn revoke_remote(&mut self) {
+        self.clear_gesture();
         if let Some(remote) = take_idle(&mut self.remote) {
             // Never wait for the portal while holding the operator mutex.
             std::thread::spawn(move || drop(remote));

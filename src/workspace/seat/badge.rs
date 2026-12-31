@@ -21,6 +21,27 @@ pub(super) enum Presentation {
 }
 
 impl State {
+    // This is the last confirmed accessibility focus, never a pointer move.
+    pub(crate) fn note_focus(
+        &mut self,
+        output: bdesk::portal::Monitor,
+        (x, y, w, h): (i32, i32, i32, i32),
+    ) {
+        self.gesture = None;
+        self.focus = y
+            .checked_add(h / 2)
+            .filter(|_| w > 0 && h > 0)
+            .and_then(|mid| Endpoint::new(output, (x, mid)))
+            .map(|tip| (Instant::now(), tip));
+        if let Some(worker) = &self.wake {
+            worker.unpark()
+        }
+    }
+    pub(super) fn focus_tip(&self) -> Option<Endpoint> {
+        self.focus
+            .filter(|(when, _)| when.elapsed().as_secs() < 2)
+            .map(|(_, tip)| tip)
+    }
     fn desired(&self) -> Option<Key> {
         let action = self.flight.or_else(|| {
             self.activity
@@ -35,7 +56,10 @@ impl State {
                 output.clone(),
                 who.label.clone(),
                 op,
-                self.gesture.as_ref().map(|g| g.tip),
+                self.gesture
+                    .as_ref()
+                    .map(|g| g.tip)
+                    .or_else(|| self.focus_tip()),
             )),
             _ => None,
         }
@@ -85,6 +109,7 @@ impl Seat {
             && matches!(s.control, Control::Agent { .. })
             && matches!(s.flight, Some("click" | "drag" | "hover"))
         {
+            s.focus = None;
             s.gesture = Some(Arc::new(Gesture {
                 connection,
                 pid,
@@ -236,4 +261,30 @@ fn checkout_keeps_identity_visible_without_inventing_activity() {
     assert_eq!(s.desired().unwrap().2, "In control");
     s.control.release(&who, &proof, Instant::now()).unwrap();
     assert!(s.desired().is_none());
+}
+#[test]
+fn focus_marker_expires_and_clears_on_control_change() {
+    let seat = Seat::default();
+    let who = Session::new("codex", "Test", "one").unwrap();
+    let monitor = bdesk::portal::Monitor {
+        position: (100, 0),
+        size: (1200, 900),
+    };
+    let mut s = seat.get().unwrap();
+    s.control.checkout(&who, Instant::now()).unwrap();
+    s.output = Some("main".into());
+    let point = |s: &State| s.desired().and_then(|k| k.3);
+    assert!(point(&s).is_none());
+    s.note_focus(monitor, (120, 50, 80, 30));
+    assert!(point(&s) == Endpoint::new(monitor, (120, 65)));
+    s.focus.as_mut().unwrap().0 -= std::time::Duration::from_secs(3);
+    assert!(point(&s).is_none());
+    s.note_focus(monitor, (10, 25, 60, 20));
+    assert!(point(&s).is_none());
+    s.note_focus(monitor, (120, 50, 80, 30));
+    s.clear_gesture();
+    assert!(point(&s).is_none());
+    s.note_focus(monitor, (120, 50, 80, 30));
+    s.control.pause();
+    assert!(point(&s).is_none());
 }
