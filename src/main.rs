@@ -144,7 +144,17 @@ bdesk private click WINDOW_REF X,Y | drag WINDOW_REF X,Y:X,Y    Inside the obser
         _ => Err(("refused", "invalid_command")),
     };
     let answer = guidance::explain(envelope(result), &words);
-    println!("{answer}");
+    use std::io::Write;
+    let mut output = std::io::stdout().lock();
+    if writeln!(output, "{answer}").is_err() || output.flush().is_err() {
+        if matches!(
+            words.as_slice(),
+            ["private", "browser", "call", ..] | ["browser", "call", ..]
+        ) {
+            browser::task::discard_artifact(&answer);
+        }
+        return ExitCode::FAILURE;
+    }
     if answer["status"] == "verified" {
         ExitCode::SUCCESS
     } else {

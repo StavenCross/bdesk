@@ -24,6 +24,7 @@ const SETUP: (&str, &str) = ("unavailable", "provider_unavailable");
 
 pub(crate) type Guard = Box<dyn Fn() -> Result<()> + Send>;
 struct Client {
+    catalog: Option<Vec<Value>>,
     guard: Option<Guard>,
     child: Child,
     replies: Receiver<Value>,
@@ -67,6 +68,7 @@ impl Client {
         // explicit read-only output directory so the provider cannot choose
         // a writable fallback when its working directory is read-only.
         use std::os::unix::fs::PermissionsExt;
+        fs::create_dir(private.path().join("files")).map_err(|_| SETUP)?;
         fs::set_permissions(private.path(), fs::Permissions::from_mode(0o500))
             .map_err(|_| SETUP)?;
         if rustix::fs::access(private.path(), rustix::fs::Access::WRITE_OK).is_ok() {
@@ -98,6 +100,8 @@ impl Client {
         }
         cmd.args([
             "--extension",
+            "--caps",
+            "vision,pdf,devtools",
             "--browser",
             "chrome",
             "--profile-dir-name",
@@ -161,6 +165,7 @@ impl Client {
             }
         });
         let mut client = Self {
+            catalog: None,
             guard,
             child,
             replies,
@@ -222,19 +227,8 @@ impl Client {
                 && reply["isError"] == true
                 && page::section(&reply, "Error") == Some("Error: No open pages available."))
         {
-            let status = if matches!(
-                name,
-                "browser_navigate"
-                    | "browser_type"
-                    | "browser_click"
-                    | "browser_press_key"
-                    | "browser_fill_form"
-                    | "browser_select_option"
-                    | "browser_drag"
-                    | "browser_hover"
-                    | "browser_navigate_back"
-            ) || (name == "browser_tabs"
-                && matches!(arguments["action"].as_str(), Some("new" | "close")))
+            let status = if !task::native::reading(name)
+                && !(name == "browser_tabs" && arguments["action"] == "list")
             {
                 "unknown"
             } else {
@@ -243,10 +237,7 @@ impl Client {
             return Err((status, "browser_target_changed"));
         }
         if reply["isError"] == true {
-            if task::native::reading(name) {
-                return Err(("refused", "browser_read_failed"));
-            }
-            return Err(LOST);
+            return Err(task::native::failure(name, &reply));
         }
         Ok(reply)
     }
@@ -268,6 +259,8 @@ impl Drop for Client {
         if self.child.stdin.is_some() {
             let _ = self.shutdown();
         }
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(self._private.path(), fs::Permissions::from_mode(0o700));
     }
 }
 

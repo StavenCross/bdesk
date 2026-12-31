@@ -1,5 +1,9 @@
+#[path = "interface_test.rs"]
+mod interface_test;
 #[path = "native_test.rs"]
 mod native_test;
+#[path = "optional_test.rs"]
+mod optional_test;
 // Synthetic enrollment only. A disposable profile and extension copy share a fresh fixture value.
 use super::*;
 #[test]
@@ -169,8 +173,10 @@ fn exact_fork() {
         disconnect::abandon(&mut holder, "call", &[&reference, "browser_snapshot", "{}"]),
         Ok(false)
     );
-    let mut first = holder.unwrap();
+    let mut first = interface_test::interfaces(holder.unwrap());
+    let files = optional_test::optional(&mut first, &mut peer);
     native_test::interact(&mut first);
+    first = native_test::recover(first);
     for (task, value) in [(&mut first, "BdeskFirst"), (&mut peer, "BdeskPeer")] {
         let fields = task.fields().unwrap();
         assert_eq!(fields["fields"][0]["label"], "Original");
@@ -218,6 +224,7 @@ fn exact_fork() {
     let (address, server) = super::picker::fixture::pages(true);
     assert_eq!(first.new_tab(&address).unwrap()["placement"], "same_window");
     let reference = first.reference.clone();
+    optional_test::diagnostics(&mut first);
     let mut human = Private::guest(first);
     human.suspend();
     x(&["windowactivate", "--sync", &original, "key", "ctrl+Tab"]);
@@ -249,6 +256,10 @@ fn exact_fork() {
     assert_eq!(list()["tabs"].as_array().unwrap().len(), 3);
     // A real runtime reload must read a changed manifest, preserve pairing
     // and owner tabs, and invalidate handles from the old worker.
+    for file in files {
+        assert!(fs::metadata(&file).unwrap().len() > 0);
+        fs::remove_file(file).unwrap();
+    }
     let path = std::path::Path::new(ext).join("manifest.json");
     let mut manifest: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     manifest["version_name"] = json!("updated-fixture");

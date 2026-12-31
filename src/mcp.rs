@@ -128,6 +128,21 @@ pub fn serve(compact: bool) -> ExitCode {
         if let Some(response) = response
             && (writeln!(output, "{response}").is_err() || output.flush().is_err())
         {
+            if let Ok(request) = serde_json::from_slice::<Value>(&line)
+                && matches!(
+                    request["params"]["name"].as_str(),
+                    Some(
+                        "browser_call"
+                            | "private_browser_call"
+                            | "private_browser"
+                            | "personal_browser"
+                    )
+                )
+                && let Some(text) = response["result"]["content"][0]["text"].as_str()
+                && let Ok(answer) = serde_json::from_str(text)
+            {
+                crate::browser::task::discard_artifact(&answer);
+            }
             return ExitCode::FAILURE;
         }
     }

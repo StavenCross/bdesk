@@ -228,6 +228,46 @@ pub(super) fn recovery(code: &str, target: &str) -> (&'static str, &'static str,
             "Run health and check Chrome and the bundled provider before changing enrollment.",
             "unconfirmed",
         ),
+        "file_chooser_open" => (
+            "agent",
+            "Use browser_file_upload on the same task with absolute paths or omit paths to cancel.",
+            "blocked",
+        ),
+        "dialog_open" => (
+            "agent",
+            "Use browser_handle_dialog on the same task.",
+            "blocked",
+        ),
+        "browser_input_file_unavailable" => (
+            "agent",
+            "Check absolute file paths and available space before uploading.",
+            "blocked",
+        ),
+        "browser_no_modal" => (
+            "agent",
+            "Inspect the page. No matching dialog or chooser is open.",
+            "blocked",
+        ),
+        "browser_summary_only" => (
+            "agent",
+            "Omit part. Browser diagnostics expose summary metadata only.",
+            "blocked",
+        ),
+        "browser_artifact_unavailable" => (
+            "agent",
+            "Check runtime storage and request a smaller page or element capture.",
+            "unconfirmed",
+        ),
+        "browser_tool_unavailable" => (
+            "agent",
+            "List tools for the current task. Use Bdesk for tab selection, navigation and close.",
+            "blocked",
+        ),
+        "browser_stale_target" => (
+            "agent",
+            "Get fresh references with browser_find or browser_snapshot.",
+            "blocked",
+        ),
         "browser_read_failed" => (
             "agent",
             "Check the tool schema with describe and request a fresh snapshot on the same task.",

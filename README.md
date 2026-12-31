@@ -53,11 +53,13 @@ Only the Stop button in the viewer or tray puts the Human Desktop in **Stopped**
 
 ## Install
 
+**New in 0.14.1** — Agents can [upload files, handle dialogs and use Playwright](docs/browser-tools.md) from the same browser task. Before installing or upgrading, review which clients you trust. **Browser CLI and MCP access now includes local code execution** through `browser_run_code_unsafe`, enabled by default.
+
 Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been tested. Bring your own AI agent with terminal or MCP support.
 
 **Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
 
-**Doing it yourself?** [Download v0.13.0](https://github.com/StavenCross/bdesk/releases/tag/v0.13.0) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
+**Doing it yourself?** [Download v0.14.1](https://github.com/StavenCross/bdesk/releases/tag/v0.14.1) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
 
 Once connected, try asking for a packing list.
 
@@ -97,6 +99,8 @@ The Agent Desktop separates windows and keyboard focus. **It shares your Linux a
 
 Set up Bdesk as the logged-in desktop user. Default to the **Agent Desktop** (`private` in commands). Use the **Human Desktop** (`personal`) when requested. Browser commands for the Human Desktop omit the prefix.
 
+Review [browser tool access](docs/browser-tools.md) before connecting any client. This version enables host code execution on fresh installs and upgrades. Save work in all Agent Desktop windows and tabs and coordinate with other agents before a controller restart. An idle checkout may still have an unsaved form.
+
 ### Requirements
 
 - A Fedora 45 based Bazzite KDE Wayland session with XWayland, a systemd user manager, KDE desktop portals, PipeWire and a working Secret Service.
@@ -125,8 +129,8 @@ From a new directory in the desktop user’s terminal, download and verify the a
 ```bash
 (
   set -euo pipefail
-  base=https://github.com/StavenCross/bdesk/releases/download/v0.13.0
-  name=bdesk-0.13.0-bazzite-x86_64
+  base=https://github.com/StavenCross/bdesk/releases/download/v0.14.1
+  name=bdesk-0.14.1-bazzite-x86_64
   curl -fLO "$base/$name.tar.gz"
   curl -fLO "$base/$name.tar.gz.sha256"
   sha256sum -c "$name.tar.gz.sha256"

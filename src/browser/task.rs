@@ -1,4 +1,6 @@
 //! One provider per task. Reuse the same client for every action on a selected tab.
+mod delivery;
+pub(crate) use delivery::discard_artifact;
 mod commands;
 mod discovery;
 pub(super) mod native;
@@ -197,7 +199,11 @@ fn handle(socket: &mut UnixStream, task: &mut Option<Task>) -> Result<bool> {
         "observe" | "read" | "links" | "fields" | "tabs" | "tools" | "describe"
     ) || (op == "call" && args.get(1).is_some_and(|name| native::reading(name)));
     let effect = result.is_ok() && !read_only;
-    let lost = writeln!(socket, "{}", crate::reply(result)).is_err();
+    let response = crate::reply(result);
+    let lost = writeln!(socket, "{response}").is_err();
+    if lost && op == "call" {
+        discard_artifact(&response);
+    }
     Ok(end || (lost && effect))
 }
 fn execute(
@@ -256,10 +262,13 @@ fn execute(
         }
         _ => Err(STALE),
     };
+    // A tool error can have an uncertain effect without losing the connection.
+    // Retain staged files and let the caller inspect the same page, never replay.
     if matches!(
         result,
         Err(("unknown", _) | (_, "browser_target_changed" | "browser_tab_crashed"))
-    ) {
+    ) && !matches!(result, Err(("unknown", "browser_action_unconfirmed")))
+    {
         end = true;
     }
     Ok((result, end))
