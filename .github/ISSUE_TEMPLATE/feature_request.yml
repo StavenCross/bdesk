@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a capability or tell us about an app you want Bdesk to support.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please use fictional examples and keep private account details out of your request.
+  - type: textarea
+    id: task
+    attributes:
+      label: What would you like to do?
+      description: Walk us through one task and where you get stuck today.
+      placeholder: I want my agent to export a document on the Agent Desktop while I keep working.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app or desktop is this for?
+      description: If relevant, include the app version and how you installed it.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: A workaround you use today or an idea for how this could work is welcome.
