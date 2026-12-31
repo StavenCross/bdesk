@@ -1,4 +1,3 @@
-
 use super::*;
 #[test]
 fn qt_fractional_coordinates() {
