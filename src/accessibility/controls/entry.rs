@@ -40,6 +40,12 @@ impl Desktop {
         let field = self.interface(&control.object, TEXT)?;
         let (start, end) = if range.is_empty() {
             (0, count.min(1024))
+        } else if range == "caret" {
+            let start = self.caret_offset(&control.object)?;
+            if !(0..=count).contains(&start) {
+                return Err("invalid_range");
+            }
+            (start, start.saturating_add(1024).min(count))
         } else {
             offsets(range, count)?
         };
@@ -47,13 +53,17 @@ impl Desktop {
             return Err("invalid_range");
         }
         let text: String = field.call("GetText", &(start, end)).map_err(|_| "read")?;
+        let mut data =
+            json!({"text":text,"range":[start,end],"length":count,"truncated":count>end});
+        // Continue in provider offsets, never UTF-8 byte positions.
+        if end < count {
+            data["next_range"] = json!(format!("{end}:{}", end.saturating_add(1024).min(count)));
+        }
         if !range.is_empty() || control.role != "entry" {
             self.confirmed(pid, control)?;
-            return Ok(
-                json!({"text":text,"range":[start,end],"length":count,"truncated":count>end}),
-            );
+            return Ok(data);
         }
-        let mut data = json!({"text":text,"truncated":count>end,"length":count,"caret":self.caret_offset(&control.object).ok()});
+        data["caret"] = json!(self.caret_offset(&control.object).ok());
         if let Ok(range) = selection::range(&field) {
             data["selection"] = json!(range);
             if let Some((a, b)) = range

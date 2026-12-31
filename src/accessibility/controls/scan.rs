@@ -119,6 +119,10 @@ impl Desktop {
                 if (matches!(
                     role,
                     "entry"
+                        | "button"
+                        | "checkbox"
+                        | "toggle"
+                        | "radio"
                         | "text"
                         | "table row"
                         | "table cell"

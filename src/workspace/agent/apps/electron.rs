@@ -18,7 +18,7 @@ fn embedded_document_actions() {
     std::fs::write(&file, r#"const {app,BrowserWindow}=require("electron");
 app.whenReady().then(()=>{
  global.win=new BrowserWindow({width:520,height:350});
- win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=password aria-label="Secret">'));
+ win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button autofocus onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=checkbox><button style="width:40px;height:30px"></button><input type=password aria-label="Secret">'));
 });"#).unwrap();
     let mut command = ws.command(std::env::var_os("BDESK_TEST_ELECTRON").unwrap());
     crate::workspace::agent::electron(&mut command);
@@ -65,6 +65,29 @@ app.whenReady().then(()=>{
         desktop.read_entry(pid, long, "").unwrap()["text"],
         "Long accessible paragraph ".repeat(8).trim()
     );
+    let query = r#"["fixture","focused",null]"#;
+    let focused = |state: &mut DesktopState| {
+        state.app(&who, &seat, &proof, "web", query, "").unwrap()["controls"].clone()
+    };
+    assert_eq!(focused(&mut state)[0]["name"], "Count");
+    state
+        .shortcut(&who, &seat, &proof, "fixture", "Tab")
+        .unwrap();
+    wait(
+        || (focused(&mut state)[0]["name"] == "Toggle").then_some(()),
+        "tab",
+    )
+    .unwrap();
+    state
+        .shortcut(&who, &seat, &proof, "fixture", "Shift+Tab")
+        .unwrap();
+    wait(
+        || (focused(&mut state)[0]["name"] == "Count").then_some(()),
+        "backtab",
+    )
+    .unwrap();
+    let desktop = &state.desktop;
+    let scan = || desktop.web_controls(pid, false);
     let button = controls.iter().find(|c| c.name == "Count").unwrap();
     desktop.press(pid, button, || Ok(())).unwrap();
     wait(
@@ -73,6 +96,21 @@ app.whenReady().then(()=>{
     )
     .unwrap();
     let mut call = |op: &str, arg: &str| state.app(&who, &seat, &proof, op, arg, "");
+    let result = call("web", "fixture").unwrap();
+    let unnamed = |role: &str| {
+        result["controls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["role"] == role && r["name"] == "")
+            .unwrap()["ref"]
+            .as_str()
+            .unwrap()
+    };
+    let check = unnamed("checkbox");
+    assert_ne!(check, unnamed("button"));
+    assert_eq!(call("press", check).unwrap()["checked"], true);
+    assert!(call("press", check).is_err());
     let result = call("web", "fixture").unwrap();
     let row = result["controls"]
         .as_array()

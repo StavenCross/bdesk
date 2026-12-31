@@ -139,6 +139,24 @@ fn gtk_multiline_controls() {
     edit("insert", " revised");
     edit("append", "\nThird 🦀");
     assert_eq!(read()["text"], "a revised line\nSecond Ω\nThird 🦀");
+    edit("type", &("x".repeat(1024) + "tail Ω"));
+    let page = read();
+    assert_eq!(page["next_range"], "1024:1030");
+    let tail = desktop
+        .read_entry(pid, &get(), page["next_range"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(tail["text"], "tail Ω");
+    assert!(tail.get("next_range").is_none());
+    edit("select", "1025:1025");
+    assert_eq!(
+        desktop.read_entry(pid, &get(), "caret").unwrap()["text"],
+        "ail Ω"
+    );
+    assert_eq!(read()["caret"], 1025);
+    assert_eq!(
+        desktop.read_entry(pid, &get(), "0:1025").unwrap_err(),
+        "invalid_range"
+    );
     edit("type", "");
     assert_eq!(read()["text"], "");
 }

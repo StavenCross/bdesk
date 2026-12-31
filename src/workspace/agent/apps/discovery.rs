@@ -178,7 +178,7 @@ impl DesktopState {
                     (op != "focused" || c.focused)
                         && (op != "wait" || c.enabled)
                         && filter.as_ref().is_none_or(|Query(_, role, name, _)| {
-                            (role == "*" || role == c.role)
+                            (role == "*" || role == c.role || (role == "focused" && c.focused))
                                 && name.as_ref().is_none_or(|n| n == &c.name)
                         })
                 });

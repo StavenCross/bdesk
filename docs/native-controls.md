@@ -95,3 +95,25 @@ checks that the same bridge still leads to the visible control. It recognizes
 a unique Tap action. Query controls again for a named header under the heading
 role. Unnamed buttons and custom drawings may still require keyboard or
 visual input. For Swing see [Java accessibility](java-accessibility.md).
+
+### Unnamed controls and keyboard navigation
+
+A button, checkbox, radio or toggle with an empty accessible name still has
+a role and a reference. Use `app inspect REF` for nearby labels, bounds
+when available and advertised actions. Refresh before acting. An empty
+name gives no indication of what a button does.
+
+After Tab or Shift+Tab, query the selected window again. Use
+`app controls TARGET focused` for native controls or `app web TARGET focused`
+inside an embedded document. The MCP role filter is `focused`. Check the
+returned role and name before sending Enter or Space. A toolkit can omit
+focus or report it on a container outside the query.
+
+### Reading long documents
+
+Use `app read REF` on an entry or text control. When more text remains,
+refresh the same control and pass the returned `next_range` as the last
+argument to `app read` or the MCP `range` field. Use `caret` instead to
+read up to 1,024 native offsets starting at the current insertion point
+without moving it. Recheck offsets after an edit. Paging requires the
+application to expose the document through the accessibility text interface.
