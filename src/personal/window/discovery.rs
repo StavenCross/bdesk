@@ -1,6 +1,25 @@
 //! A KWin window ID is a location, never an input grant. Resolve it again
 //! before using an accessibility reference from the selected process.
 use super::*;
+// Some Electron frames omit AT-SPI ACTIVE. Only accept the same visible
+// web surface if XWayland independently confirms focus, owner and title.
+fn xwayland_focus(pid: u32, title: &str) -> Option<()> {
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+    let (x, _) = x11rb::connect(None).ok()?;
+    let win = bdesk::directed::Window::workspace_focus(&x, pid).ok()?;
+    let name = x
+        .intern_atom(true, b"_NET_WM_NAME")
+        .ok()?
+        .reply()
+        .ok()?
+        .atom;
+    let prop = x
+        .get_property(false, win.id(), name, AtomEnum::ANY, 0, 4096)
+        .ok()?
+        .reply()
+        .ok()?;
+    (prop.bytes_after == 0 && prop.value == title.as_bytes()).then_some(())
+}
 
 fn window_class(info: &Props) -> Option<&str> {
     info.get("resourceClass")
@@ -131,7 +150,15 @@ impl Seat {
     }
 
     pub fn active(&self, desktop: &bdesk::accessibility::Desktop, id: &str) -> Check<(u32, bool)> {
-        self.surface(desktop, id, false)
+        match self.surface(desktop, id, false) {
+            Err("active_window_required") => {
+                let surface = self.surface(desktop, id, true)?;
+                let (pid, caption) = self.details(id)?;
+                xwayland_focus(pid, &caption).ok_or("active_window_required")?;
+                Ok(surface)
+            }
+            other => other,
+        }
     }
     pub fn surface(
         &self,
@@ -180,4 +207,15 @@ fn report_application_class_independently_of_caption() {
         zbus::zvariant::Str::from("browser").into(),
     );
     assert_eq!(window_class(&info), Some("browser"));
+}
+
+#[test]
+#[ignore = "read-only check of a focused XWayland window on the primary monitor"]
+fn focused_xwayland_shortcut_target() {
+    let id = std::env::var("BDESK_TEST_WINDOW_ID").unwrap();
+    let seat = Seat::connect(zbus::blocking::Connection::session().unwrap()).unwrap();
+    let desktop = bdesk::accessibility::Desktop::connect().unwrap();
+    assert!(seat.surface(&desktop, &id, true).is_ok());
+    seat.active(&desktop, &id).unwrap();
+    assert!(seat.active(&desktop, "invalid-window").is_err());
 }

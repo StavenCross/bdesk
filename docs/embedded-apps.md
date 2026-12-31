@@ -48,6 +48,7 @@ selected window and title. Unmatched or ambiguous targets remain unavailable.
 On the Agent Desktop, web queries require a single top-level client for the application. Close extra windows or use an ordinary native control if the target is ambiguous.
 A unique visible web frame can expose semantic controls without keyboard
 focus. This does not make that frame the target of global keystrokes.
+For Human Desktop shortcuts when the active flag is missing, XWayland can independently establish keyboard focus. Bdesk checks the keyboard-focused window’s XRes process and full title against the selected KDE window. Without either proof of focus, keyboard input stays unavailable.
 
 ## New Electron process
 
