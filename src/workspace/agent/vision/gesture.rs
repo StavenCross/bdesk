@@ -104,8 +104,10 @@ impl DesktopState {
         proof: &str,
         reference: &str,
         command: &str,
+        live: impl Fn() -> bool,
     ) -> Result<Value> {
         let auth = || {
+            ensure_live(&live)?;
             seat.get()
                 .map_err(|e| e.1)?
                 .control
@@ -192,6 +194,10 @@ impl DesktopState {
     }
 }
 
+fn ensure_live(live: impl Fn() -> bool) -> std::result::Result<(), &'static str> {
+    live().then_some(()).ok_or("caller_gone")
+}
+
 fn retire_on_failure<T>(cached: &mut Option<T>, result: &Result<()>) -> Option<T> {
     if result.is_err() { cached.take() } else { None }
 }
@@ -240,4 +246,31 @@ fn failed_release_still_releases_modifiers_and_discards_session() {
     assert!(retired.is_some() && cached.is_none());
     assert_eq!(result, Err(UNKNOWN));
     assert_eq!(calls, [(1, true), (2, true), (2, false), (1, false)]);
+}
+
+#[test]
+fn disconnected_during_consent_cannot_type() {
+    let live = std::cell::Cell::new(true);
+    let auth = || ensure_live(|| live.get()).map_err(|e| ("refused", e));
+    assert!(auth().is_ok());
+    live.set(false);
+    let mut sent = Vec::new();
+    assert!(
+        chord(&[0xff0d], auth, |k, down| {
+            sent.push((k, down));
+            Ok(())
+        })
+        .is_err()
+    );
+    assert!(sent.is_empty());
+    live.set(true);
+    assert!(
+        chord(&[0xffe3, 0xff0d], auth, |k, down| {
+            sent.push((k, down));
+            live.set(false);
+            Ok(())
+        })
+        .is_err()
+    );
+    assert_eq!(sent, [(0xffe3, true), (0xffe3, false)]);
 }

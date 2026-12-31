@@ -105,7 +105,7 @@ impl DesktopState {
             return self.plan(client, seat, proof, arg, body, &live);
         }
         if op == "pointer" {
-            return self.foreground_input(client, seat, proof, arg, body);
+            return self.foreground_input(client, seat, proof, arg, body, live);
         }
         if op == "screenshot" {
             return self.screenshot(client, seat, proof, arg, body == "file");

@@ -153,6 +153,7 @@ impl Seat {
         match self.surface(desktop, id, false) {
             Err("active_window_required") => {
                 let surface = self.surface(desktop, id, true)?;
+                require_document(!desktop.web_controls(surface.0, surface.1)?.is_empty())?;
                 let (pid, caption) = self.details(id)?;
                 xwayland_focus(pid, &caption).ok_or("active_window_required")?;
                 Ok(surface)
@@ -218,4 +219,13 @@ fn focused_xwayland_shortcut_target() {
     assert!(seat.surface(&desktop, &id, true).is_ok());
     seat.active(&desktop, &id).unwrap();
     assert!(seat.active(&desktop, "invalid-window").is_err());
+}
+
+#[test]
+fn native_frame_does_not_gain_keyboard_focus_from_visibility() {
+    assert!(require_document(false).is_err());
+    assert!(require_document(true).is_ok());
+}
+fn require_document(found: bool) -> Check<()> {
+    found.then_some(()).ok_or("active_window_required")
 }
