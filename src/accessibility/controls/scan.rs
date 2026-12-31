@@ -93,7 +93,7 @@ impl Desktop {
                 counts[1] += 1;
                 continue;
             }
-            let state = flags(&element)?;
+            let (state, mixed) = observed_flags(&element)?;
             if state & VISIBLE != VISIBLE {
                 counts[2] += 1;
                 // Flutter embeds its semantics in one panel below a stateless
@@ -205,6 +205,7 @@ impl Desktop {
                         name,
                         enabled_flag,
                         enabled,
+                        mixed,
                         checked: checked(r, state, enabled_flag),
                         focused: state & (1 << 12) != 0,
                     });

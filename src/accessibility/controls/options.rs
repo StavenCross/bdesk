@@ -83,6 +83,7 @@ impl Desktop {
                 enabled_flag: c.enabled_flag,
                 enabled: container_enabled && state & c.enabled_flag != 0,
                 checked: false,
+                mixed: false,
                 focused: false,
                 web: c.web,
                 child_start: c.child_start,

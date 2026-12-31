@@ -9,6 +9,7 @@ struct Query(
     Option<String>,
     #[serde(default)] Option<String>,
     #[serde(default)] Option<String>,
+    #[serde(default)] bool,
 );
 
 impl Query {
@@ -177,7 +178,13 @@ impl DesktopState {
             );
         }
         let more = controls.len() > 64;
-        let mut reply = self.publish_controls(pid, window, editor, controls)?;
+        let mut reply = self.publish_view(
+            pid,
+            window,
+            editor,
+            controls,
+            filter.as_ref().is_some_and(|q| q.5),
+        )?;
         if let Some(path) = branch {
             reply["parent_path"] = json!(
                 path.split_last().map(|(_, p)| p

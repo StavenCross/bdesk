@@ -34,11 +34,18 @@ pub struct Control {
     enabled_flag: u32,
     pub enabled: bool,
     pub checked: bool,
+    pub mixed: bool,
     pub focused: bool,
 }
 fn flags(element: &Proxy<'_>) -> Result<u32> {
+    Ok(observed_flags(element)?.0)
+}
+fn observed_flags(element: &Proxy<'_>) -> Result<(u32, bool)> {
     let states: Vec<u32> = element.call("GetState", &()).map_err(|_| EXPIRED)?;
-    states.first().copied().ok_or(EXPIRED)
+    Ok((
+        *states.first().ok_or(EXPIRED)?,
+        states.get(1).is_some_and(|v| v & 1 != 0),
+    ))
 }
 fn role(element: &Proxy<'_>) -> Result<u32> {
     element.call("GetRole", &()).map_err(|_| EXPIRED)
@@ -175,13 +182,14 @@ impl Desktop {
             return Err("control_changed");
         }
         let element = self.interface(&control.object, API)?;
-        let state = flags(&element)?;
+        let (state, mixed) = observed_flags(&element)?;
         let r = role(&element)?;
         if state & VISIBLE != VISIBLE
             || state & control.enabled_flag == 0
             || (control.enabled_flag == SENSITIVE
                 && !self.sensitive_path(&control.object, &control.window)?)
             || checked(r, state, control.enabled_flag) != control.checked
+            || mixed != control.mixed
             || r != control.native_id
             || semantic_role(r, state).unwrap_or("unknown") != control.role
             || control

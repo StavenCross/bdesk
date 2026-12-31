@@ -26,6 +26,8 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
     ] = args
         && !filters.is_empty()
     {
+        let compact = filters.last() == Some(&"--compact");
+        let filters = filters.strip_suffix(&["--compact"]).unwrap_or(filters);
         let (filters, offset) = match filters {
             [rest @ .., "--offset", n] => (rest, Some(n)),
             ["--offset"] => return Err(BAD),
@@ -44,7 +46,7 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
         {
             return Err(BAD);
         }
-        let query = json!([id, role, name, offset, path]);
+        let query = json!([id, role, name, offset, path, compact]);
         return invoke(target, &["app", op], query.to_string());
     }
     if let [

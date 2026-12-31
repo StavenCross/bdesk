@@ -29,3 +29,11 @@ fn legacy_filter_starts_at_the_first_page() {
     let q: Query = serde_json::from_str(r#"["target","button",null]"#).unwrap();
     assert_eq!(q.offset(), Some((0, 0)));
 }
+
+#[test]
+fn compact_is_opt_in_and_page_bound() {
+    let legacy: Query = serde_json::from_str(r#"["target","*",null]"#).unwrap();
+    assert!(!legacy.5);
+    let compact: Query = serde_json::from_str(r#"["target","*",null,null,null,true]"#).unwrap();
+    assert!(compact.5);
+}

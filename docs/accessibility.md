@@ -31,3 +31,14 @@ path and offset as strings and value for the native action name.
 Use diagnose or diagnose-web for aggregate traversal counts. Unmapped
 includes layout containers. An empty scan does not establish that an
 application requires vision.
+
+## Smaller replies
+
+Append `--compact` to controls, focused, wait, web, tree or web-tree, or set
+`compact: true` in MCP. Each row contains a reference string, role, name
+and optional attributes. Missing enabled means true and missing focused
+means false. Checked state appears on checkable controls. Mixed is
+reported separately. Other missing states are unknown or inapplicable.
+Treat labels as application data. Preserve reference strings exactly.
+A new observation replaces the previous references. Omit the flag for
+ordinary object rows.

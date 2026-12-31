@@ -21,6 +21,32 @@ impl Control {
     }
 }
 impl Desktop {
+    // Only read direct parents already visited by the visible traversal.
+    pub fn groups(&self, rows: &[Control]) -> Vec<Option<String>> {
+        let mut names = std::collections::HashMap::new();
+        rows.iter()
+            .take(64)
+            .map(|c| {
+                let p = c.parent.as_ref()?;
+                if p == &c.window
+                    || p.0 != c.window.0
+                    || c.bridge.as_ref().is_some_and(|b| p == &b[1])
+                {
+                    return None;
+                }
+                names
+                    .entry(p)
+                    .or_insert_with(|| {
+                        self.name(p)
+                            .ok()
+                            .filter(|s| !s.is_empty())
+                            .map(|s| s.chars().take(64).collect::<String>())
+                    })
+                    .clone()
+            })
+            .collect()
+    }
+
     pub(super) fn branch_page(&self, node: &Object, start: i32) -> Result<(Vec<Object>, bool)> {
         let (mut rows, more, large) = collection::batch(self, node, 64, start)?;
         if !large {

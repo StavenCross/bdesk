@@ -9,12 +9,29 @@ impl DesktopState {
         editor: bool,
         controls: Vec<Control>,
     ) -> Result<Value> {
+        self.publish_view(pid, window, editor, controls, false)
+    }
+    pub(super) fn publish_view(
+        &mut self,
+        pid: u32,
+        window: Selected,
+        editor: bool,
+        controls: Vec<Control>,
+        compact: bool,
+    ) -> Result<Value> {
+        let groups = compact.then(|| self.desktop.groups(&controls));
         // Filter first so exact queries can still address later matches.
         let truncated = controls.len() > 64 || controls.iter().any(|c| c.truncated);
         let mut items = vec![];
         let mut rows = vec![];
         for control in controls.into_iter().take(64) {
-            let reference = nonce().map_err(|e| ("unavailable", e))?;
+            let reference = if compact {
+                getrandom::u64()
+                    .map_err(|_| ("unavailable", "random_unavailable"))?
+                    .to_string()
+            } else {
+                nonce().map_err(|e| ("unavailable", e))?
+            };
             let name = &control.name[..control.name.floor_char_boundary(100)];
             let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
             if let Some(path) = &control.branch {
@@ -39,6 +56,37 @@ impl DesktopState {
             if let Some(v) = control.expanded {
                 row["expanded"] = json!(v);
             }
+            if control.mixed {
+                row["mixed"] = json!(true);
+            }
+            if let Some(groups) = &groups {
+                let state = row.as_object_mut().unwrap();
+                for k in ["ref", "name", "role"] {
+                    state.remove(k);
+                }
+                if control.enabled {
+                    state.remove("enabled");
+                }
+                if !control.focused {
+                    state.remove("focused");
+                }
+                if control.mixed
+                    || (!control.checked
+                        && !matches!(control.role, "checkbox" | "toggle" | "radio"))
+                {
+                    state.remove("checked");
+                }
+                if let Some(group) = &groups[rows.len()]
+                    && group != name
+                {
+                    state.insert("group".into(), json!(group));
+                }
+                let mut parts = vec![json!(reference), json!(control.role), json!(name)];
+                if !state.is_empty() {
+                    parts.push(row);
+                }
+                row = Value::Array(parts);
+            }
             rows.push(row);
             items.push((reference, control));
         }
@@ -50,6 +98,9 @@ impl DesktopState {
             items,
         });
         let mut reply = json!({"controls":rows,"surface":if dialog { "dialog" } else { "window" }});
+        if compact {
+            reply["columns"] = json!(["ref", "role", "name", "attributes?"]);
+        }
         if truncated {
             reply["truncated"] = json!(true);
         }
