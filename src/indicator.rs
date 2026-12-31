@@ -1,5 +1,5 @@
 //! A click-through label on an explicitly named Wayland output.
-//! No focus, reserved panel space or synthetic cursor travel.
+//! No focus, reserved panel space or system pointer movement.
 mod cursor;
 pub use cursor::cursor;
 use std::{io::Write, os::fd::AsFd};
@@ -19,7 +19,7 @@ const LOST: &str = "indicator_unavailable";
 type Check<T> = Result<T, &'static str>;
 
 mod gesture;
-pub use gesture::Endpoint;
+pub use gesture::{Endpoint, Glide};
 mod label;
 pub use label::{color, session_label};
 

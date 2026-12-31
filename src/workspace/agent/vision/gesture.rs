@@ -103,7 +103,7 @@ impl DesktopState {
         seat: &Seat,
         proof: &str,
         reference: &str,
-        command: &str,
+        (op, command): (&str, &str),
         live: impl Fn() -> bool,
     ) -> Result<Value> {
         let auth = || {
@@ -114,10 +114,14 @@ impl DesktopState {
                 .validate(who, proof, Instant::now())
         };
         let validate = || auth().map_err(|e| ("refused", e));
-        let keys = command.strip_prefix("shortcut:");
+        let keys = if op == "pointer" {
+            command.strip_prefix("shortcut:").map(|v| ("shortcut", v))
+        } else {
+            Some((op, command))
+        };
         let mut action = None;
         let mut symbols = vec![];
-        if let Some(keys) = keys {
+        if let Some((mode, keys)) = keys {
             let Backend::Personal { seat: display, .. } = &self.backend else {
                 return Err(BAD);
             };
@@ -127,7 +131,7 @@ impl DesktopState {
             display
                 .active(&self.desktop, reference)
                 .map_err(|e| ("refused", e))?;
-            symbols = apps::shortcut::symbols(keys)?;
+            symbols = apps::shortcut::batch(mode, keys)?;
         } else {
             let geometry = if reference == "desktop" {
                 self.image_geometry(who, "desktop:full")?.0
@@ -192,9 +196,28 @@ impl DesktopState {
                             }
                         }
                         active.map_err(|e| ("refused", e))?;
-                        chord(&symbols, primary, |key, down| {
-                            remote.key(key, down).map_err(|_| UNKNOWN)
-                        })
+                        (|| {
+                            if op == "paste" {
+                                primary()?;
+                                let mut cmd = std::process::Command::new("/usr/bin/wl-copy");
+                                cmd.args(["--type", "text/plain;charset=utf-8"]);
+                                clipboard::publish(&mut cmd, command, || auth().is_ok())?;
+                            }
+                            send_batch(
+                                &symbols,
+                                op == "paste",
+                                || {
+                                    primary()?;
+                                    if op != "pointer" {
+                                        display
+                                            .recheck_keyboard(&self.desktop, reference)
+                                            .map_err(|e| ("refused", e))?;
+                                    }
+                                    validate()
+                                },
+                                |key, down| remote.key(key, down).map_err(|_| UNKNOWN),
+                            )
+                        })()
                     };
                 // Close the grant outside the mutex before relinquishing the flight.
                 let retired = retire_on_failure(&mut seat.get()?.remote, &result);
@@ -239,51 +262,19 @@ fn chord(
     result
 }
 
-#[test]
-fn failed_release_still_releases_modifiers_and_discards_session() {
-    let mut calls = Vec::new();
-    let mut cached = Some(());
-    let result = chord(
-        &[1, 2],
-        || Ok(()),
-        |symbol, pressed| {
-            calls.push((symbol, pressed));
-            if symbol == 2 && !pressed {
-                Err(UNKNOWN)
-            } else {
-                Ok(())
-            }
-        },
-    );
-    let retired = retire_on_failure(&mut cached, &result);
-    assert!(retired.is_some() && cached.is_none());
-    assert_eq!(result, Err(UNKNOWN));
-    assert_eq!(calls, [(1, true), (2, true), (2, false), (1, false)]);
-}
+#[cfg(test)]
+mod tests;
 
-#[test]
-fn disconnected_during_consent_cannot_type() {
-    let live = std::cell::Cell::new(true);
-    let auth = || ensure_live(|| live.get()).map_err(|e| ("refused", e));
-    assert!(auth().is_ok());
-    live.set(false);
-    let mut sent = Vec::new();
-    assert!(
-        chord(&[0xff0d], auth, |k, down| {
-            sent.push((k, down));
-            Ok(())
-        })
-        .is_err()
-    );
-    assert!(sent.is_empty());
-    live.set(true);
-    assert!(
-        chord(&[0xffe3, 0xff0d], auth, |k, down| {
-            sent.push((k, down));
-            live.set(false);
-            Ok(())
-        })
-        .is_err()
-    );
-    assert_eq!(sent, [(0xffe3, true), (0xffe3, false)]);
+mod clipboard;
+fn send_batch(
+    symbols: &[Vec<u32>],
+    published: bool,
+    validate: impl Fn() -> Result<()>,
+    mut send: impl FnMut(i32, bool) -> Result<()>,
+) -> Result<()> {
+    for (i, keys) in symbols.iter().enumerate() {
+        chord(keys, &validate, &mut send)
+            .map_err(|e| if i == 0 && !published { e } else { UNKNOWN })?;
+    }
+    Ok(())
 }

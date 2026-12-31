@@ -102,3 +102,8 @@ failing step. Earlier steps stand.
 - If input may have occurred or a check failed after dispatch, `retry_from` is
   null. Inspect the result before deciding where to continue. A lost response
   also leaves effects uncertain. Never blindly replay the plan.
+
+For an already focused field, use `{"action":"keys","text":"Blue sky!"}`
+or `{"action":"paste","text":"Blue sky ☀"}` on either desktop. These steps
+use the current keyboard focus without a selector. Verify focus first.
+Paste replaces clipboard contents. See [entry limits](native-controls.md).

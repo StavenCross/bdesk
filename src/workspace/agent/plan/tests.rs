@@ -112,3 +112,23 @@ fn web_plans_select_one_surface_and_validate_search_before_input() {
         }
     }
 }
+
+#[test]
+fn foreground_entry_validated_for_both_desktops() {
+    for private in [false, true] {
+        assert!(
+            parse(
+                r#"[{"action":"keys","text":"A!"},{"action":"paste","text":"line\n☀"}]"#,
+                private
+            )
+            .is_ok()
+        );
+        for row in [
+            json!({"action":"keys","text":"a\n"}),
+            json!({"action":"paste","text":"ok","name":"ignored"}),
+            json!({"action":"paste","text":"","keys":"enter"}),
+        ] {
+            assert!(parse(&json!([row]).to_string(), private).is_err());
+        }
+    }
+}

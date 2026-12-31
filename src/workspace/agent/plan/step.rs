@@ -57,6 +57,8 @@ impl Step {
                 | "focus"
                 | "read"
                 | "inspect"
+                | "keys"
+                | "paste"
                 | "shortcut"
                 | "expand"
                 | "collapse"
@@ -80,6 +82,16 @@ impl Step {
         }
         if self.compact.is_some() && !self.query() {
             return Err("unexpected_compact");
+        }
+        if matches!(op, "keys" | "paste") {
+            if filter
+                || self.keys.is_some()
+                || self.target.is_some()
+                || apps::shortcut::batch(op, self.text.as_deref().unwrap_or("")).is_err()
+            {
+                return Err("invalid_foreground_text");
+            }
+            return Ok(());
         }
         if matches!(op, "type" | "insert" | "append") != self.text.is_some()
             || (matches!(op, "append" | "insert") && self.text.as_deref() == Some(""))

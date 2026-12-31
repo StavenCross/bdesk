@@ -1,7 +1,7 @@
 use super::*;
 pub fn call(target: Target, args: &[&str]) -> Result<Value> {
-    if let ["app", "plan", id] = args {
-        return call(target, &["plan", id]);
+    if let ["app", op @ ("plan" | "keys" | "paste"), id] = args {
+        return call(target, &[op, id]);
     }
     if let ["pointer", reference, command] = args {
         return invoke(target, &["pointer", reference], command.to_string());
@@ -95,7 +95,13 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
         return invoke(target, &[op, reference], offset.to_string());
     }
     let mut body = String::new();
-    if matches!(args, ["plan" | "type" | "insert" | "append" | "key", _]) {
+    if matches!(
+        args,
+        [
+            "keys" | "paste" | "plan" | "type" | "insert" | "append" | "key",
+            _
+        ]
+    ) {
         std::io::stdin()
             .take(65537)
             .read_to_string(&mut body)
@@ -111,6 +117,7 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
         return Err(BAD);
     }
     let (op, arg) = match args {
+        [op @ ("keys" | "paste"), id] if !body.is_empty() => (*op, *id),
         ["plan", id] => ("plan", *id),
         ["app", "type" | "append" | "insert" | "select" | "shortcut"] => return Err(BAD),
         [op @ ("new-x11" | "key" | "click" | "drag" | "hover"), arg]
@@ -171,7 +178,10 @@ fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
             40
         } else if op == "browser" {
             100
-        } else if matches!(op, "screen-check" | "screenshot" | "pointer") {
+        } else if matches!(
+            op,
+            "screen-check" | "screenshot" | "pointer" | "keys" | "paste"
+        ) {
             58
         } else {
             25

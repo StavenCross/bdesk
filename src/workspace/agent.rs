@@ -104,8 +104,11 @@ impl DesktopState {
         if op == "plan" {
             return self.plan(client, seat, proof, arg, body, &live);
         }
-        if op == "pointer" {
-            return self.foreground_input(client, seat, proof, arg, body, live);
+        if matches!(op, "keys" | "paste") && matches!(self.backend, Backend::Private(_)) {
+            return self.bound_shortcut(client, seat, proof, (arg, op, body), None, &live);
+        }
+        if matches!(op, "keys" | "paste" | "pointer") {
+            return self.foreground_input(client, seat, proof, arg, (op, body), live);
         }
         if op == "screenshot" {
             return self.screenshot(client, seat, proof, arg, body == "file");

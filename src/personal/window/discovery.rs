@@ -155,6 +155,19 @@ impl Seat {
             .map_err(|_| "focus_unverified")
     }
 
+    // The initial active() call has already resolved the document. Keep
+    // checking its exact window without walking the web tree for each key.
+    pub fn recheck_keyboard(&self, desktop: &bdesk::accessibility::Desktop, id: &str) -> Check<()> {
+        match self.surface(desktop, id, false) {
+            Err("active_window_required") => {
+                let (pid, caption) = self.details(id)?;
+                xwayland_focus(pid, &caption).ok_or("active_window_required")?;
+                Ok(())
+            }
+            result => result.map(|_| ()),
+        }
+    }
+
     pub fn active(
         &self,
         desktop: &bdesk::accessibility::Desktop,

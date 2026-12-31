@@ -73,3 +73,91 @@ fn endpoint_stays_on_selected_output() {
         assert!(Endpoint::new(monitor, bad).is_none());
     }
 }
+
+#[test]
+fn glide_retargets_from_visible_position_and_expires() {
+    let now = std::time::Instant::now();
+    let mut g = Glide::default();
+    let at = |ms| now + std::time::Duration::from_millis(ms);
+    assert_eq!(g.sample((0, 0), now), (0, 0));
+    assert_eq!(g.sample((100, 200), now), (0, 0));
+    assert_eq!(g.sample((100, 200), at(70)), (50, 100));
+    assert_eq!(g.sample((80, 0), at(70)), (50, 100));
+    assert_eq!(g.sample((80, 0), at(210)), (80, 0));
+    assert_eq!(g.sample((2, 2), at(1100)), (2, 2));
+}
+
+use std::time::Instant;
+type Point = (i32, i32);
+#[derive(Default)]
+pub struct Glide(Option<Motion>, Option<(bool, bool)>);
+struct Motion {
+    from: Point,
+    to: Point,
+    start: Instant,
+    last: Instant,
+}
+
+impl Glide {
+    // Sample on existing presentation ticks. Dispatch never waits for a frame.
+    pub fn sample(&mut self, to: Point, now: Instant) -> Point {
+        let Some(m) = self
+            .0
+            .as_mut()
+            .filter(|m| now.duration_since(m.last).as_millis() < 650)
+        else {
+            self.0 = Some(Motion {
+                from: to,
+                to,
+                start: now,
+                last: now,
+            });
+            return to;
+        };
+        let t = (now.duration_since(m.start).as_secs_f64() / 0.14).min(1.);
+        let ease = t * t * (3. - 2. * t);
+        let mix = |a: i32, b: i32| (a as f64 + (b as f64 - a as f64) * ease).round() as i32;
+        let p = (mix(m.from.0, m.to.0), mix(m.from.1, m.to.1));
+        if to != m.to {
+            m.start = now;
+            m.from = p;
+            m.to = to;
+        }
+        m.last = now;
+        p
+    }
+}
+impl Endpoint {
+    pub fn frame(self, g: &mut Glide) -> Self {
+        // A flipped layer has a different origin. Do not move its card offscreen.
+        let orientation = Some((self.reverse_x, self.reverse_y));
+        if g.1 != orientation {
+            *g = Glide(None, orientation);
+        }
+        let (left, top) = g.sample((self.left, self.top), Instant::now());
+        Self { left, top, ..self }
+    }
+    pub fn same_orientation(self, other: Self) -> bool {
+        (self.reverse_x, self.reverse_y) == (other.reverse_x, other.reverse_y)
+    }
+}
+impl Badge {
+    pub fn reposition(&self, p: Endpoint) -> bool {
+        p.place(&self.layer);
+        self.surface.commit();
+        self.connection.flush().is_ok()
+    }
+}
+
+#[test]
+fn flipped_badge_stays_on_output_in_both_directions() {
+    let m = crate::portal::Monitor {
+        size: (1280, 900),
+        position: (0, 0),
+    };
+    let mut g = Glide::default();
+    for p in [(1279, 899), (0, 0), (1279, 899)] {
+        let target = Endpoint::new(m, p).unwrap();
+        assert!(target.frame(&mut g) == target);
+    }
+}

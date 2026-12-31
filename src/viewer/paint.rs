@@ -25,6 +25,9 @@ impl Layout {
 
         let owner = status["control"]["owner"].as_str().unwrap_or("offline");
         let label = status["control"]["label"].as_str().unwrap_or("");
+        if owner != "agent" || !view || shell.motion.0 != label {
+            shell.motion = (label.to_owned(), Default::default());
+        }
         let color = stripe(owner, ready);
         if !view {
             c.0.fill(0);
@@ -50,7 +53,7 @@ impl Layout {
                 }
             }
             if owner == "agent" && status["activity"] == "point" {
-                self.pointer(&mut c, status, label);
+                self.pointer(&mut c, status, label, &mut shell.motion.1);
             }
         } else if view {
             let y = self.height / 2;
@@ -105,7 +108,13 @@ impl Layout {
             c.rect(0, self.height - 2, self.width, 2, color);
         }
     }
-    fn pointer(&self, c: &mut Canvas, status: &Value, label: &str) {
+    fn pointer(
+        &self,
+        c: &mut Canvas,
+        status: &Value,
+        label: &str,
+        glide: &mut bdesk::indicator::Glide,
+    ) {
         let (Some(px), Some(py)) = (
             status["pointer"]["x"].as_u64(),
             status["pointer"]["y"].as_u64(),
@@ -115,6 +124,7 @@ impl Layout {
         if px >= 1920 || py >= 1080 {
             return;
         }
+        let (px, py) = glide.sample((px as i32, py as i32), std::time::Instant::now());
         let x = self.left + px as usize * self.w / 1920;
         let y = self.top + py as usize * self.h / 1080;
         let color = bdesk::indicator::color(label);

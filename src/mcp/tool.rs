@@ -28,7 +28,8 @@ impl Tool {
             fields["arguments"] = json!({"type":"object"});
         }
         if self.app() {
-            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"For embedded documents start with action web. All steps then use web controls. Queries web/controls/wait allow compact and case-insensitive search instead of name. For name_truncated use a unique search then inspect with target previous. Other actions include press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique web/controls/wait. Optional check {role,name} waits for one visible match after input. Only final result returned. On failure follow data.next and retry_from."});
+            fields["text"] = json!({"type":"string","description":"For keys (printable US ASCII) or paste (replaces clipboard and sends Ctrl+V once). Focus target first, inspect after dispatch."});
+            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"For embedded documents start with action web. All steps then use web controls. Queries web/controls/wait allow compact and case-insensitive search instead of name. For name_truncated use a unique search then inspect with target previous. Other actions include press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), focused keys/paste (text without selector, paste replaces clipboard), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique web/controls/wait. Optional check {role,name} waits for one visible match after input. Only final result returned. On failure follow data.next and retry_from."});
             fields["compact"] = json!({"type":"boolean"});
             for key in ["role", "name", "range", "value", "offset", "path", "search"] {
                 fields[key] = json!({"type":"string","minLength":1});
@@ -64,7 +65,8 @@ impl Tool {
         let detail = self.app() && args["action"] == "inspect" && args.get("offset").is_some();
         let ranged = self.app() && args["action"] == "read" && args.get("range").is_some();
         let plan = self.app() && args["action"] == "plan";
-        let extra = if plan {
+        let entry = self.app() && matches!(args["action"].as_str(), Some("keys" | "paste"));
+        let extra = if plan || entry {
             1
         } else if filters {
             ["role", "name", "offset", "path", "search", "compact"]
@@ -110,6 +112,11 @@ impl Tool {
             service::Target::Private
         };
         let result = match self.0 {
+            _ if entry => service::invoke(
+                desktop,
+                &[values[0], values[1]],
+                args["text"].as_str()?.to_owned(),
+            ),
             _ if plan => service::invoke(
                 desktop,
                 &["plan", values[1]],
@@ -218,6 +225,10 @@ impl Tool {
 fn app_tools_teach_batching_without_a_new_tool() {
     for name in ["private_app", "personal_app"] {
         let schema = catalog_tools().find(|t| t.0 == name).unwrap().schema();
+        assert_eq!(
+            schema["inputSchema"]["properties"]["text"]["type"],
+            "string"
+        );
         assert!(schema["description"].as_str().unwrap().contains("plan"));
         assert_eq!(schema["inputSchema"]["properties"]["steps"]["maxItems"], 12);
     }

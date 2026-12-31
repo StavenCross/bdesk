@@ -117,7 +117,7 @@ fn receive(s: &Selection<'_>, viewer: u32, start: Instant) -> Option<String> {
     }
 }
 
-pub(super) fn target(x: &RustConnection) -> Option<u32> {
+pub(crate) fn target(x: &RustConnection) -> Option<u32> {
     let focus = x.get_input_focus().ok()?.reply().ok()?.focus;
     (focus >= 2).then_some(focus)
 }
@@ -133,6 +133,20 @@ pub(super) fn paste(
         return Ok(false);
     }
     let x = h.display.clone().ok_or(XERR)?;
+    if !prepare(&x, expected, text, open, allowed)? {
+        return Ok(false);
+    }
+    h.send(Input::Key(key, true))?;
+    h.send(Input::Key(key, false))?;
+    Ok(true)
+}
+pub(crate) fn prepare(
+    x: &RustConnection,
+    expected: u32,
+    text: String,
+    open: crate::workspace::DisplayOpener,
+    mut allowed: impl FnMut() -> bool,
+) -> Result<bool> {
     let Some((clip, owner)) = export::offer(expected, text, &mut allowed, move || open().ok())
     else {
         return Ok(false);
@@ -143,14 +157,11 @@ pub(super) fn paste(
         .map_err(|_| IO)?
         .owner
         != owner
-        || target(&x) != Some(expected)
+        || target(x) != Some(expected)
         || !allowed()
     {
         return Ok(false);
     }
-    // Once key dispatch begins, an error requires the ordinary release path.
-    h.send(Input::Key(key, true))?;
-    h.send(Input::Key(key, false))?;
     Ok(true)
 }
 impl Selection<'_> {

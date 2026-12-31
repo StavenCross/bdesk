@@ -112,7 +112,8 @@ fn bad_plugins_stay_local() {
     assert_eq!(cli(h, &["enable", "sample"])["code"], "invalid_plugin");
     m["executable"] = json!("run");
     fs::write(&file, m.to_string()).unwrap();
-    fs::write(&exe, "#!/bin/sh\necho junk\n").unwrap();
+    // Consume the request before replying so early pipe closure cannot mask malformed output.
+    fs::write(&exe, "#!/bin/sh\ncat >/dev/null\necho junk\n").unwrap();
     fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(cli(h, &["enable", "sample"])["status"], "verified");
     assert_eq!(
@@ -130,7 +131,11 @@ fn bad_plugins_stay_local() {
         cli(h, &["sample", "echo"])["code"],
         "plugin_invalid_response"
     );
-    fs::write(&exe, "#!/bin/sh\nhead -c 262145 /dev/zero\n").unwrap();
+    fs::write(
+        &exe,
+        "#!/bin/sh\ncat >/dev/null\nhead -c 262145 /dev/zero\n",
+    )
+    .unwrap();
     assert_eq!(cli(h, &["sample", "echo"])["code"], "plugin_output_limit");
     fs::write(&exe, "#!/bin/sh\necho hidden >&2\nexit 7\n").unwrap();
     assert_eq!(cli(h, &["sample", "echo"])["code"], "plugin_failed");

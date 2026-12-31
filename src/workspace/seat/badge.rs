@@ -133,6 +133,8 @@ impl Seat {
         let weak = Arc::downgrade(&self.0);
         let worker = std::thread::spawn(move || {
             let mut shown: Option<(Key, Arc<Mutex<Badge>>)> = None;
+            let mut glide = bdesk::indicator::Glide::default();
+            let mut last = None;
             loop {
                 if shown.is_none() {
                     std::thread::park()
@@ -147,9 +149,16 @@ impl Seat {
                 let valid = sample
                     .as_ref()
                     .is_none_or(|g| Window::focused(&g.connection, g.pid) == Ok(g.window));
-                let lost = shown
+                let mut lost = shown
                     .as_mut()
                     .is_some_and(|(_, badge)| !badge.lock().is_ok_and(|mut b| b.current()));
+                if let Some(((.., Some(tip)), badge)) = &shown {
+                    let frame = tip.frame(&mut glide);
+                    if last != Some(frame) {
+                        lost |= !badge.lock().is_ok_and(|b| b.reposition(frame));
+                        last = Some(frame);
+                    }
+                }
                 let desired = {
                     let Ok(mut s) = shared.lock() else { break };
                     s.control.expire(Instant::now());
@@ -166,14 +175,32 @@ impl Seat {
                     if shown.as_ref().map(|(key, _)| key) == next.as_ref() && !lost {
                         continue;
                     }
+                    if let (Some((old, badge)), Some(key)) = (&mut shown, &next) {
+                        if old.0 != key.0 || old.1 != key.1 {
+                            glide = Default::default();
+                        } else if !lost
+                            && old.2 == key.2
+                            && matches!((old.3,key.3),(Some(a),Some(b)) if a.same_orientation(b))
+                        {
+                            *old = key.clone();
+                            s.badge = Some(Presentation::Shown(key.clone(), Live::new(badge)));
+                            continue;
+                        }
+                    } else {
+                        glide = Default::default();
+                    }
                     // Invalidate before dropping the layer, even if the next
                     // action changes back while Wayland is responding.
                     s.badge = Some(Presentation::Changing);
                     next
                 };
+                last = desired
+                    .as_ref()
+                    .and_then(|key| key.3)
+                    .map(|tip| tip.frame(&mut glide));
                 drop(shown.take());
                 let status = match desired {
-                    Some(key) => match bdesk::indicator::Badge::at(&key.0, &key.1, key.2, key.3) {
+                    Some(key) => match bdesk::indicator::Badge::at(&key.0, &key.1, key.2, last) {
                         Ok(badge) => {
                             let badge = Arc::new(Mutex::new(badge));
                             let live = Live::new(&badge);

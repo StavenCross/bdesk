@@ -4,7 +4,7 @@ pub(super) fn hint(code: &str) -> &'static str {
         "invalid_plan" => "Send a JSON array of 1 to 12 steps.",
         "invalid_step" => "Check field names and types. Each step needs a string action.",
         "unsupported_action" => {
-            "Use controls, web, wait, type, insert, append, press, focus, inspect, read, choose, expand, collapse or private shortcut."
+            "Use controls, web, wait, type, insert, append, keys, paste, press, focus, inspect, read, choose, expand, collapse or private shortcut."
         }
         "web_first" => "Use web once as the first query. Later steps inherit that surface.",
         "invalid_search" => {
@@ -19,6 +19,9 @@ pub(super) fn hint(code: &str) -> &'static str {
         }
         "invalid_selector" => {
             "Supply a specific role or exact name. Use controls to discover them."
+        }
+        "invalid_foreground_text" => {
+            "Use text alone without a selector. keys accepts 1–1024 printable US ASCII characters. paste replaces clipboard with nonempty UTF-8."
         }
         "invalid_text" => {
             "Provide text without NUL for type, insert or append only. Only type can clear with empty text."

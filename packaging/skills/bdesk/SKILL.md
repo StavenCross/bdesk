@@ -64,3 +64,10 @@ During human takeover wait for handback. Observe again, reconcile edits and veri
 Finish browser tasks with the matching `browser close REF` when appropriate. Shared tabs detach. Release each checkout with `private release` or `personal release`. Applications persist.
 
 See https://github.com/StavenCross/bdesk for installation, browser pairing and control instructions.
+
+For data entry prefer native type, insert or append. In custom editors verify the
+focused field, then pipe text with printf %s to bdesk private app keys APP for a
+short printable US ASCII batch or app paste APP for UTF-8 and multiline input.
+Use personal with a window reference for Human Desktop. Paste replaces clipboard
+and may enter clipboard history. Use only non-sensitive text. MCP app actions
+keys and paste take target and text. Inspect before retrying, never assume submission.

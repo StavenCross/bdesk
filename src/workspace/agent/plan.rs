@@ -116,7 +116,7 @@ impl Run<'_> {
             );
         }
         let page;
-        let reference = if op == "shortcut" {
+        let reference = if matches!(op, "shortcut" | "paste" | "keys") {
             self.query(desktop, "controls", None, None, false, None)?;
             self.target
         } else if step.target.is_some() {
@@ -127,19 +127,33 @@ impl Run<'_> {
         };
         self.ready()?;
         *stage = "action";
-        let result = if let Some(keys) = &step.keys {
+        let result = if matches!(op, "keys" | "paste" | "shortcut") {
             desktop.scan = None;
-            let Some(apps::Binding::Private { window, .. }) = self.binding else {
-                return Err(("refused", "private_only"));
-            };
-            desktop.bound_shortcut(
-                self.who,
-                self.seat,
-                self.proof,
-                (reference, keys),
-                Some(window),
-                self.live,
-            )?
+            let text = step
+                .keys
+                .as_deref()
+                .or(step.text.as_deref())
+                .ok_or(("refused", "invalid_text"))?;
+            let live = || (self.live)() && self.start.elapsed().as_secs() < 18;
+            match self.binding {
+                Some(apps::Binding::Private { window, .. }) => desktop.bound_shortcut(
+                    self.who,
+                    self.seat,
+                    self.proof,
+                    (reference, op, text),
+                    Some(window),
+                    &live,
+                )?,
+                Some(apps::Binding::Personal { .. }) => desktop.foreground_input(
+                    self.who,
+                    self.seat,
+                    self.proof,
+                    reference,
+                    (op, text),
+                    live,
+                )?,
+                None => return Err(("refused", "window_changed")),
+            }
         } else {
             desktop.app(
                 self.who,

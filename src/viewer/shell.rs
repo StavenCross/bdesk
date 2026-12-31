@@ -22,6 +22,7 @@ pub(super) struct Shell {
     surface: Rc<MinimalSoftwareWindow>,
     controls: Controls,
     pixels: Vec<Rgb8Pixel>,
+    pub(super) motion: (String, bdesk::indicator::Glide),
     enrollment: Enrollment,
 }
 impl Shell {
@@ -34,6 +35,7 @@ impl Shell {
             surface,
             controls,
             pixels: vec![],
+            motion: Default::default(),
             enrollment: Enrollment::default(),
         })
     }
