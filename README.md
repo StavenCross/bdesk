@@ -188,6 +188,8 @@ Pass a unique BDESK_SESSION_ID from the launcher for each independent conversati
 
 ### Usage
 
+For shorter replies, try `bdesk private app controls APP_REF --compact`. The [accessibility guide](docs/accessibility.md) covers searching, browsing unfamiliar widgets and invoking native actions.
+
 In an existing Agent Desktop checkout, create a disposable note from a Bash terminal.
 
 ```bash
