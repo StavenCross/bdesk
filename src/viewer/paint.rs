@@ -52,7 +52,7 @@ impl Layout {
                     }
                 }
             }
-            if owner == "agent" && status["activity"] == "point" {
+            if owner == "agent" {
                 self.pointer(&mut c, status, label, &mut shell.motion.1);
             }
         } else if view {
@@ -151,19 +151,23 @@ impl Layout {
 #[test]
 fn cursor_matches_scaled_content_and_disappears_on_takeover() {
     let mut shell = shell::Shell::new().unwrap();
-    let view = Layout::new(960, 700);
-    let mut frame = vec![0; 4 * view.width * view.height];
-    let image = vec![0; 1920 * 1080 * 4];
-    let mut status = serde_json::json!({"activity":"point","control":{"owner":"agent","label":"Fixture"},"pointer":{"x":960,"y":540}});
-    let offset = 4 * ((view.top + view.h / 2) * view.width + view.left + view.w / 2);
-    view.draw(&mut shell, &mut frame, &image, &status, true, false, "");
-    assert_eq!(
-        frame[offset..offset + 4],
-        bdesk::indicator::color("Fixture")
-    );
-    status["control"]["owner"] = "human".into();
-    view.draw(&mut shell, &mut frame, &image, &status, true, false, "");
-    assert_eq!(frame[offset..offset + 4], [0; 4]);
+    for view in [
+        Layout::new(960, 700),
+        Layout::fit(352, 239, true, (1920, 1080)),
+    ] {
+        let mut frame = vec![0; 4 * view.width * view.height];
+        let image = vec![0; 1920 * 1080 * 4];
+        let mut status = serde_json::json!({"activity":null,"control":{"owner":"agent","label":"Fixture"},"pointer":{"x":960,"y":540}});
+        let offset = 4 * ((view.top + view.h / 2) * view.width + view.left + view.w / 2);
+        view.draw(&mut shell, &mut frame, &image, &status, true, false, "");
+        assert_eq!(
+            frame[offset..offset + 4],
+            bdesk::indicator::color("Fixture")
+        );
+        status["control"]["owner"] = "human".into();
+        view.draw(&mut shell, &mut frame, &image, &status, true, false, "");
+        assert_eq!(frame[offset..offset + 4], [0; 4]);
+    }
 }
 #[test]
 fn paste_notice_never_covers_a_click_target() {

@@ -202,19 +202,28 @@ impl DesktopState {
                 json!({"visited":counts[0],"excluded_scope":counts[1],"not_showing":counts[2],"unmapped":counts[3],"omitted_name":counts[4],"returned":controls.len(),"partial":partial||more_children.is_some()||controls.iter().any(|v|v.truncated)}),
             );
         }
-        // Reuse an observed focus. Never scan an application just for decoration.
-        if let Backend::Personal { seat, .. } = &self.backend {
-            let mut focused = controls.iter().filter(|c| c.focused);
-            if let Some(c) = focused.next()
-                && focused.next().is_none()
-                && let Ok(bounds) = self.desktop.control_bounds(pid, c)
-                && let Some((output, bounds)) = seat.focus_marker(arg, web, bounds)
-            {
+        // Reuse the page we already read. Never scan an app just for decoration.
+        let mut focused = controls.iter().filter(|c| c.focused);
+        let bounds = focused
+            .next()
+            .filter(|_| focused.next().is_none())
+            .and_then(|c| self.desktop.control_bounds(pid, c).ok());
+        let explicit = op == "focused" || filter.as_ref().is_some_and(|q| q.1 == "focused");
+        match &self.backend {
+            Backend::Private(ws) if bounds.is_some() || explicit => {
                 validate()?;
-                owner.get()?.note_focus(output, bounds);
-            } else if op == "focused" || filter.as_ref().is_some_and(|q| q.1 == "focused") {
-                owner.get()?.clear_gesture();
+                owner.private_focus(ws, window.client_pid(pid), bounds);
             }
+            Backend::Personal { seat, .. } => {
+                if let Some((output, bounds)) = bounds.and_then(|b| seat.focus_marker(arg, web, b))
+                {
+                    validate()?;
+                    owner.get()?.note_focus(output, bounds);
+                } else if explicit {
+                    owner.get()?.clear_gesture();
+                }
+            }
+            _ => {}
         }
         let more = controls.len() > 64;
         let mut reply = self.publish_view(

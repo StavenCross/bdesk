@@ -6,6 +6,12 @@ pub(in crate::workspace::agent) enum Selected {
 }
 
 impl Selected {
+    pub(super) fn mark(&self, state: &DesktopState, owner: &Seat, peer: u32, target: &Control) {
+        if let Backend::Private(ws) = &state.backend {
+            let bounds = state.desktop.control_bounds(peer, target).ok();
+            owner.private_focus(ws, self.client_pid(peer), bounds);
+        }
+    }
     pub(super) fn client_pid(&self, peer: u32) -> u32 {
         if let Self::Private(_, _, pid) = self {
             *pid

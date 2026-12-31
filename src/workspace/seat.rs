@@ -32,7 +32,7 @@ pub struct State {
     pub display: Option<Arc<RustConnection>>,
     pub(super) open_display: Option<super::DisplayOpener>,
     pub flight: Option<&'static str>,
-    pub pointer: Option<super::pointer::Point>,
+    pub pointer: Option<super::pointer::Cue>,
     pub stopped: bool,
     pub output: Option<String>,
     probe_visible: bool,
@@ -172,13 +172,19 @@ impl Seat {
         if state.flight.is_some() {
             return Err(("refused", "in_flight"));
         }
-        state.pointer = None;
-        // A shortcut rechecks the focused control before dispatch. Keep the old
-        // focus layer until that result arrives so repeated keys do not flash.
+        // Keep the last confirmed cue during repeat input so it never flashes
+        // while waiting for a new position. The viewer still checks each frame.
         if op == "shortcut" {
             state.gesture = None;
         } else if op != "observe" {
-            state.clear_gesture();
+            if !matches!(
+                op,
+                "point" | "focus" | "type" | "insert" | "append" | "select"
+            ) {
+                state.pointer = None;
+            }
+            state.gesture = None;
+            state.focus = None;
         }
         state.flight = Some(op);
         if let Some(worker) = &state.wake {
@@ -189,6 +195,7 @@ impl Seat {
 }
 impl State {
     pub(super) fn clear_gesture(&mut self) {
+        self.pointer = None;
         self.gesture = None;
         self.focus = None;
     }
@@ -198,12 +205,14 @@ impl State {
         } else {
             self.control.status(Instant::now())
         };
+        if control["owner"] != "agent" || self.pointer.is_some_and(|cue| cue.expired()) {
+            self.pointer = None;
+        }
         if control["owner"] != "agent"
             || self
                 .activity
                 .is_some_and(|(_, at)| at.elapsed().as_millis() > 650)
         {
-            self.pointer = None;
             self.activity = None;
         }
         let mut status = json!({"control":control,"indicator":self.indicator(),"running":self.running,"in_flight":self.flight,"activity":self.activity.map(|a|a.0)});

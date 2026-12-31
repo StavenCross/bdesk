@@ -13,6 +13,8 @@ use wayland_client::{
 use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1 as shell, zwlr_layer_surface_v1 as layer,
 };
+/// Shared hold time for the last confirmed agent position on either desktop.
+pub const CURSOR_HOLD: std::time::Duration = std::time::Duration::from_secs(5);
 const W: i32 = 244;
 const H: i32 = 48;
 const LOST: &str = "indicator_unavailable";

@@ -65,7 +65,14 @@ than 256 actions or an unresponsive action list can be unavailable.
 
 ## Cursor movement
 
-Observe consecutive points in the viewer or consecutive focused controls on the
-Human Desktop. The indicator glides between nearby-in-time observations over
-140 ms. The indicator snaps into place when it flips at a screen edge. A new target redirects the animation immediately. The path is visual
-interpolation, not a recording of real mouse motion. It never delays input.
+Open the viewer or its compact preview. Use `bdesk private pointer desktop
+hover:400,300` after checkout, then hover at another point. Both views show the
+last verified position for five seconds and glide to the next over 140 ms.
+Taking over or stopping control clears the marker. Animation never delays input.
+
+As on the Human Desktop, a single focused control with usable screen bounds
+can supply a position without moving the mouse. Use `app focused APP_REF entry`
+to narrow an ambiguous focus query. Agent Desktop edits can also mark their
+target. Typing and pasting refresh a recent focus marker for the same app.
+Background browser commands and other actions without a desktop position
+do not create a cursor.

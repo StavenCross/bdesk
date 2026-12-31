@@ -131,6 +131,7 @@ impl DesktopState {
                     validate()
                 };
                 check()?;
+                let mark = || window.mark(self, seat, pid, &target);
                 if op == "invoke" {
                     let _flight = seat.begin(who, proof, "control")?;
                     self.desktop
@@ -203,6 +204,7 @@ impl DesktopState {
                             "unknown" => ("unknown", "focus_unverified"),
                             other => ("refused", other),
                         })?;
+                    mark();
                     return Ok(json!({"status":"dispatched"}));
                 }
                 if op == "read" {
@@ -227,6 +229,7 @@ impl DesktopState {
                             "unknown" => ("unknown", "entry_unverified"),
                             other => ("refused", other),
                         })?;
+                    mark();
                     return Ok(if op == "type" {
                         json!({"filled":true,"status":"dispatched"})
                     } else {
