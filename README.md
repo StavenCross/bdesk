@@ -2,6 +2,8 @@
 
 # Bdesk
 
+[![Release asset downloads](https://img.shields.io/github/downloads/StavenCross/bdesk/total?label=release%20asset%20downloads&color=6254ef)](https://github.com/StavenCross/bdesk/releases)
+
 **Give your AI agent its own Linux desktop. Keep yours.**
 
 You ask your agent to look up a hiking route and put together a packing list. You go back to writing an email. Three words in, Chrome jumps to the front and now you’re typing into a search box.

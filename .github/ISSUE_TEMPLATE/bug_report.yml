@@ -1,0 +1,47 @@
+name: Bug report
+description: Tell us where Bdesk got stuck or did something unexpected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Use made-up examples and leave out private screenshots, logs, pairing codes and account details.
+        For sensitive problems, follow our [security guide](https://github.com/StavenCross/bdesk/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What were you trying to do, what happened and what did you expect?
+      placeholder: I handed control back after editing a note, but the agent could no longer find the Save button.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: A few steps with a disposable file or test page are enough. Include any short error code you saw.
+  - type: dropdown
+    id: desktop
+    attributes:
+      label: Where did it happen?
+      options:
+        - Agent Desktop
+        - Human Desktop
+        - Both desktops
+        - Installation or startup
+        - Other or unsure
+  - type: input
+    id: version
+    attributes:
+      label: Bdesk version
+      description: Run “bdesk version” if installed. Give just the version number.
+  - type: input
+    id: environment
+    attributes:
+      label: Linux distribution, desktop and affected app
+      placeholder: Bazzite, KDE Plasma on Wayland, KWrite
+  - type: input
+    id: client
+    attributes:
+      label: How were you using Bdesk?
+      placeholder: Codex via MCP, terminal CLI, viewer or plugin
