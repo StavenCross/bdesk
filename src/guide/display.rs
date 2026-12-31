@@ -1,7 +1,7 @@
 use super::*;
 use std::cmp::Reverse;
 type Row = (String, store::Record);
-const SEARCH: &str = "Also search by goal across workflows: bdesk guide search \"GOAL\" (guide action search, query).";
+pub const SEARCH: &str = r#"For complex or unfamiliar tasks, search by a few goal keywords with bdesk guide search "GOAL" (MCP guide: action search, query). Read a matching guide with bdesk guide show ID (MCP action show, id) and use it to plan. Skip simple tasks."#;
 const SAVE: &str = "After verification, share a distinct route with bdesk guide save < guide.json (guide action save, content). Other agents can read it. Use placeholders, no private data.";
 const WARNING: &str = "Critical priority — saved Plan. Running this Plan could send messages, delete data or cause other changes. Before running it, examine every step and the values you will supply. Check that the actions match your goal and that you have approval for their effects.";
 fn recent(rows: &mut [Row]) {
@@ -9,10 +9,19 @@ fn recent(rows: &mut [Row]) {
 }
 pub(super) fn list(query: Option<String>, oldest: bool, offset: usize) -> Result<Value> {
     let mut rows = store::all()?;
+    if oldest {
+        rows.sort_by(|a, b| (a.1.created, &a.0).cmp(&(b.1.created, &b.0)));
+    } else {
+        recent(&mut rows);
+    }
     if let Some(q) = query {
         let q = q.to_lowercase();
-        rows.retain(|(_, r)| {
-            let c = &r.content;
+        let words = q
+            .split_whitespace()
+            .collect::<std::collections::BTreeSet<_>>();
+        let mut matches = Vec::new();
+        for row in rows {
+            let c = &row.1.content;
             let text = format!(
                 "{} {} {} {}",
                 c.subject.kind,
@@ -21,13 +30,14 @@ pub(super) fn list(query: Option<String>, oldest: bool, offset: usize) -> Result
                 c.instructions
             )
             .to_lowercase();
-            q.split_whitespace().all(|w| text.contains(w))
-        });
-    }
-    if oldest {
-        rows.sort_by(|a, b| (a.1.created, &a.0).cmp(&(b.1.created, &b.0)))
-    } else {
-        recent(&mut rows)
+            let score = words.iter().filter(|&&word| text.contains(word)).count();
+            if score > 0 {
+                matches.push((score, row));
+            }
+        }
+        // Stable sorting preserves edit date and ID order for equal scores.
+        matches.sort_by_key(|(score, _)| Reverse(*score));
+        rows = matches.into_iter().map(|(_, row)| row).collect();
     }
     let total = rows.len();
     let guides: Vec<_> = rows
@@ -125,6 +135,7 @@ pub fn desktop(op: &str, arg: &str, body: &str, data: &mut Value) {
         return;
     }
     match (op, arg) {
+        ("checkout", _) => data["guide_search"] = json!(SEARCH),
         ("release", _) => data["guide_tip"] = json!(SAVE),
         ("app", "launch" | "launch-electron") => attach(data, "application", body),
         ("app", "find") => data["guide_search"] = json!(SEARCH),
@@ -167,6 +178,8 @@ fn release_and_routine_actions_need_no_library() {
     assert_eq!(data, json!({"state":"idle"}));
     desktop("release", "", "", &mut data);
     assert_eq!(data["guide_tip"], SAVE);
+    desktop("checkout", "", "", &mut data);
+    assert_eq!(data["guide_search"], SEARCH);
     let mut unknown = json!({"title":"Unrelated window"});
     desktop("app", "find", "window", &mut unknown);
     assert_eq!(unknown["guide_search"], SEARCH);

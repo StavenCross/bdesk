@@ -51,7 +51,7 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
                 .filter(|v| matches!(*v, "2024-11-05" | "2025-03-26"))
                 .unwrap_or("2025-06-18");
             json!({"protocolVersion":version,"capabilities":{"tools":{}},
-               "serverInfo":{"name":"bdesk","version":env!("CARGO_PKG_VERSION")}})
+               "instructions":crate::guide::SEARCH,"serverInfo":{"name":"bdesk","version":env!("CARGO_PKG_VERSION")}})
         }
         _ if *phase != Phase::Ready => return Some(error(id, -32002, "Initialize first")),
         "tools/list" if compact => json!({"tools":compact::catalog()}),

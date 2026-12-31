@@ -7,6 +7,10 @@ A guide grants no permission and opening it never executes its contents.
 
 ## Find a route
 
+For complex or unfamiliar tasks, start with a few keywords describing the
+goal. Health, MCP initialization, desktop checkout and opening or selecting a
+browser task remind agents to search. Routine actions omit the reminder.
+
 On launch or discovery, Bdesk suggests guides for known application IDs.
 Plugin and recipe descriptions also show the three latest edits, then up to
 three other guides with the most successes. Ties use newest edit then ID.
@@ -19,9 +23,11 @@ bdesk guide list --oldest
 bdesk guide show ID
 ```
 
-Search requires every word somewhere in the subject, title or instructions,
-ignoring case. List and search show up to 20 summaries. Append
-`--offset N` using the returned next_offset. Default order is newest edit.
+Search matches any keyword in the subject, title or instructions, ignoring
+case. Guides matching more distinct keywords come first. Ties use newest
+edit then ID. Check the result against your goal before using it. List and
+search show up to 20 summaries. Append
+`--offset N` using the returned next_offset. Plain list shows newest edits first.
 Dates are Unix milliseconds. Reports leave the edit date alone.
 
 ## Use a guide as a plan

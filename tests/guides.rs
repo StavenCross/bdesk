@@ -278,3 +278,6 @@ fn plan_guidance_reaches_all_clients_with_or_without_saved_steps() {
         }
     }
 }
+
+#[path = "guides/search.rs"]
+mod search;

@@ -230,7 +230,9 @@ fn execute(
             Ok(t) => {
                 let reference = t.reference.clone();
                 *task = Some(t);
-                Ok(json!({"ref":reference,"observation_required":true}))
+                Ok(
+                    json!({"ref":reference,"observation_required":true,"guide_search":crate::guide::SEARCH}),
+                )
             }
             Err(e) => {
                 end = true;
