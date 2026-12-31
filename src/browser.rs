@@ -100,6 +100,8 @@ impl Client {
         }
         cmd.args([
             "--extension",
+            "--caps",
+            "vision,pdf,devtools",
             "--browser",
             "chrome",
             "--profile-dir-name",

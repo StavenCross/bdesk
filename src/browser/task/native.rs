@@ -18,7 +18,13 @@ pub(in crate::browser) fn reading(name: &str) -> bool {
 }
 fn supported(name: &str) -> bool {
     name.starts_with("browser_")
-        && !matches!(name, "browser_close" | "browser_tabs" | "browser_navigate")
+        // Context-wide recording and the detached dashboard outlive page control.
+        && !matches!(name, "browser_close" | "browser_tabs" | "browser_navigate"
+            | "browser_annotate" | "browser_resume"
+            | "browser_start_tracing" | "browser_stop_tracing"
+            | "browser_start_recording" | "browser_stop_recording"
+            | "browser_start_video" | "browser_stop_video"
+            | "browser_video_chapter" | "browser_video_hide_actions" | "browser_video_show_actions")
 }
 
 pub(super) fn arguments(name: &str, body: &str) -> Result<Value> {
@@ -75,6 +81,9 @@ impl Task {
             params["filename"] = input["paths"][0].take();
         }
         self.fields.clear();
+        if matches!(name, "browser_take_screenshot" | "browser_pdf_save") {
+            return files::capture(&mut self.provider, name, params, &self.reference);
+        }
         let count = params["paths"].as_array().map(Vec::len);
         let reply = self.provider.call(name, params)?;
         let mut out = compact(name, &self.reference, &reply);

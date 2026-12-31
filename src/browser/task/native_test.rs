@@ -110,6 +110,9 @@ fn transfer(task: &mut Task) {
         box.innerHTML='<input type=file multiple><button>Attach</button><button>Confirm</button><button>Drop here</button>';
         document.body.append(box);
         const [files,attach,ask,drop]=box.children;
+        const draft=document.createElement('article');
+        draft.innerHTML='<input aria-label="Headline"><div role="textbox" aria-label="Message" contenteditable="true"></div><select aria-label="Flair"><option>General</option><option>Project</option></select>';
+        box.append(draft);
         const read=async list=>document.body.dataset.result=(await Promise.all(Array.from(list,f=>f.text()))).join('');
         files.onchange=()=>read(files.files);
         attach.onclick=()=>files.click();
@@ -123,9 +126,15 @@ fn transfer(task: &mut Task) {
             .unwrap()
     };
     eval(task, setup);
+    let calls = std::cell::Cell::new(0);
+    let bytes = std::cell::Cell::new(0);
     let call = |t: &mut Task, name: &str, a: Value| {
-        t.native("call", &[name.into(), a.to_string()])
-            .unwrap_or_else(|e| panic!("{name}: {e:?}"))
+        let result = t
+            .native("call", &[name.into(), a.to_string()])
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        bytes.set(bytes.get() + result.to_string().len());
+        calls.set(calls.get() + 1);
+        result
     };
     let target = |t: &mut Task, button: &str| {
         let page = call(t, "browser_snapshot", json!({}));
@@ -143,6 +152,37 @@ fn transfer(task: &mut Task) {
             .unwrap()
             .to_string()
     };
+    let title = target(task, "Headline");
+    call(
+        task,
+        "browser_type",
+        json!({"target":title,"text":"Garden notes"}),
+    );
+    let message = target(task, "Message");
+    call(
+        task,
+        "browser_type",
+        json!({"target":message,"text":"Spring planting"}),
+    );
+    let flair = target(task, "Flair");
+    call(
+        task,
+        "browser_select_option",
+        json!({"target":flair,"values":["Project"]}),
+    );
+    call(
+        task,
+        "browser_evaluate",
+        json!({"function":r#"()=>{
+       const editor=document.querySelector('article div');
+       const bold=document.createElement('strong');
+       bold.textContent=editor.textContent;
+       const link=document.createElement('a');
+       link.href='https://example.com/';
+       link.textContent='Guide';
+       editor.replaceChildren(bold,link);
+    }"#}),
+    );
     for cancel in [true, false] {
         let r = target(task, "Attach");
         call(task, "browser_click", json!({"target":r}));
@@ -168,6 +208,23 @@ fn transfer(task: &mut Task) {
         }
     };
     check(task, "012");
+    let verified = call(
+        task,
+        "browser_evaluate",
+        json!({"function":r#"()=>{
+        const [title,editor,flair]=document.querySelector('article').children;
+        return title.value==='Garden notes' && editor.querySelector('strong').textContent==='Spring planting'
+           && editor.querySelector('a').href==='https://example.com/' && flair.value==='Project'
+           && document.querySelector('#fixture input').files.length===3 && document.body.dataset.result==='012'
+           ? 'verified-draft' : 'mismatch';
+    }"#}),
+    );
+    assert!(verified.to_string().contains("verified-draft"));
+    eprintln!(
+        "draft incl cancellation: {} successful native calls, {} data bytes",
+        calls.get(),
+        bytes.get()
+    );
     let r = target(task, "Confirm");
     call(task, "browser_click", json!({"target":r}));
     call(task, "browser_handle_dialog", json!({"accept":true}));

@@ -2,6 +2,8 @@
 mod interface_test;
 #[path = "native_test.rs"]
 mod native_test;
+#[path = "optional_test.rs"]
+mod optional_test;
 // Synthetic enrollment only. A disposable profile and extension copy share a fresh fixture value.
 use super::*;
 #[test]
@@ -172,6 +174,7 @@ fn exact_fork() {
         Ok(false)
     );
     let mut first = interface_test::interfaces(holder.unwrap());
+    optional_test::optional(&mut first);
     native_test::interact(&mut first);
     for (task, value) in [(&mut first, "BdeskFirst"), (&mut peer, "BdeskPeer")] {
         let fields = task.fields().unwrap();
