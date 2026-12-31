@@ -173,23 +173,29 @@ impl DesktopState {
                     validate()?;
                     display.primary_active().map_err(|e| ("refused", e))
                 };
-                let result = if let Some((p, act)) = action {
-                    Device::Personal(&remote).act(p, act, primary)
-                } else {
-                    if let Some((pid, control)) = display
-                        .active(&self.desktop, reference)
-                        .map_err(|e| ("refused", e))?
-                        && let Ok(bounds) = self.desktop.control_bounds(pid, &control)
-                        && let Some((monitor, bounds)) =
-                            display.focus_marker(reference, true, bounds)
-                        && let Ok(mut state) = seat.get()
-                    {
-                        state.note_focus(monitor, bounds);
-                    }
-                    chord(&symbols, primary, |key, down| {
-                        remote.key(key, down).map_err(|_| UNKNOWN)
-                    })
-                };
+                let result =
+                    if let Some((p, act)) = action {
+                        Device::Personal(&remote).act(p, act, primary)
+                    } else {
+                        let active = display.active(&self.desktop, reference);
+                        let marker = active.as_ref().ok().and_then(Option::as_ref).and_then(
+                            |(pid, control)| {
+                                let bounds = self.desktop.control_bounds(*pid, control).ok()?;
+                                display.focus_marker(reference, true, bounds)
+                            },
+                        );
+                        if let Ok(mut state) = seat.get() {
+                            if let Some((output, bounds)) = marker {
+                                state.note_focus(output, bounds)
+                            } else {
+                                state.clear_gesture()
+                            }
+                        }
+                        active.map_err(|e| ("refused", e))?;
+                        chord(&symbols, primary, |key, down| {
+                            remote.key(key, down).map_err(|_| UNKNOWN)
+                        })
+                    };
                 // Close the grant outside the mutex before relinquishing the flight.
                 let retired = retire_on_failure(&mut seat.get()?.remote, &result);
                 drop(retired);

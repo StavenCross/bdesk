@@ -158,8 +158,8 @@ focused surface. Use single actions whenever you need to interpret an intermedia
 With a Human Desktop checkout, query a focused control with
 `bdesk personal app focused WINDOW` or use `app web WINDOW focused` for
 embedded content. The existing indicator can point to the observed control's
-left edge for up to two seconds. A shortcut can refresh the marker when its
-target check provides focused web controls. This shows the last observed
+left edge for up to five seconds. Repeated shortcuts keep the marker in place
+and refresh the timer when they confirm the same control. This shows the last observed
 focus, not a caret position. It never moves the system pointer. Without
 usable primary-display geometry the chip remains. Check
 `bdesk personal status` for `focus_marker` while the marker is shown.

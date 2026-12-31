@@ -39,7 +39,7 @@ impl State {
     }
     pub(super) fn focus_tip(&self) -> Option<Endpoint> {
         self.focus
-            .filter(|(when, _)| when.elapsed().as_secs() < 2)
+            .filter(|(when, _)| when.elapsed().as_secs() < 5)
             .map(|(_, tip)| tip)
     }
     fn desired(&self) -> Option<Key> {
@@ -51,15 +51,20 @@ impl State {
         if action == Some("screen-check") && !self.probe_visible {
             return None;
         }
+        // Action text is part of the layer identity. Keep the label stable
+        // while a marker points to the same last observed control.
+        let focus = self.focus_tip();
+        let action = if focus.is_some() {
+            Some("Focus")
+        } else {
+            action
+        };
         match (&self.control, &self.output, action.or(Some("In control"))) {
             (Control::Agent { who, .. }, Some(output), Some(op)) => Some((
                 output.clone(),
                 who.label.clone(),
                 op,
-                self.gesture
-                    .as_ref()
-                    .map(|g| g.tip)
-                    .or_else(|| self.focus_tip()),
+                self.gesture.as_ref().map(|g| g.tip).or(focus),
             )),
             _ => None,
         }

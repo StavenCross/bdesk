@@ -85,7 +85,7 @@ fn focus_marker_expires_and_clears_on_control_change() {
     assert!(point(&s).is_none());
     s.note_focus(monitor, (120, 50, 80, 30));
     assert!(point(&s) == Endpoint::new(monitor, (120, 65)));
-    s.focus.as_mut().unwrap().0 -= std::time::Duration::from_secs(3);
+    s.focus.as_mut().unwrap().0 -= std::time::Duration::from_secs(5);
     assert!(point(&s).is_none());
     s.note_focus(monitor, (10, 25, 60, 20));
     assert!(point(&s).is_none());
@@ -97,7 +97,7 @@ fn focus_marker_expires_and_clears_on_control_change() {
     assert!(point(&s).is_none());
 }
 #[test]
-fn next_shortcut_cannot_reuse_unknown_focus() {
+fn shortcut_keeps_the_same_layer_until_focus_is_resolved() {
     let seat = Seat::default();
     let who = Session::new("codex", "Test", "one").unwrap();
     let proof = seat
@@ -113,6 +113,33 @@ fn next_shortcut_cannot_reuse_unknown_focus() {
         },
         (50, 50, 10, 20),
     );
-    let _flight = seat.begin(&who, &proof, "shortcut").unwrap();
-    assert!(seat.get().unwrap().focus_tip().is_none());
+    let mut s = seat.get().unwrap();
+    s.output = Some("main".into());
+    let before = s.desired().unwrap();
+    s.focus.as_mut().unwrap().0 -= std::time::Duration::from_secs(4);
+    assert!(s.desired() == Some(before.clone()));
+    drop(s);
+    let flight = seat.begin(&who, &proof, "shortcut").unwrap();
+    let mut s = seat.get().unwrap();
+    assert!(s.desired() == Some(before.clone()));
+    let output = bdesk::portal::Monitor {
+        position: (0, 0),
+        size: (1920, 1080),
+    };
+    s.note_focus(output, (50, 50, 10, 20));
+    drop(s);
+    drop(flight);
+    let mut s = seat.get().unwrap();
+    assert!(s.desired() == Some(before.clone()));
+    s.activity.as_mut().unwrap().1 -= std::time::Duration::from_secs(1);
+    s.focus.as_mut().unwrap().0 -= std::time::Duration::from_secs(2);
+    assert!(s.desired() == Some(before.clone()));
+    s.note_focus(output, (90, 90, 10, 20));
+    assert!(s.desired().unwrap().3 == Endpoint::new(output, (90, 100)));
+    s.clear_gesture();
+    assert!(s.desired().unwrap().3.is_none());
+    s.note_focus(output, (90, 90, 10, 20));
+    drop(s);
+    seat.operator("stop").unwrap();
+    assert!(seat.get().unwrap().desired().is_none());
 }

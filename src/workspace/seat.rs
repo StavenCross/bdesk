@@ -173,7 +173,11 @@ impl Seat {
             return Err(("refused", "in_flight"));
         }
         state.pointer = None;
-        if op != "observe" {
+        // A shortcut rechecks the focused control before dispatch. Keep the old
+        // focus layer until that result arrives so repeated keys do not flash.
+        if op == "shortcut" {
+            state.gesture = None;
+        } else if op != "observe" {
             state.clear_gesture();
         }
         state.flight = Some(op);
