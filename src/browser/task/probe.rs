@@ -26,7 +26,12 @@ pub(super) fn finish(task: &mut Task) -> Result<Value> {
 fn no_automatic_snapshot_files() {
     let mut task = Task::open("https://example.com/".into(), || Client::connect(true)).unwrap();
     let dir = task.provider._private.path().to_owned();
-    let empty = || fs::read_dir(&dir).unwrap().next().is_none();
+    let empty = || {
+        fs::read_dir(&dir)
+            .unwrap()
+            .all(|e| e.unwrap().path() == dir.join("files"))
+            && fs::read_dir(dir.join("files")).unwrap().next().is_none()
+    };
     let after_navigation = empty();
     task.verify().unwrap();
     task.provider
@@ -43,6 +48,7 @@ fn no_automatic_snapshot_files() {
     task.provider._private.disable_cleanup(true);
     drop(task);
     assert!(empty());
+    fs::remove_dir(dir.join("files")).unwrap();
     fs::remove_dir(dir).unwrap();
     assert_eq!(observed["title"], "Example Domain");
     assert_eq!(observed["model_images"], 0);

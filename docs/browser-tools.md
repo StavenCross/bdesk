@@ -39,7 +39,7 @@ warning before explicitly calling a code tool.
   `browser_call`. Pass the same ref, tool and arguments object.
 - Keep arguments within 8,192 JSON bytes. If a result is truncated, use
   `browser_find`, a narrower `browser_snapshot` or the paged Bdesk read command.
-  Large text results keep complete lines where possible. A single oversized line
+  Large snapshots keep complete lines where possible. Oversized code results report size and a hint instead of incomplete JSON. A single oversized line
   may leave no preview. Never rerun an action merely to retrieve its output.
 - Use Bdesk for navigation, opening, selecting and closing tabs. A child window or
   navigation can invalidate references. After handback, observe and keep the new ref.
@@ -75,7 +75,7 @@ files before logout and delete temporary files when done. There are no automatic
 screenshots. Desktop screenshots and browser viewport coordinates differ.
 
 Network diagnostics summarize method, origin and status. Narrow the list with
-the native filter and inspect one index at a time. Console output defaults to
+the native filter and inspect one index at a time. Raw body and header part requests are unavailable. Console output is limited to
 counts. Keep page information and artifacts out of logs. Media emulation, highlight
 and resize act on the active browser task. Reset changed settings after testing.
 

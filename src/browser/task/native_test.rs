@@ -260,3 +260,36 @@ fn bounded_results_keep_complete_lines_and_redact_network() {
     let out = native::compact("browser_network_request", "t", &net);
     assert!(out.to_string().contains("200") && !out.to_string().contains("private"));
 }
+// A rejected action can leave the form and selected files intact. Verify the
+// actual worker lifecycle, not just the error returned by the native adapter.
+pub(super) fn recover(task: Task) -> Task {
+    let r = task.reference.clone();
+    let mut active = Some(task);
+    let call = |holder: &mut Option<Task>, tool: &str, params: Value| {
+        execute(
+            holder,
+            "call",
+            &[r.clone(), tool.into(), params.to_string()],
+            || unreachable!(),
+        )
+        .unwrap()
+    };
+    let setup = json!({"function":"()=>{let f=document.createElement('input');f.id='upload';f.type='file';document.body.append(f);f.click()}"});
+    call(&mut active, "browser_evaluate", setup).0.unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("note.txt");
+    fs::write(&file, "later-read").unwrap();
+    call(&mut active, "browser_file_upload", json!({"paths":[file]}))
+        .0
+        .unwrap();
+    let (err, end) = call(&mut active, "browser_drop", json!({"target":"body"}));
+    assert_eq!(err.unwrap_err().0, "unknown");
+    assert!(!end, "A healthy provider must survive a rejected action");
+    let (out, end) = call(
+        &mut active,
+        "browser_evaluate",
+        json!({"function":"async()=>{const f=document.querySelector('#upload');const text=await f.files[0].text(); f.remove();return text}"}),
+    );
+    assert!(!end && out.unwrap().to_string().contains("later-read"));
+    active.unwrap()
+}

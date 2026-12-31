@@ -204,6 +204,9 @@ impl Server {
         }
         let response = crate::reply(self.handle_live(&mut r, || caller_present(&stream)));
         if writeln!(stream, "{response}").is_err() {
+            if r.op == "browser" && r.arg == "call" {
+                crate::browser::task::discard_artifact(&response);
+            }
             // A validated plan can lose its caller after partial input.
             // A lost busy response must never revoke a different checkout.
             if (response["status"] == "verified"

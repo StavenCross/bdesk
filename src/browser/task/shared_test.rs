@@ -74,3 +74,52 @@ fn picker_without_url_requires_one_selected_tab_and_never_navigates() {
     assert!(validate("open", &[]).is_err());
     assert!(validate("attach", &[""]).is_err());
 }
+
+#[test]
+fn future_tool_is_discovered_and_called_without_registration() {
+    let mut provider = client(false);
+    let (tx, rx) = std::sync::mpsc::sync_channel(4);
+    provider.replies = rx;
+    let future = "browser_future_action";
+    for (i, result) in [
+        json!({"tools":[{"name":future,"description":"fixture"}]}),
+        json!({"content":[]}),
+        json!({"content":[{"type":"text","text":"performed"}]}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        tx.send(json!({"id":i+1,"result":result})).unwrap();
+    }
+    let mut task = Task {
+        reference: "a".repeat(32),
+        shared: true,
+        fields: vec![],
+        provider,
+    };
+    assert_eq!(task.native("tools", &[]).unwrap()["tools"], json!([future]));
+    assert_eq!(
+        task.native("describe", &[future.into()]).unwrap()["description"],
+        "fixture"
+    );
+    assert!(
+        task.native("call", &["browser_absent".into(), "{}".into()])
+            .is_err()
+    );
+    assert_eq!(task.provider.sequence, 1);
+    assert!(
+        task.native("call", &[future.into(), "{}".into()])
+            .unwrap()
+            .to_string()
+            .contains("performed")
+    );
+    assert_eq!(task.provider.sequence, 3);
+    task.provider.guard = Some(Box::new(|| Err(("refused", "human_control"))));
+    assert_eq!(
+        task.native("call", &[future.into(), "{}".into()])
+            .unwrap_err()
+            .1,
+        "human_control"
+    );
+    assert_eq!(task.provider.sequence, 3);
+}

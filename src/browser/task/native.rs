@@ -28,12 +28,18 @@ fn supported(name: &str) -> bool {
 }
 
 pub(super) fn arguments(name: &str, body: &str) -> Result<Value> {
-    if !supported(name) || body.len() > 8192 {
+    if !supported(name) {
+        return Err(("refused", "browser_tool_unavailable"));
+    }
+    if body.len() > 8192 {
         return Err(BAD);
     }
     let args: Value = serde_json::from_str(body).map_err(|_| BAD)?;
     if !args.is_object() || (name != "browser_run_code_unsafe" && args.get("filename").is_some()) {
         return Err(BAD);
+    }
+    if name == "browser_network_request" && args.get("part").is_some() {
+        return Err(("refused", "browser_summary_only"));
     }
     Ok(args)
 }
@@ -65,6 +71,20 @@ impl Task {
                 && let Some(props) = tool["inputSchema"]["properties"].as_object_mut()
             {
                 props.remove("filename");
+                if name == "browser_network_request" {
+                    props.remove("part");
+                }
+            }
+            match name {
+                "browser_network_request" | "browser_network_requests" => {
+                    tool["description"] = json!(
+                        "Request metadata only. Index, method, origin and status. No headers, URL paths or bodies."
+                    )
+                }
+                "browser_console_messages" => {
+                    tool["description"] = json!("Console counts only. Raw page logs are omitted.")
+                }
+                _ => {}
             }
             return Ok(tool);
         }

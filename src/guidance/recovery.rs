@@ -248,6 +248,16 @@ pub(super) fn recovery(code: &str, target: &str) -> (&'static str, &'static str,
             "Inspect the page. No matching dialog or chooser is open.",
             "blocked",
         ),
+        "browser_summary_only" => (
+            "agent",
+            "Omit part. Browser diagnostics expose summary metadata only.",
+            "blocked",
+        ),
+        "browser_artifact_unavailable" => (
+            "agent",
+            "Check runtime storage and request a smaller page or element capture.",
+            "unconfirmed",
+        ),
         "browser_tool_unavailable" => (
             "agent",
             "List tools for the current task. Use Bdesk for tab selection, navigation and close.",

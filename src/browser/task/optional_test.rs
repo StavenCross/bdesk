@@ -1,6 +1,11 @@
 //! Only disposable page content. Browser coordinates are viewport pixels.
 use super::*;
-pub(super) fn optional(t: &mut Task) {
+pub(super) fn optional(t: &mut Task, peer: &mut Task) -> Vec<PathBuf> {
+    let sibling = |p: &mut Task| {
+        p.native("call",&["browser_evaluate".into(),json!({"function":"()=>[innerWidth,innerHeight,matchMedia('(prefers-color-scheme: dark)').matches]"}).to_string()]).unwrap()
+    };
+    let before = sibling(peer);
+    let mut files = Vec::new();
     let names = t.native("tools", &[]).unwrap();
     let names = names["tools"].as_array().unwrap();
     eprintln!("advertised {} native operations", names.len());
@@ -26,12 +31,18 @@ pub(super) fn optional(t: &mut Task) {
         let v = call(name, json!({}));
         let path = v["path"].as_str().unwrap();
         assert!(fs::read(path).unwrap().starts_with(magic));
-        fs::remove_file(path).unwrap();
+        files.push(PathBuf::from(path));
     }
     let title = call("browser_evaluate", json!({"function":"()=>document.title"}));
     assert!(title.to_string().contains("BdeskChoice"));
     call("browser_emulate_media", json!({"colorScheme":"dark"}));
     call("browser_resize", json!({"width":720,"height":560}));
+    let viewport = call(
+        "browser_evaluate",
+        json!({"function":"()=>(innerWidth===720 && innerHeight===560 && matchMedia('(prefers-color-scheme: dark)').matches) ? 'confirmed-viewport' : 'unexpected'"}),
+    );
+    assert!(viewport.to_string().contains("confirmed-viewport"));
+    assert_eq!(before, sibling(peer));
     let snapshot = call("browser_snapshot", json!({}));
     let r = snapshot["content"][0]["text"]
         .as_str()
@@ -64,4 +75,25 @@ pub(super) fn optional(t: &mut Task) {
             .as_str()
             .is_some_and(|x| x.starts_with("Total messages:"))
     );
+    files
+}
+
+pub(super) fn diagnostics(t: &mut Task) {
+    let mut call =
+        |name: &str, args: Value| t.native("call", &[name.into(), args.to_string()]).unwrap();
+    let list = call("browser_network_requests", json!({"static":true}));
+    let index = list["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| {
+            r["origin"]
+                .as_str()
+                .is_some_and(|v| v.starts_with("http://127.0.0.1"))
+        })
+        .expect("synthetic document request")["index"]
+        .clone();
+    let detail = call("browser_network_request", json!({"index":index}));
+    assert_eq!(detail["requests"][0]["status"], "200");
+    assert_eq!(detail["requests"][0]["index"], index);
 }

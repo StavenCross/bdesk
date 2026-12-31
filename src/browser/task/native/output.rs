@@ -126,6 +126,9 @@ pub(in crate::browser::task) fn compact(name: &str, reference: &str, reply: &Val
     {
         return result;
     }
+    if matches!(name, "browser_evaluate" | "browser_run_code_unsafe") {
+        return json!({"ref":reference,"truncated":true,"content":[],"bytes":reply["content"].to_string().len(),"next":"Inspect effects first. Use a smaller read-only projection of the result."});
+    }
     let mut text = String::new();
     let mut budget = 11200;
     for line in reply["content"][0]["text"]
@@ -146,4 +149,21 @@ pub(in crate::browser::task) fn compact(name: &str, reference: &str, reply: &Val
         "Inspect the effect before another action. Request a smaller result."
     };
     json!({"ref":reference,"content":[{"type":"text","text":text}],"truncated":true,"next":modal(reply).unwrap_or(next)})
+}
+
+#[test]
+fn missing_network_parts_are_explicit() {
+    assert_eq!(
+        arguments(
+            "browser_network_request",
+            r#"{"index":1,"part":"request-body"}"#
+        )
+        .unwrap_err()
+        .1,
+        "browser_summary_only"
+    );
+    assert_eq!(
+        arguments("browser_tabs", "{}").unwrap_err().1,
+        "browser_tool_unavailable"
+    );
 }
