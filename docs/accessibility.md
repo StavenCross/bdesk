@@ -34,7 +34,7 @@ application requires vision.
 
 ## Smaller replies
 
-Append `--compact` to controls, focused, wait, web, tree or web-tree, or set
+Use `--compact` immediately after TARGET for controls, focused, wait, web, tree or web-tree, or set
 `compact: true` in MCP. Each row contains a reference string, role, name
 and optional attributes. Missing enabled means true and missing focused
 means false. Checked state appears on checkable controls. Mixed is
@@ -57,3 +57,8 @@ Follow next_offset with the same filters or explore a smaller branch.
 Use `app wait TARGET button --search export` during startup. The read may
 retry while a provider initializes. If the selected window changes, check
 the new window and issue a fresh query. Bdesk never repeats an invocation.
+
+Native ancestors in web-tree have a null reference. Use their paths to
+reach the document or switch to tree for native controls. Invoke accepts
+only a name shown on the inspected action page. A provider with more
+than 256 actions or an unresponsive action list can be unavailable.

@@ -68,6 +68,7 @@ impl Desktop {
                 branch: None,
                 native_role: None,
                 inspected: None,
+                path_only: false,
                 bridge: c.bridge.clone(),
                 window: c.window.clone(),
                 parent: Some(container.clone()),

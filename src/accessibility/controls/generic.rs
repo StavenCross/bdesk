@@ -3,8 +3,22 @@ use super::*;
 use serde_json::{Value, json};
 type Action = (String, String, String);
 
+#[derive(Clone, PartialEq)]
+pub(super) struct Inspected {
+    list: Vec<Action>,
+    offset: usize,
+}
+
+pub(super) fn on_page(list: &[Action], name: &str, offset: usize) -> Result<i32> {
+    let index = unique(list, name)?;
+    (offset..offset.saturating_add(16))
+        .contains(&(index as usize))
+        .then_some(index)
+        .ok_or("missing_action")
+}
+
 pub(super) fn unique(list: &[Action], name: &str) -> Result<i32> {
-    if name.is_empty() || name.chars().any(char::is_control) {
+    if name.len() > 256 || name.is_empty() || name.chars().any(char::is_control) {
         return Err("missing_action");
     }
     let mut hits = list.iter().enumerate().filter(|(_, a)| a.0 == name);
@@ -72,7 +86,11 @@ impl Desktop {
         pid: u32,
         dialog: bool,
     ) -> Result<Value> {
-        let mut out = self.details(c, actions);
+        let advertised = self.actions(c);
+        let mut out = self.control_details(c, actions, advertised.as_ref().unwrap_or(&Vec::new()));
+        if let Some(parent) = self.groups(std::slice::from_ref(c)).pop().flatten() {
+            out["parent"] = json!(parent);
+        }
         let p = self.interface(&c.object, API)?;
         out["role_id"] = json!(c.native_id);
         out["role_name"] = json!(
@@ -121,16 +139,14 @@ impl Desktop {
             }
             out["relationships"] = json!(links);
         }
-        match self
-            .interface(&c.object, "org.a11y.atspi.Action")
-            .and_then(|a| self.action_list(&a))
-        {
+        match advertised {
             Ok(list) => {
                 let names: Vec<_> = list
                     .iter()
                     .skip(offset)
                     .take(16)
                     .map(|a| a.0.as_str())
+                    .filter(|n| n.len() <= 256 && !n.chars().any(char::is_control))
                     .collect();
                 out["advertised"] = json!(names);
                 if offset.saturating_add(16) < list.len() {
@@ -138,10 +154,11 @@ impl Desktop {
                 }
                 if c.enabled && names.iter().any(|name| unique(&list, name).is_ok()) {
                     actions.push("invoke");
-                    c.inspected = Some(list);
+                    c.inspected = Some(Inspected { list, offset });
                 }
             }
             Err(_) => {
+                out["advertised"] = json!([]);
                 out["action_status"] = json!(if interfaces
                     .is_some_and(|v| !v.iter().any(|s| s == "org.a11y.atspi.Action"))
                 {
@@ -162,8 +179,9 @@ impl Desktop {
         name: &str,
         before: impl FnOnce() -> Result<()>,
     ) -> Result<()> {
+        let deadline = std::time::Instant::now() + Duration::from_secs(6);
         let observed = c.inspected.as_ref().ok_or("inspect_required")?;
-        let index = unique(observed, name)?;
+        let index = on_page(&observed.list, name, observed.offset)?;
         if !self
             .rescan(pid, dialog, c)?
             .controls
@@ -174,10 +192,13 @@ impl Desktop {
         }
         self.confirmed(pid, c)?;
         let proxy = self.interface(&c.object, "org.a11y.atspi.Action")?;
-        if self.action_list(&proxy)? != *observed {
+        if self.action_list(&proxy)? != observed.list {
             return Err("actions_changed");
         }
         before()?;
+        if std::time::Instant::now() >= deadline {
+            return Err("actions_unavailable");
+        }
         let accepted: bool = proxy.call("DoAction", &(index,)).map_err(|_| "unknown")?;
         accepted.then_some(()).ok_or("declined")
     }

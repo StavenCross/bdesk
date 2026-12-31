@@ -109,3 +109,13 @@ fn bridge_requires_the_original_visible_host() {
     assert!(!bridge_host(39, host, false));
     assert!(!bridge_host(20, host, true));
 }
+#[test]
+fn invocation_is_bound_to_this_action_page() {
+    let mut list: Vec<_> = (0..18)
+        .map(|i| (i.to_string(), String::new(), String::new()))
+        .collect();
+    assert!(generic::on_page(&list, "16", 0).is_err());
+    assert_eq!(generic::on_page(&list, "16", 16), Ok(16));
+    list[0].0 = "16".into();
+    assert!(generic::on_page(&list, "16", 16).is_err());
+}

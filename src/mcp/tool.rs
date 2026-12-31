@@ -117,7 +117,13 @@ impl Tool {
                     Some(v) => v.as_str()?,
                     None => "*",
                 };
-                let mut query = vec!["app", values[0], values[1], role];
+                let mut query = vec!["app", values[0], values[1]];
+                if let Some(v) = args.get("compact")
+                    && v.as_bool()?
+                {
+                    query.push("--compact");
+                }
+                query.push(role);
                 if let Some(name) = args.get("name") {
                     query.extend(["--name", name.as_str()?]);
                 }
@@ -129,11 +135,6 @@ impl Tool {
                 }
                 if let Some(offset) = args.get("offset") {
                     query.extend(["--offset", offset.as_str()?]);
-                }
-                if let Some(v) = args.get("compact")
-                    && v.as_bool()?
-                {
-                    query.push("--compact");
                 }
                 service::call(desktop, &query)
             }

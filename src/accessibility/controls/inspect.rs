@@ -22,14 +22,22 @@ impl Desktop {
     // Chromium leaves localized names blank in GetActions. GetName
     // exposes the actual action without guessing at an index.
     pub(super) fn action_list(&self, action: &Proxy<'_>) -> Result<Vec<(String, String, String)>> {
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
         let mut actions: Vec<(String, String, String)> =
             action.call("GetActions", &()).map_err(|_| "actions")?;
-        if actions.len() <= 256 {
-            for (index, (name, _, _)) in actions.iter_mut().enumerate() {
-                if needs_action_name(name) {
-                    *name = action.call("GetName", &(index as i32,)).unwrap_or_default();
+        if actions.len() > 256 {
+            return Err("actions_unavailable");
+        }
+        for (index, (name, _, _)) in actions.iter_mut().enumerate() {
+            if needs_action_name(name) {
+                if std::time::Instant::now() >= deadline {
+                    return Err("actions_unavailable");
                 }
+                *name = action.call("GetName", &(index as i32,)).unwrap_or_default();
             }
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err("actions_unavailable");
         }
         Ok(actions)
     }

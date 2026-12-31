@@ -9,6 +9,7 @@ pub struct ControlPage {
     pub controls: Vec<Control>,
     pub counts: [usize; 5],
     pub more_children: bool,
+    pub next_child: Option<i32>,
     pub truncated: bool,
 }
 
@@ -196,6 +197,7 @@ impl Desktop {
                             None
                         },
                         inspected: None,
+                        path_only: inside != web,
                         bridge: bridge.clone(),
                         window: window.clone(),
                         parent,
@@ -251,6 +253,15 @@ impl Desktop {
         }
         let mut page = ControlPage::finish(found, truncated, more_children);
         page.counts = counts;
+        // A slow provider can exhaust the read budget in the middle of a slice.
+        if listing && (more_children || truncated) {
+            if index <= child_start {
+                return Err("traversal_limit");
+            }
+            page.next_child = Some(index);
+        } else if more_children && !listing {
+            page.next_child = Some(child_start.saturating_add(64));
+        }
         Ok(page)
     }
 }
@@ -267,29 +278,8 @@ impl ControlPage {
             controls,
             counts: [0; 5],
             more_children,
+            next_child: None,
             truncated,
         }
     }
-}
-
-fn ordinary_name(role: &str, web: bool, name: &str) -> bool {
-    let anonymous = matches!(
-        role,
-        "entry"
-            | "button"
-            | "checkbox"
-            | "toggle"
-            | "radio"
-            | "text"
-            | "table row"
-            | "table cell"
-            | "slider"
-            | "spin button"
-            | "combo box"
-            | "tree item"
-            | "list item"
-    );
-    (anonymous || !name.is_empty())
-        && (name.len() <= 100 || (web && role == "label" && name.chars().count() <= 1024))
-        && !name.chars().any(char::is_control)
 }

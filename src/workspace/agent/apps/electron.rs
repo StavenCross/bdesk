@@ -67,7 +67,10 @@ app.whenReady().then(()=>{
     );
     let query = r#"["fixture","focused",null]"#;
     let focused = |state: &mut DesktopState| {
-        state.app(&who, &seat, &proof, "web", query, "").unwrap()["controls"].clone()
+        state
+            .app(&who, &seat, &proof, ("web", query, ""), || true)
+            .unwrap()["controls"]
+            .clone()
     };
     assert_eq!(focused(&mut state)[0]["name"], "Count");
     state
@@ -95,7 +98,7 @@ app.whenReady().then(()=>{
         "effect",
     )
     .unwrap();
-    let mut call = |op: &str, arg: &str| state.app(&who, &seat, &proof, op, arg, "");
+    let mut call = |op: &str, arg: &str| state.app(&who, &seat, &proof, (op, arg, ""), || true);
     let result = call("web", "fixture").unwrap();
     let unnamed = |role: &str| {
         result["controls"]

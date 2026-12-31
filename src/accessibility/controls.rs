@@ -19,7 +19,8 @@ pub struct Control {
     native_id: u32,
     pub branch: Option<Vec<i32>>,
     pub native_role: Option<String>,
-    inspected: Option<Vec<(String, String, String)>>,
+    pub path_only: bool,
+    inspected: Option<generic::Inspected>,
     bridge: Option<Box<[Object; 3]>>,
     window: Object,
     parent: Option<Object>,
@@ -109,6 +110,7 @@ impl Control {
     pub fn same_control(&self, other: &Self) -> bool {
         self.object == other.object
             && self.native_id == other.native_id
+            && self.path_only == other.path_only
             && self.branch == other.branch
             && self.parent == other.parent
             && self.bridge == other.bridge
@@ -253,3 +255,25 @@ impl Desktop {
 }
 #[cfg(test)]
 mod tests;
+
+fn ordinary_name(role: &str, web: bool, name: &str) -> bool {
+    let anonymous = matches!(
+        role,
+        "entry"
+            | "button"
+            | "checkbox"
+            | "toggle"
+            | "radio"
+            | "text"
+            | "table row"
+            | "table cell"
+            | "slider"
+            | "spin button"
+            | "combo box"
+            | "tree item"
+            | "list item"
+    );
+    (anonymous || !name.is_empty())
+        && (name.len() <= 100 || (web && role == "label" && name.chars().count() <= 1024))
+        && !name.chars().any(char::is_control)
+}

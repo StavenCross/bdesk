@@ -45,9 +45,8 @@ impl DesktopState {
         who: &Session,
         seat: &Seat,
         proof: &str,
-        op: &str,
-        arg: &str,
-        text: &str,
+        (op, arg, text): (&str, &str, &str),
+        live: impl Fn() -> bool,
     ) -> Result<Value> {
         let private = || match &self.backend {
             Backend::Private(ws) => Ok(ws),
@@ -128,7 +127,8 @@ impl DesktopState {
                     let _flight = seat.begin(who, proof, "control")?;
                     self.desktop
                         .invoke_action(pid, window.dialog(), &target, text, || {
-                            check().map_err(|e| e.1)
+                            check().map_err(|e| e.1)?;
+                            live().then_some(()).ok_or("caller_gone")
                         })
                         .map_err(|e| match e {
                             "unknown" | "declined" => ("unknown", "control_unverified"),

@@ -250,7 +250,7 @@ fn private_flatpak_window_and_accessibility_proxy() {
         .control
         .checkout(&who, Instant::now())
         .unwrap();
-    let mut call = |op: &str, arg: &str| state.app(&who, &seat, &proof, op, arg, "");
+    let mut call = |op: &str, arg: &str| state.app(&who, &seat, &proof, (op, arg, ""), || true);
     let launched = call("launch", "org.kde.kcalc").unwrap();
     let id = launched["app"].as_str().expect("KCalc window");
     let controls = call("controls", id).unwrap();

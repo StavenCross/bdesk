@@ -32,7 +32,7 @@ pub(super) fn requested(input: &str, low: f64, high: f64) -> Result<f64> {
 }
 
 impl Desktop {
-    fn actions(&self, c: &Control) -> Result<Actions> {
+    pub(super) fn actions(&self, c: &Control) -> Result<Actions> {
         self.action_list(&self.interface(&c.object, ACTION)?)
     }
     fn numbers(&self, c: &Control) -> Result<[f64; 3]> {
@@ -80,13 +80,16 @@ impl Desktop {
 
     pub fn details(&self, c: &Control, actions: &mut Vec<&'static str>) -> Value {
         let advertised = self.actions(c).unwrap_or_default();
-        let names = advertised
-            .iter()
-            .map(|a| &a.0)
-            .filter(|s| s.len() <= 80 && !s.chars().any(char::is_control))
-            .take(16)
-            .collect::<Vec<_>>();
-        let mut details = json!({"advertised":names});
+        self.control_details(c, actions, &advertised)
+    }
+
+    pub(super) fn control_details(
+        &self,
+        c: &Control,
+        actions: &mut Vec<&'static str>,
+        advertised: &Actions,
+    ) -> Value {
+        let mut details = json!({});
         if c.enabled && c.role == "combo box" {
             actions.push("options");
         }
@@ -111,7 +114,7 @@ impl Desktop {
         }
         if c.enabled
             && let Some(open) = c.expanded
-            && expansion(&advertised, !open).is_ok()
+            && expansion(advertised, !open).is_ok()
         {
             actions.push(if open { "collapse" } else { "expand" });
         }

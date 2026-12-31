@@ -111,7 +111,11 @@ struct Server {
     desktop: Option<DesktopState>,
 }
 impl Server {
+    #[cfg(test)]
     fn handle(&mut self, r: &mut Request) -> Result<Value> {
+        self.handle_live(r, || true)
+    }
+    fn handle_live(&mut self, r: &mut Request, live: impl Fn() -> bool) -> Result<Value> {
         let who = r.session.as_ref().ok_or(BAD)?;
         let refused = |e| ("refused", e);
         let seat = self.seat.clone();
@@ -150,7 +154,8 @@ impl Server {
             desktop.browser.suspend();
             desktop.invalidate();
         }
-        let mut result = desktop.dispatch(who, &self.seat, &r.proof, &r.op, &r.arg, &r.body);
+        let mut result =
+            desktop.dispatch_live(who, &self.seat, &r.proof, (&r.op, &r.arg, &r.body), live);
         // A stale request can be the first call after takeover. Keep the
         // advisory until we can attach it to a fresh successful response.
         if desktop.handoff_pending
@@ -187,7 +192,7 @@ impl Server {
         if !caller_present(&stream) {
             return Err(LOST);
         }
-        let response = crate::reply(self.handle(&mut r));
+        let response = crate::reply(self.handle_live(&mut r, || caller_present(&stream)));
         if writeln!(stream, "{response}").is_err() {
             // Retire only a confirmed grant or validated successful call.
             // A lost busy response must never revoke a different checkout.

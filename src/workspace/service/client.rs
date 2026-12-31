@@ -26,6 +26,15 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
     ] = args
         && !filters.is_empty()
     {
+        // Preserve legacy exact names even when the name resembles a new flag.
+        let legacy = match filters {
+            [role, name] | [role, name, "--offset", _]
+                if !role.starts_with("--") && name.starts_with("--") =>
+            {
+                Some(*name)
+            }
+            _ => None,
+        };
         let mut role = "*";
         let (mut name, mut offset, mut path, mut search) = (None, None, None, None);
         let mut compact = false;
@@ -33,7 +42,11 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
         let mut position = 0;
         while let Some(key) = args.next() {
             let i = position;
-            position += 1;
+            if i == 1 && legacy.is_some() {
+                name = legacy;
+                position += 1;
+                continue;
+            }
             match key {
                 "--compact" if !compact => compact = true,
                 "--search" if search.is_none() => search = Some(args.next().ok_or(BAD)?),
@@ -41,8 +54,14 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
                 "--offset" if offset.is_none() => offset = Some(args.next().ok_or(BAD)?),
                 "--path" if path.is_none() => path = Some(args.next().ok_or(BAD)?),
                 k if k.starts_with("--") => return Err(BAD),
-                k if i == 0 => role = k,
-                k if i == 1 && name.is_none() => name = Some(k),
+                k if i == 0 => {
+                    role = k;
+                    position += 1;
+                }
+                k if i == 1 && name.is_none() => {
+                    name = Some(k);
+                    position += 1;
+                }
                 _ => return Err(BAD),
             }
         }

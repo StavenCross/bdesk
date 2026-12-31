@@ -64,6 +64,7 @@ impl DesktopState {
         self.scan = None;
         self.observation = None
     }
+    #[cfg(test)]
     pub fn dispatch(
         &mut self,
         client: &Session,
@@ -72,6 +73,16 @@ impl DesktopState {
         op: &str,
         arg: &str,
         body: &str,
+    ) -> Result<Value> {
+        self.dispatch_live(client, seat, proof, (op, arg, body), || true)
+    }
+    pub(super) fn dispatch_live(
+        &mut self,
+        client: &Session,
+        seat: &super::seat::Seat,
+        proof: &str,
+        (op, arg, body): (&str, &str, &str),
+        live: impl Fn() -> bool,
     ) -> Result<Value> {
         if op == "screen-check" {
             return self.backend.screen_check(client, seat, proof);
@@ -89,14 +100,14 @@ impl DesktopState {
             if matches!(arg, "type" | "append" | "insert" | "select" | "shortcut") {
                 return Err(("refused", "invalid_command"));
             }
-            return self.app(client, seat, proof, arg, body, "");
+            return self.app(client, seat, proof, (arg, body, ""), live);
         }
         if matches!(
             op,
             "insert" | "select" | "shortcut" | "read" | "set-value" | "invoke" | "inspect"
         ) || (matches!(op, "type" | "append") && self.scan.is_some())
         {
-            return self.app(client, seat, proof, op, arg, body);
+            return self.app(client, seat, proof, (op, arg, body), live);
         }
         if matches!(op, "crop" | "point" | "click" | "drag")
             && matches!(self.scan, Some(apps::Scan::Window { .. }))

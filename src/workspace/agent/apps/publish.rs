@@ -26,12 +26,16 @@ impl DesktopState {
         let mut items = vec![];
         let mut rows = vec![];
         for control in controls.into_iter().take(64) {
-            let reference = if compact {
-                getrandom::u64()
-                    .map_err(|_| ("unavailable", "random_unavailable"))?
-                    .to_string()
+            let reference = if control.path_only {
+                None
+            } else if compact {
+                Some(
+                    getrandom::u64()
+                        .map_err(|_| ("unavailable", "random_unavailable"))?
+                        .to_string(),
+                )
             } else {
-                nonce().map_err(|e| ("unavailable", e))?
+                Some(nonce().map_err(|e| ("unavailable", e))?)
             };
             let name = &control.name[..control.name.floor_char_boundary(100)];
             let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
@@ -90,7 +94,9 @@ impl DesktopState {
                 row = Value::Array(parts);
             }
             rows.push(row);
-            items.push((reference, control));
+            if let Some(reference) = reference {
+                items.push((reference, control));
+            }
         }
         let dialog = window.dialog();
         self.scan = Some(Scan::Controls {

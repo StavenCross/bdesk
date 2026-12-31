@@ -144,7 +144,7 @@ impl DesktopState {
                 let page = result.ok().filter(|v| {
                     tree || diagnostic || start > 0 || v.truncated || !v.controls.is_empty()
                 })?;
-                let more_children = page.more_children;
+                let more_children = page.next_child;
                 let mut controls = page.controls;
                 let incomplete = page.truncated;
                 let partial = filter_rows(&mut controls, incomplete, offset, |c| {
@@ -195,7 +195,7 @@ impl DesktopState {
         validate()?;
         if diagnostic {
             return Ok(
-                json!({"visited":counts[0],"excluded_scope":counts[1],"not_showing":counts[2],"unmapped":counts[3],"omitted_name":counts[4],"returned":controls.len(),"partial":partial||more_children||controls.iter().any(|v|v.truncated)}),
+                json!({"visited":counts[0],"excluded_scope":counts[1],"not_showing":counts[2],"unmapped":counts[3],"omitted_name":counts[4],"returned":controls.len(),"partial":partial||more_children.is_some()||controls.iter().any(|v|v.truncated)}),
             );
         }
         let more = controls.len() > 64;
@@ -222,8 +222,8 @@ impl DesktopState {
             } else {
                 format!("{start}:{}", offset + 64)
             });
-        } else if more_children {
-            reply["next_offset"] = json!(format!("{}:0", start.saturating_add(64)));
+        } else if let Some(next) = more_children {
+            reply["next_offset"] = json!(format!("{next}:0"));
         }
         if partial {
             reply["truncated"] = json!(true);
