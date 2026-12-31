@@ -44,7 +44,7 @@ fn kind(role: u32) -> Option<&'static str> {
     Some(match role {
         7 | 8 => "checkbox",
         11 => "combo box",
-        83 => "heading",
+        71 | 83 => "heading",
         88 => "link",
         29 | 116 => "label",
         32 => "list item",

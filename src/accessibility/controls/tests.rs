@@ -3,6 +3,7 @@ use super::*;
 fn native_roles_skip_passwords_and_documents() {
     for (id, label) in [
         (29, "label"),
+        (71, "heading"),
         (116, "label"),
         (11, "combo box"),
         (32, "list item"),

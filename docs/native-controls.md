@@ -89,5 +89,5 @@ Use `app controls` for named buttons and `app press` with a fresh reference.
 The GTK 3 embedding layer can place a single accessible panel under a filler
 with no state. Bdesk follows that link within the same accessibility peer,
 checks the panel and control for visibility, and recognizes a unique Tap
-action. Unnamed buttons and custom drawings may still require keyboard or
+action. Query controls again for a named header under the heading role. Unnamed buttons and custom drawings may still require keyboard or
 visual input. For Swing see [Java accessibility](java-accessibility.md).
