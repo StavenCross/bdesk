@@ -1,5 +1,29 @@
 //! Keep dispatch receipts separate from observations of an owned window.
 use super::*;
+// A %k expansion needs the installed path. Leave that launcher to GIO unchanged.
+fn workspace_entry(contents: &str) -> Option<String> {
+    let mut main = false;
+    let mut lines = Vec::new();
+    let mut changed = false;
+    for line in contents.lines() {
+        if line.trim_start().starts_with('[') {
+            main = line.trim() == "[Desktop Entry]";
+        }
+        if main && let Some((key, value)) = line.split_once('=') {
+            match key.trim() {
+                "Exec" if value.contains("%k") => return None,
+                "DBusActivatable" if value.trim() == "true" => {
+                    changed = true;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        lines.push(line);
+    }
+    changed.then(|| lines.join("\n"))
+}
+
 impl DesktopState {
     pub(super) fn launch_app(
         &mut self,
@@ -73,19 +97,11 @@ impl DesktopState {
                     // A workspace bus cannot activate host desktop services.
                     // Let GIO expand the original Exec line on this display.
                     let contents = std::fs::read_to_string(&path).map_err(|_| GONE)?;
-                    if contents
-                        .lines()
-                        .any(|line| line.trim() == "DBusActivatable=true")
-                    {
+                    if let Some(body) = workspace_entry(&contents) {
                         let copy = tempfile::Builder::new()
                             .suffix(".desktop")
                             .tempfile_in(ws.dir.path())
                             .map_err(|_| GONE)?;
-                        let body = contents
-                            .lines()
-                            .filter(|line| line.trim() != "DBusActivatable=true")
-                            .collect::<Vec<_>>()
-                            .join("\n");
                         std::fs::write(copy.path(), body).map_err(|_| GONE)?;
                         entry = Some(copy);
                     }
@@ -268,4 +284,17 @@ fn interrupted_launch_preserves_dispatch_receipt() {
     assert_eq!(result["state"], "dispatched");
     assert_eq!(result["code"], "stale_checkout");
     assert!(result.get("app").is_none());
+}
+
+#[test]
+fn workspace_entry_preserves_launcher_identity() {
+    let entry = "[Desktop Entry]\nExec=example\nDBusActivatable = true\n[Desktop Action X]\nDBusActivatable=true\n";
+    assert_eq!(
+        workspace_entry(entry).unwrap(),
+        "[Desktop Entry]\nExec=example\n[Desktop Action X]\nDBusActivatable=true"
+    );
+    assert!(workspace_entry(&entry.replace("example", "example %k")).is_none());
+    assert!(
+        workspace_entry("[Desktop Entry]\nExec=example\n[Other]\nDBusActivatable=true").is_none()
+    );
 }

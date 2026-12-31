@@ -76,7 +76,9 @@ Use the same native commands for GTK4 apps. For example, find a named switch wit
 On the Agent Desktop, use ordinary `app launch` for a registered desktop
 entry. When the entry requests D-Bus activation, Bdesk gives GIO a temporary
 copy without that request so its Exec line runs on the workspace display.
-The installed launcher stays unchanged.
+The installed launcher stays unchanged. Entries using %k go directly to
+GIO so they retain their original path. These may still require a desktop
+service unavailable inside the workspace.
 
 A single accessibility process may register an empty helper alongside its
 window. Bdesk can use the sole populated root. Multiple populated roots
@@ -87,7 +89,9 @@ type. Modal and transient windows still need separate handling.
 
 Use `app controls` for named buttons and `app press` with a fresh reference.
 The GTK 3 embedding layer can place a single accessible panel under a filler
-with no state. Bdesk follows that link within the same accessibility peer,
-checks the panel and control for visibility, and recognizes a unique Tap
-action. Query controls again for a named header under the heading role. Unnamed buttons and custom drawings may still require keyboard or
+with no state. For a normal window with one visible, enabled host panel,
+Bdesk follows that link within the same accessibility peer. Before input it
+checks that the same bridge still leads to the visible control. It recognizes
+a unique Tap action. Query controls again for a named header under the heading
+role. Unnamed buttons and custom drawings may still require keyboard or
 visual input. For Swing see [Java accessibility](java-accessibility.md).

@@ -64,6 +64,7 @@ impl Desktop {
             };
             out.push(Control {
                 object: node.clone(),
+                bridge: c.bridge.clone(),
                 window: c.window.clone(),
                 parent: Some(container.clone()),
                 source: Some(OptionSource {

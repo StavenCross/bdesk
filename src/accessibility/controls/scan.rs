@@ -15,6 +15,10 @@ fn bridge_candidate(toolkit: &str, role: u32, state: u32) -> bool {
     toolkit.eq_ignore_ascii_case("gtk") && role == 20 && state == 0
 }
 
+fn bridge_host(role: u32, state: u32, sole_child: bool) -> bool {
+    role == 39 && state & (VISIBLE | ENABLED) == VISIBLE | ENABLED && sole_child
+}
+
 impl Desktop {
     pub fn controls(&self, pid: u32) -> Result<Vec<Control>> {
         self.controls_on(pid, false)
@@ -44,6 +48,7 @@ impl Desktop {
         }
         let toolkit = self.toolkit_field(&app, "ToolkitName").unwrap_or_default();
         let enabled_flag = self.enabled_flag(&app, &toolkit);
+        let mut bridge = None;
         let mut todo = VecDeque::from([(window.clone(), None, false, false, true)]);
         let mut found: Vec<Control> = Vec::new();
         let mut truncated = false;
@@ -71,7 +76,20 @@ impl Desktop {
             if state & VISIBLE != VISIBLE {
                 // Flutter embeds its semantics in one panel below a stateless
                 // GTK3 filler. Only enqueue that panel for normal visibility checks.
-                if bridge_candidate(&toolkit, r, state)
+                if !web
+                    && todo.is_empty()
+                    && bridge.is_none()
+                    && !dialog
+                    && bridge_candidate(&toolkit, r, state)
+                    && let Some(host) = parent.as_ref()
+                    && children(&self.interface(&window, API)?)?.as_slice()
+                        == std::slice::from_ref(host)
+                    && let Ok(container) = self.interface(host, API)
+                    && bridge_host(
+                        role(&container)?,
+                        flags(&container)?,
+                        children(&container)?.as_slice() == std::slice::from_ref(&node),
+                    )
                     && self
                         .toolkit_field(&app, "Version")
                         .is_ok_and(|v| v.starts_with("3."))
@@ -79,6 +97,8 @@ impl Desktop {
                     && panel.0 == window.0
                     && role(&self.interface(panel, API)?)? == 39
                 {
+                    // The frame and host each have exactly one child.
+                    bridge = Some(Box::new([host.clone(), node.clone(), panel.clone()]));
                     todo.push_back((
                         panel.clone(),
                         Some(node.clone()),
@@ -114,6 +134,7 @@ impl Desktop {
                 {
                     found.push(Control {
                         object: node.clone(),
+                        bridge: bridge.clone(),
                         window: window.clone(),
                         parent,
                         source: None,
@@ -189,4 +210,13 @@ fn flutter_bridge_requires_a_stateless_gtk_filler() {
     assert!(!bridge_candidate("Qt", 20, 0));
     assert!(!bridge_candidate("gtk", 20, ENABLED));
     assert!(!bridge_candidate("gtk", 39, 0));
+}
+
+#[test]
+fn bridge_requires_the_original_visible_host() {
+    let host = VISIBLE | ENABLED;
+    assert!(bridge_host(39, host, true));
+    assert!(!bridge_host(39, ENABLED, true));
+    assert!(!bridge_host(39, host, false));
+    assert!(!bridge_host(20, host, true));
 }

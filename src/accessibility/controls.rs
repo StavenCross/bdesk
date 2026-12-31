@@ -15,6 +15,7 @@ const ACTIVE: u32 = 1 << 1;
 #[derive(PartialEq, Clone)]
 pub struct Control {
     object: Object,
+    bridge: Option<Box<[Object; 3]>>,
     window: Object,
     parent: Option<Object>,
     source: Option<options::OptionSource>,
@@ -96,6 +97,7 @@ impl Control {
     pub fn same_control(&self, other: &Self) -> bool {
         self.object == other.object
             && self.parent == other.parent
+            && self.bridge == other.bridge
             && self.window == other.window
             && self.role == other.role
             && self.name == other.name
@@ -147,6 +149,17 @@ impl Desktop {
         if !control.enabled
             || self.active_frame(pid, control.web)? != control.window
             || self.pid(&control.object.0)? != pid
+        {
+            return Err("control_changed");
+        }
+        // A Flutter leaf can survive detachment. Require a fresh path from
+        // the same active frame through the original visible host and panel.
+        if control.bridge.is_some()
+            && !self
+                .control_page(pid, false, false, control.child_start)?
+                .controls
+                .iter()
+                .any(|live| live.enabled && live.same_control(control))
         {
             return Err("control_changed");
         }
