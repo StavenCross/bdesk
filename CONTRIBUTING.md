@@ -63,3 +63,11 @@ within each stage. Drop the suffix for the final release.
 
 Write a concise changelog for every release. Commits do not automatically
 trigger releases. Maintainers publish approved releases manually. Users choose when to update.
+
+## Maintainer workflow
+
+All application changes land through pull requests, including maintainer changes.
+Run checks locally and include their results. For visible changes, add a sanitized
+screenshot when it helps explain the behavior. Use disposable data and omit
+account names, local paths, real conversations and browser profiles. A merge can
+ship alongside other changes in a later release.

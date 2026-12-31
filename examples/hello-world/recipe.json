@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "hello-world",
+  "version": "1.0.0",
+  "description": "Visit example.com in Chrome and write Hello world in KWrite.",
+  "effects": "Opens an Agent Desktop tab and leaves a new temporary note open.",
+  "desktop": true,
+  "arguments": {}
+}

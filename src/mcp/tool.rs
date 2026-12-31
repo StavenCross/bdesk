@@ -27,6 +27,9 @@ impl Tool {
         if matches!(self.0, "browser_call" | "plugin_call") {
             fields["arguments"] = json!({"type":"object"});
         }
+        if self.0 == "recipe" {
+            fields = json!({"action":{"type":"string","description":"list, describe or run"},"id":{"type":"string"},"search":{"type":"string"},"arguments":{"type":"object"},"desktop":{"enum":["agent","human"],"type":"string"}});
+        }
         if self.app() {
             fields["text"] = json!({"type":"string","description":"For keys (printable US ASCII) or paste (replaces clipboard and sends Ctrl+V once). Focus target first, inspect after dispatch."});
             fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"For embedded documents start with action web. All steps then use web controls. Queries web/controls/wait allow compact and case-insensitive search instead of name. For name_truncated use a unique search then inspect with target previous. Other actions include press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), focused keys/paste (text without selector, paste replaces clipboard), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique web/controls/wait. Optional check {role,name} waits for one visible match after input. Only final result returned. On failure follow data.next and retry_from."});
@@ -53,6 +56,9 @@ impl Tool {
             "required":self.2,"additionalProperties":false}})
     }
     pub(super) fn run(&self, args: &Value, private_browser: bool) -> Option<Value> {
+        if self.0 == "recipe" {
+            return Self::format_response(self.0, envelope(crate::plugin::recipe::mcp(args)?));
+        }
         let optional = self
             .optional_argument()
             .filter(|(key, _)| args.get(*key).is_some());

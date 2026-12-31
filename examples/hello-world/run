@@ -1,0 +1,33 @@
+#!/usr/bin/bash
+# A recipe uses the caller's existing checkout. No account data or page content
+# belongs in the response. Leave both windows open for the user.
+set -euo pipefail
+step=checkout
+report() {
+  jq -cn --arg step "$step" '{status:"error",code:"check_desktop",
+    data:{failed_step:$step,effect:"possible"},
+    next:"Inspect the Agent Desktop before repeating a step."}'
+  exit 0
+}
+trap report ERR
+cat >/dev/null
+[[ "$BDESK_DESKTOP" == agent ]] || {
+  echo '{"status":"error","code":"agent_required","next":"Use an Agent Desktop checkout."}'
+  exit 0
+}
+b() { "$BDESK_BIN" private "$@"; }
+step=chrome
+b chrome >/dev/null
+step=open
+tab=$(printf %s https://example.com/ | b browser open | jq -er .data.ref)
+step=observe
+b browser observe "$tab" | jq -e '.data.title=="Example Domain"' >/dev/null
+step=note
+dir=$(mktemp -d)
+ref=$(b new "$dir/Hello.txt" | jq -er .data.ref)
+step=write
+printf %s 'Hello world' | b type "$ref" >/dev/null
+step=read
+b app plan editor <<<'[{"action":"read","role":"entry"}]' |
+  jq -e '.data.last.text=="Hello world"' >/dev/null
+echo '{"status":"ok","data":{"page":"Example Domain","note":"Hello world","saved":false}}'

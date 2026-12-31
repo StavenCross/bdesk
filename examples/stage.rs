@@ -250,6 +250,12 @@ fn main() -> Result<()> {
 }
 
 fn resources(root: &Path) -> Result<()> {
+    let example = "examples/hello-world";
+    fs::create_dir_all(root.join(example))?;
+    for name in ["recipe.json", "run"] {
+        let path = Path::new(example).join(name);
+        fs::copy(&path, root.join(&path))?;
+    }
     let skill = "skills/bdesk";
     fs::create_dir_all(root.join(skill))?;
     let file = Path::new(skill).join("SKILL.md");
@@ -270,6 +276,8 @@ fn staged_usage_skill_is_covered_by_the_release_manifest() {
     resources(root).unwrap();
     let skill = "skills/bdesk/SKILL.md";
     let before = manifest(root).unwrap();
+    assert!(before.contains("examples/hello-world/recipe.json"));
+    assert!(before.contains("examples/hello-world/run"));
     assert!(
         before
             .lines()

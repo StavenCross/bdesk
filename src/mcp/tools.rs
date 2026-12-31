@@ -1,6 +1,11 @@
 use super::Tool;
 pub(super) const TOOLS: &[Tool] = &[
     Tool(
+        "recipe",
+        "Discover local workflows with list (optional search), describe with id, or run an enabled id with arguments and optional desktop agent or human. Inspect possible effects before retrying.",
+        &["action"],
+    ),
+    Tool(
         "plugin_list",
         "List local plugins, optionally filtered by exact app ID.",
         &[],

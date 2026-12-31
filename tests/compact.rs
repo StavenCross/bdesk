@@ -290,3 +290,6 @@ fn numeric_value_only_belongs_to_explicit_set_value() {
         }
     }
 }
+
+#[path = "compact/recipe.rs"]
+mod recipe;

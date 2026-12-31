@@ -57,11 +57,21 @@ Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been
 
 **Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
 
-**Doing it yourself?** [Download v0.11.1](https://github.com/StavenCross/bdesk/releases/tag/v0.11.1) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
+**Doing it yourself?** [Download v0.13.0](https://github.com/StavenCross/bdesk/releases/tag/v0.13.0) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
 
 Once connected, try asking for a packing list.
 
 > On the Agent Desktop, read the trail guide I linked and make a packing list in a new note. Leave it open so I can add a few things.
+
+## Teach Bdesk a routine
+
+Ever walked an agent through the same task twice? Save the working steps as a
+[local recipe](docs/recipes.md). Another agent can find and run it tomorrow,
+even in a fresh conversation. Your recipes stay on your computer.
+
+Try the included **Hello world** recipe. It opens example.com in Chrome, checks
+the page and writes a greeting in KWrite on the Agent Desktop. Both windows
+stay open so you can see what happened.
 
 ## Extend Bdesk
 
@@ -115,8 +125,8 @@ From a new directory in the desktop user’s terminal, download and verify the a
 ```bash
 (
   set -euo pipefail
-  base=https://github.com/StavenCross/bdesk/releases/download/v0.11.1
-  name=bdesk-0.11.1-bazzite-x86_64
+  base=https://github.com/StavenCross/bdesk/releases/download/v0.13.0
+  name=bdesk-0.13.0-bazzite-x86_64
   curl -fLO "$base/$name.tar.gz"
   curl -fLO "$base/$name.tar.gz.sha256"
   sha256sum -c "$name.tar.gz.sha256"

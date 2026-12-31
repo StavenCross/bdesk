@@ -164,6 +164,15 @@ fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
         .as_ref()
         .and_then(|p| fs::read_to_string(p).ok())
         .unwrap_or_default();
+    // A recipe must not acquire a replacement checkout after human handback.
+    let generation = || {
+        use sha2::{Digest, Sha256};
+        format!("{:x}", Sha256::digest(proof.as_bytes()))
+    };
+    if !operator && env::var("BDESK_GENERATION").is_ok_and(|stamp| stamp != generation()) {
+        return Err(("refused", "stale_checkout"));
+    }
+    let stamp = (op == "plugin-context").then(generation);
     let path = if operator {
         dir.join("operator")
     } else {
@@ -210,5 +219,11 @@ fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
     } else {
         read_line(&socket)?
     };
-    serde_json::from_slice(&response).map_err(|_| LOST)
+    let mut value: Value = serde_json::from_slice(&response).map_err(|_| LOST)?;
+    if let Some(stamp) = stamp
+        && value["status"] == "verified"
+    {
+        value["data"]["generation"] = json!(stamp);
+    }
+    Ok(value)
 }

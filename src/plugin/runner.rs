@@ -23,16 +23,37 @@ pub(super) fn run(
     context: Option<&Value>,
     timeout: u64,
     mcp: bool,
+    recipe: bool,
 ) -> Result<Value> {
     let mut cmd = Command::new(dir.join(exe));
+    let nested = std::env::var("BDESK_RECIPE").ok();
+    let guard = (recipe || nested.is_some())
+        .then(|| super::cancellation::Guard::start(nested.is_some()))
+        .transpose()?;
+    cmd.process_group(0);
     cmd.current_dir(dir)
-        .process_group(0)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
         .env("BDESK_BIN", std::env::current_exe().map_err(|_| START)?)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
+    if recipe {
+        cmd.env(
+            "BDESK_RECIPE",
+            context
+                .and_then(|v| v["BDESK_DESKTOP"].as_str())
+                .unwrap_or("none"),
+        );
+        if let Some(stamp) = context.and_then(|v| v["generation"].as_str()) {
+            cmd.env("BDESK_GENERATION", stamp);
+        }
+    } else if let Some(parent) = nested {
+        cmd.env("BDESK_RECIPE", parent);
+        if let Some(stamp) = std::env::var_os("BDESK_GENERATION") {
+            cmd.env("BDESK_GENERATION", stamp);
+        }
+    }
     for key in [
         // A plugin invoking Bdesk must use the caller's checkout, never a new
         // session or a forwarded credential. Keep this list aligned with Session::current.
@@ -71,7 +92,10 @@ pub(super) fn run(
             }
         }
     }
-    let connected = || context.is_none() || caller_connected(mcp);
+    let connected = || {
+        guard.as_ref().is_none_or(|g| g.live())
+            && ((!recipe && context.is_none()) || caller_connected(mcp))
+    };
     if !connected() {
         return Err(("refused", "caller_gone"));
     }
