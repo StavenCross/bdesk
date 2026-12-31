@@ -235,10 +235,7 @@ impl Client {
             return Err((status, "browser_target_changed"));
         }
         if reply["isError"] == true {
-            if task::native::reading(name) {
-                return Err(("refused", "browser_read_failed"));
-            }
-            return Err(LOST);
+            return Err(task::native::failure(name, &reply));
         }
         Ok(reply)
     }

@@ -1,11 +1,19 @@
 //! Discover provider capabilities lazily, including explicit host execution. Bdesk still owns the connection and selected tab.
 mod files;
+mod output;
 use super::*;
+pub(super) use output::compact;
+pub(in crate::browser) use output::failure;
 
 pub(in crate::browser) fn reading(name: &str) -> bool {
     matches!(
         name,
-        "browser_snapshot" | "browser_find" | "browser_wait_for"
+        "browser_snapshot"
+            | "browser_find"
+            | "browser_wait_for"
+            | "browser_console_messages"
+            | "browser_network_request"
+            | "browser_network_requests"
     )
 }
 fn supported(name: &str) -> bool {
@@ -67,13 +75,13 @@ impl Task {
             params["filename"] = input["paths"][0].take();
         }
         self.fields.clear();
+        let count = params["paths"].as_array().map(Vec::len);
         let reply = self.provider.call(name, params)?;
-        let content = &reply["content"];
-        if content.to_string().len() > 12000 {
-            return Ok(
-                json!({"ref":self.reference,"truncated":true,"next":"Use browser_find or a scoped browser_snapshot. Check the effect before retrying."}),
-            );
+        let mut out = compact(name, &self.reference, &reply);
+        if matches!(name, "browser_file_upload" | "browser_drop") {
+            out["files_selected"] = json!(count.unwrap_or(0));
+            out["cancelled"] = json!(name == "browser_file_upload" && count.is_none());
         }
-        Ok(json!({"ref":self.reference,"content":content}))
+        Ok(out)
     }
 }

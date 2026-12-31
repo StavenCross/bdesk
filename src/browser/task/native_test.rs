@@ -146,6 +146,8 @@ fn transfer(task: &mut Task) {
     for cancel in [true, false] {
         let r = target(task, "Attach");
         call(task, "browser_click", json!({"target":r}));
+        let blocked = task.native("call", &["browser_snapshot".into(), "{}".into()]);
+        assert_eq!(blocked.unwrap_err().1, "file_chooser_open");
         call(
             task,
             "browser_file_upload",
@@ -186,4 +188,18 @@ fn provider_additions_do_not_require_new_commands() {
         )
         .is_ok()
     );
+}
+
+#[test]
+fn bounded_results_keep_complete_lines_and_redact_network() {
+    let large = json!({"content":[{"type":"text","text":format!("### Snapshot\n- button \"Open\" [ref=e1]\n{}", "☀".repeat(12000))}]});
+    let out = native::compact("browser_snapshot", "t", &large);
+    assert_eq!(out["truncated"], true);
+    assert!(out.to_string().contains("ref=e1") && out.to_string().len() <= 12000);
+    let net = json!({"content":[{"type":"text","text":"### Result\n2. [GET] https://fiction:private@site.example/path?q=private => [200] OK\n### Page\n- Page URL: private"}]});
+    let out = native::compact("browser_network_requests", "t", &net);
+    assert!(out.to_string().contains("site.example") && !out.to_string().contains("private"));
+    let net = json!({"content":[{"type":"text","text":"### Result\n#2 [GET] https://site.example/private\n  General\n    status:    [200] OK\n  Request headers\n    value: private"}]});
+    let out = native::compact("browser_network_request", "t", &net);
+    assert!(out.to_string().contains("200") && !out.to_string().contains("private"));
 }
