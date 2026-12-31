@@ -83,6 +83,12 @@ Want to give your agent a new command? [Build a plugin](docs/plugins.md) in any 
 
 See [Discord for Bdesk](https://github.com/StavenCross/bdesk-discord) for a Rust example that finds conversations and reads visible messages through desktop accessibility. Its guide includes simulated screenshots, installation steps and Discord’s account restrictions.
 
+## Contributing
+
+We welcome contributions! If you’ve tested Bdesk on another Linux distribution, found a bug or spotted a confusing step in the docs, we’d love to hear from you.
+
+Small fixes can go straight to a pull request. For new features, please open an issue first so we can discuss the idea. The [contributing guide](CONTRIBUTING.md) explains how to set up Bdesk, run the tests and submit your changes.
+
 ## Privacy
 
 **Your work is between you and your agent. You can leave us out of it.** Bdesk runs locally, with no Bdesk account and no telemetry. We don’t receive or store your screenshots, keystrokes, files or browsing activity. Your agent provider and the services you use have their own data practices.
