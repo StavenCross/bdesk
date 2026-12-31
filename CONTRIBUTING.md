@@ -71,3 +71,5 @@ Run checks locally and include their results. For visible changes, add a sanitiz
 screenshot when it helps explain the behavior. Use disposable data and omit
 account names, local paths, real conversations and browser profiles. A merge can
 ship alongside other changes in a later release.
+
+See the [local release checklist and notes template](docs/release.md) when preparing a release. Read the [code of conduct](CODE_OF_CONDUCT.md) before participating.

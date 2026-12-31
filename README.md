@@ -2,6 +2,8 @@
 
 # Bdesk
 
+[![Latest release](https://img.shields.io/github/v/release/StavenCross/bdesk?color=6254ef)](https://github.com/StavenCross/bdesk/releases/latest)
+[![License](https://img.shields.io/github/license/StavenCross/bdesk?color=6254ef)](LICENSE)
 [![Release asset downloads](https://img.shields.io/github/downloads/StavenCross/bdesk/total?label=release%20asset%20downloads&color=6254ef)](https://github.com/StavenCross/bdesk/releases)
 
 **Give your AI agent its own Linux desktop. Keep yours.**
@@ -12,7 +14,7 @@ That’s the part of computer use that still feels half-baked on Linux. The prom
 
 Bdesk gives your agent a second desktop on the same Linux machine. It can browse, type and switch between apps over there while you keep working over here.
 
-[Get Bdesk](#install) · [See it in action](#screenshots) · [Agent install instructions](#agent-install-instructions) · [Contribute](CONTRIBUTING.md)
+[Website](https://bdesk.pages.dev/) · [Get Bdesk](#install) · [See it in action](#screenshots) · [Agent install instructions](#agent-install-instructions) · [Contribute](CONTRIBUTING.md)
 
 ![The Agent Desktop with a hiking guide open in Chrome and a packing list taking shape in KWrite](assets/demos/hero.png)
 
@@ -51,6 +53,16 @@ Only the Stop button in the viewer or tray puts the Human Desktop in **Stopped**
 
 </details>
 
+## Compatibility
+
+| Environment | What to expect |
+| --- | --- |
+| Bazzite KDE on x86-64, Wayland with XWayland | Tested platform for both desktops. See the [requirements](#requirements). |
+| Native Google Chrome Stable with the Bdesk extension | Tested browser integration. Desktop control also works without Chrome pairing. |
+| Other Linux distributions and desktop environments | Untested. If you experiment, include your distribution, desktop and app versions in [your report](https://github.com/StavenCross/bdesk/issues/new/choose). |
+
+See [version support and upgrades](SUPPORT.md) before choosing a build.
+
 ## Install
 
 **New in 0.14.2** — The Agent Desktop [cursor](docs/accessibility.md#cursor-movement) follows pointer actions and focused fields in both viewer sizes.
@@ -88,6 +100,8 @@ See [Discord for Bdesk](https://github.com/StavenCross/bdesk-discord) for a Rust
 We welcome contributions! If you’ve tested Bdesk on another Linux distribution, found a bug or spotted a confusing step in the docs, we’d love to hear from you.
 
 Small fixes can go straight to a pull request. For new features, please open an issue first so we can discuss the idea. The [contributing guide](CONTRIBUTING.md) explains how to set up Bdesk, run the tests and submit your changes.
+
+Browse [good first issues](https://github.com/StavenCross/bdesk/labels/good%20first%20issue), join the [welcome discussion](https://github.com/StavenCross/bdesk/discussions/1) or share your priorities on the [roadmap](https://github.com/StavenCross/bdesk/discussions/7). Please follow our [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Privacy
 
