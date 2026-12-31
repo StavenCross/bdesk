@@ -131,29 +131,32 @@ pub fn desktop(op: &str, arg: &str, body: &str, data: &mut Value) {
             data["guide_search"] = json!(SEARCH);
             let Ok(mut rows) = store::all() else { return };
             recent(&mut rows);
-            let mut found = json!({});
-            for key in ["matches", "apps", "ids"] {
-                if let Some(items) = data[key].as_array() {
-                    for item in items {
-                        if let Some(id) = item
-                            .as_str()
-                            .or(item["id"].as_str())
-                            .or(item["name"].as_str())
-                        {
-                            let value = hints(&rows, "application", id);
-                            if value["count"] != 0 {
-                                found[id] = value;
-                            }
-                        }
-                    }
-                }
-            }
-            if found != json!({}) {
-                data["guides"] = found
-            }
+            discovery(data, &rows);
         }
         _ => {}
     }
+}
+
+// Search returns catalog IDs, owned apps retain the launch ID in name,
+// and available apps are already a string list. Never use a display title.
+fn discovery(data: &mut Value, rows: &[Row]) {
+    let mut found = json!({});
+    for key in ["matches", "apps", "ids"] {
+        let Some(items) = data[key].as_array() else {
+            continue;
+        };
+        for item in items {
+            let id = match key {
+                "matches" => item["id"].as_str(),
+                "apps" => item["name"].as_str(),
+                _ => item.as_str(),
+            };
+            if let Some(id) = id {
+                found[id] = hints(rows, "application", id);
+            }
+        }
+    }
+    data["guides"] = found;
 }
 
 #[test]
@@ -167,4 +170,23 @@ fn release_and_routine_actions_need_no_library() {
     desktop("app", "find", "window", &mut unknown);
     assert_eq!(unknown["guide_search"], SEARCH);
     assert!(unknown.get("guides").is_none());
+}
+
+#[test]
+fn known_catalog_ids_include_zero_results() {
+    let record = serde_json::from_value(json!({
+        "content":{
+            "subject":{"type":"application","id":"org.example.Files"},
+            "title":"Find files","instructions":"Open","verify":"Visible"
+        },
+        "worked":0,"failed":0,"created":1,"updated":1
+    }))
+    .unwrap();
+    let mut data = json!({"matches":[{"id":"org.example.Files","name":"Files"},{"id":"other","name":"org.example.Files"}]});
+    discovery(&mut data, &[("g0000000000000001".into(), record)]);
+    assert_eq!(data["guides"]["org.example.Files"]["count"], 1);
+    assert_eq!(
+        data["guides"]["other"],
+        json!({"count":0,"recent":[],"worked":[]})
+    );
 }
