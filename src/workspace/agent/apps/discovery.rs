@@ -58,6 +58,8 @@ impl DesktopState {
             .map(|s| s.to_lowercase());
         let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
         let mut reason = None;
+        let mut client = None;
+        let mut provider = None;
         let mut wake = web.then_some(&self.desktop);
         let mut unavailable = || {
             if let Some(desktop) = wake.take() {
@@ -85,6 +87,9 @@ impl DesktopState {
                             return Some(Err(("refused", "ambiguous_window")));
                         }
                         let surface = Surface::current(ws, pid)?;
+                        if *client.get_or_insert(surface.identity()) != surface.identity() {
+                            return Some(Err(("refused", "window_changed")));
+                        }
                         let peer = if editor {
                             pid
                         } else {
@@ -122,9 +127,16 @@ impl DesktopState {
                         )
                     }
                 };
+                let key = (pid, window.dialog());
+                if *provider.get_or_insert(key) != key {
+                    return Some(Err(("refused", "window_changed")));
+                }
                 let result = window.scan(&self.desktop, pid, start, branch.as_deref());
                 reason = match &result {
                     Ok(v) if v.controls.is_empty() => Some("no_visible_controls"),
+                    Err(e @ ("window_changed" | "invalid_path")) => {
+                        return Some(Err(("refused", *e)));
+                    }
                     Err("no_app") => unavailable(),
                     Err(e) => Some(*e),
                     _ => None,

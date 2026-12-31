@@ -119,9 +119,9 @@ impl Desktop {
                     && panel.0 == window.0
                     && role(&self.interface(panel, API)?)? == 39
                 {
-                    // The frame and host each have exactly one child.
-                    if path.is_some() && !listing && steps.next() != Some(&0) {
-                        return Err("invalid_path");
+                    // The panel takes the filler’s only slot in both directions.
+                    if listing {
+                        index = slot;
                     }
                     bridge = Some(Box::new([host.clone(), node.clone(), panel.clone()]));
                     todo.push_back((
@@ -173,7 +173,11 @@ impl Desktop {
             }
             if listing || ((child_start == 0 || in_batch) && inside == web && semantic.is_some()) {
                 let role = semantic.unwrap_or("unknown");
-                let name = self.control_name(&node, role)?;
+                let name = match self.control_name(&node, role) {
+                    Ok(name) => name,
+                    Err("name_get" | "name_type") if listing => String::new(),
+                    Err(e) => return Err(e),
+                };
                 if listing || ordinary_name(role, web, &name) {
                     found.push(Control {
                         object: node.clone(),

@@ -51,3 +51,9 @@ pagination. Positional names still match exactly. Use `--name` for names
 beginning with two hyphens. Search and compact rows include a named
 parent when available. A truncated miss leaves part of the scope unknown.
 Follow next_offset with the same filters or explore a smaller branch.
+
+## Waiting for a control
+
+Use `app wait TARGET button --search export` during startup. The read may
+retry while a provider initializes. If the selected window changes, check
+the new window and issue a fresh query. Bdesk never repeats an invocation.

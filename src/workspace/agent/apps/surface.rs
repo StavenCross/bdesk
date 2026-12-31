@@ -112,6 +112,11 @@ impl Surface {
         })
     }
 
+    // Keyboard focus may move between child widgets during a read.
+    pub(super) fn identity(self) -> (u32, u32) {
+        (self.active, self.parent)
+    }
+
     pub(super) fn dialog(self) -> bool {
         self.active != self.parent
     }

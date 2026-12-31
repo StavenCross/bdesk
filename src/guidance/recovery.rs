@@ -92,12 +92,17 @@ pub(super) fn recovery(code: &str, target: &str) -> (&'static str, &'static str,
             "Inspect the original tab and verify task identity before continuing. Do not substitute another tab.",
             "unconfirmed",
         ),
+        "window_changed" => (
+            "agent",
+            "Identify the current window and query it again.",
+            "blocked",
+        ),
         "invalid_path" | "traversal_limit" => (
             "agent",
             "Browse app tree from the window and follow a current path. Use web-tree for embedded content.",
             "blocked",
         ),
-        "missing_action" | "ambiguous_action" | "action_changed" => (
+        "missing_action" | "ambiguous_action" | "actions_changed" | "inspect_required" => (
             "agent",
             "Inspect a fresh control and select one unique advertised action.",
             "blocked",
