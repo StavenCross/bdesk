@@ -28,6 +28,16 @@ filtered result may be inconclusive. Web scans visit at most 1024 nodes and
 up to 64 matches. Password fields and hidden branches are skipped. Other
 visible text can be private. Keep the results out of logs.
 
+For long web labels, discovery shows a preview of up to 100 UTF-8 bytes
+and sets `name_truncated`. Use `app read REF` to retrieve the label (up to
+1,024 characters). Query by role to locate these references. Exact name
+filters do not match a shortened preview. Longer labels are omitted.
+
+Some Chromium fields expose text without accepting direct replacement.
+Read the field after an uncertain result. On the Agent Desktop, a focused
+field can also receive a key via `bdesk private shortcut APP_REF c`.
+Check focus first. Bdesk does not retry ambiguous input automatically.
+
 A Flatpak may expose its controls through a separate accessibility proxy.
 Bdesk checks the installed instance and proxy scope, then rechecks the
 selected window and title. Unmatched or ambiguous targets remain unavailable.

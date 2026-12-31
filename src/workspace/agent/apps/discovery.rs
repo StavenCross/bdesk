@@ -241,7 +241,11 @@ impl DesktopState {
         let mut rows = vec![];
         for control in controls.into_iter().take(64) {
             let reference = nonce().map_err(|e| ("unavailable", e))?;
-            let mut row = json!({"ref":reference,"role":control.role,"name":control.name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
+            let name = &control.name[..control.name.floor_char_boundary(100)];
+            let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
+            if name.len() != control.name.len() {
+                row["name_truncated"] = json!(true);
+            }
             if let Some(v) = control.option_selectable() {
                 row["can_choose"] = json!(v && control.enabled);
             }

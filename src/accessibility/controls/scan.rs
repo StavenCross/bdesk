@@ -86,7 +86,8 @@ impl Desktop {
                         | "tree item"
                         | "list item"
                 ) || !name.is_empty())
-                    && name.len() <= 100
+                    // Preserve web paragraphs up to the existing single-read limit.
+                    && (name.len() <= 100 || (web && role == "label" && name.chars().count() <= 1024))
                     && !name.chars().any(char::is_control)
                 {
                     found.push(Control {

@@ -18,7 +18,7 @@ fn embedded_document_actions() {
     std::fs::write(&file, r#"const {app,BrowserWindow}=require("electron");
 app.whenReady().then(()=>{
  global.win=new BrowserWindow({width:520,height:350});
- win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button onclick="this.textContent=123">Count</button><span>Ready</span><input aria-label="Toggle" type=checkbox><input type=password aria-label="Secret">'));
+ win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=password aria-label="Secret">'));
 });"#).unwrap();
     let mut command = ws.command(std::env::var_os("BDESK_TEST_ELECTRON").unwrap());
     crate::workspace::agent::electron(&mut command);
@@ -57,6 +57,14 @@ app.whenReady().then(()=>{
     assert!(!controls.iter().any(|c| c.name == "Secret"));
     let label = controls.iter().find(|c| c.name == "Ready").unwrap();
     assert_eq!(desktop.read_entry(pid, label, "").unwrap()["text"], "Ready");
+    let long = controls
+        .iter()
+        .find(|c| c.name.starts_with("Long accessible"))
+        .expect("long web label");
+    assert_eq!(
+        desktop.read_entry(pid, long, "").unwrap()["text"],
+        "Long accessible paragraph ".repeat(8).trim()
+    );
     let button = controls.iter().find(|c| c.name == "Count").unwrap();
     desktop.press(pid, button, || Ok(())).unwrap();
     wait(
