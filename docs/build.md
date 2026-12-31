@@ -9,7 +9,7 @@ Use an ordinary graphical user session. You need Git, Bash, coreutils, curl, jq,
 ```bash
 git clone https://github.com/StavenCross/bdesk.git
 cd bdesk
-git switch --detach v0.9.0
+git switch --detach v0.11.0
 rustup show
 for tool in git cc pkg-config curl jq rpmkeys rpm2cpio cpio cargo npm node; do
   command -v "$tool" || echo "Missing $tool"

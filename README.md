@@ -55,7 +55,7 @@ Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been
 
 **Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
 
-**Doing it yourself?** [Download v0.9.0](https://github.com/StavenCross/bdesk/releases/tag/v0.9.0) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
+**Doing it yourself?** [Download v0.11.0](https://github.com/StavenCross/bdesk/releases/tag/v0.11.0) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
 
 Once connected, try asking for a packing list.
 
@@ -111,8 +111,8 @@ From a new directory in the desktop user’s terminal, download and verify the a
 ```bash
 (
   set -euo pipefail
-  base=https://github.com/StavenCross/bdesk/releases/download/v0.9.0
-  name=bdesk-0.9.0-bazzite-x86_64
+  base=https://github.com/StavenCross/bdesk/releases/download/v0.11.0
+  name=bdesk-0.11.0-bazzite-x86_64
   curl -fLO "$base/$name.tar.gz"
   curl -fLO "$base/$name.tar.gz.sha256"
   sha256sum -c "$name.tar.gz.sha256"
@@ -139,7 +139,7 @@ Wait for the Agent Desktop. If busy, wait for the current operator. If stopped, 
 
 #### Before signing into an Agent Desktop app
 
-Check `bdesk version` first. **From 0.10.0**, apps on the Agent Desktop have a persistent home and ordinary HTTP and HTTPS links default to its own Chrome. The v0.9.0 download above predates this change. On older builds, an app can open an unrelated program for sign-in and settings can disappear when the workspace restarts. Upgrade to a build with this change before relying on either feature.
+Check `bdesk version` first. **From 0.10.0**, apps on the Agent Desktop have a persistent home and ordinary HTTP and HTTPS links default to its own Chrome. On older builds, an app can open an unrelated program for sign-in and settings can disappear when the workspace restarts. Upgrade to a build with this change before relying on either feature.
 
 1. If the app signs in through a browser, install native Google Chrome Stable and `xdg-dbus-proxy`. With the checkout active, run `bdesk private chrome`. Confirm Chrome appears inside the viewer. Opening links alone does not require extension pairing.
 2. If Bdesk reports `login_secret_service_required`, ask the user to unlock their existing login keyring on the Human Desktop. Retry the Chrome check. **Do not create a second wallet.** If another program or a wallet setup wizard appears, cancel the wizard, check which app opened and confirm the installed and running versions with `bdesk health`. Leave the Human Desktop default browser alone.
