@@ -5,6 +5,8 @@ mod discovery;
 #[cfg(test)]
 mod electron;
 mod launch;
+mod publish;
+mod selected;
 pub(super) mod shortcut;
 mod surface;
 #[cfg(test)]
@@ -26,20 +28,7 @@ pub(super) struct App {
     pub(super) pid: u32,
     pub(super) session: Option<u32>,
 }
-pub(super) enum Scan {
-    Window {
-        reference: String,
-        app: String,
-        client: Window,
-    },
-    Controls {
-        pid: u32,
-        window: discovery::Selected,
-        editor: bool,
-        items: Vec<(String, Control)>,
-    },
-}
-
+pub(super) use publish::Scan;
 impl DesktopState {
     pub(super) fn app_pid(&self, who: &Session, id: &str) -> Result<u32> {
         if id == "editor" {
@@ -115,8 +104,9 @@ impl DesktopState {
                 validate()?;
                 Ok(json!({"apps":apps}))
             }
-            "controls" | "focused" | "wait" | "web" => self.discover(who, op, arg, validate),
-            "options" | "inspect" | "focus" | "hover" | "click" | "double-click"
+            "controls" | "focused" | "wait" | "web" | "tree" | "web-tree" | "diagnose"
+            | "diagnose-web" => self.discover(who, op, arg, validate),
+            "options" | "inspect" | "invoke" | "focus" | "hover" | "click" | "double-click"
             | "right-click" | "scroll-up" | "scroll-down" | "press" | "type" | "read"
             | "select" | "insert" | "append" | "choose" | "expand" | "collapse" | "set-value" => {
                 let Scan::Controls {
@@ -134,6 +124,18 @@ impl DesktopState {
                     validate()
                 };
                 check()?;
+                if op == "invoke" {
+                    let _flight = seat.begin(who, proof, "control")?;
+                    self.desktop
+                        .invoke_action(pid, window.dialog(), &target, text, || {
+                            check().map_err(|e| e.1)
+                        })
+                        .map_err(|e| match e {
+                            "unknown" | "declined" => ("unknown", "control_unverified"),
+                            other => ("refused", other),
+                        })?;
+                    return Ok(json!({"status":"dispatched"}));
+                }
                 if op == "options" {
                     let controls = self
                         .desktop
@@ -143,11 +145,19 @@ impl DesktopState {
                     return self.publish_controls(pid, window, editor, controls);
                 }
                 if op == "inspect" {
-                    let (controls, mut actions) = self
+                    let (mut controls, mut actions) = self
                         .desktop
                         .inspect(pid, window.dialog(), &target)
                         .map_err(|e| ("refused", e))?;
-                    let details = self.desktop.details(&controls[0], &mut actions);
+                    let offset = if text.is_empty() {
+                        0
+                    } else {
+                        text.parse().map_err(|_| ("refused", "invalid_offset"))?
+                    };
+                    let details = self
+                        .desktop
+                        .describe(&mut controls[0], &mut actions, offset, pid, window.dialog())
+                        .map_err(|e| ("refused", e))?;
                     check()?;
                     let bounds = self.desktop.control_bounds(pid, &target).ok();
                     let mut reply = self.publish_controls(pid, window, editor, controls)?;
@@ -250,7 +260,15 @@ impl DesktopState {
                         || {
                             check().ok()?;
                             window
-                                .scan(&self.desktop, pid, target.child_start)
+                                .scan(
+                                    &self.desktop,
+                                    pid,
+                                    target.child_start,
+                                    target
+                                        .branch
+                                        .as_deref()
+                                        .and_then(|p| p.split_last().map(|(_, rest)| rest)),
+                                )
                                 .ok()?
                                 .controls
                                 .into_iter()

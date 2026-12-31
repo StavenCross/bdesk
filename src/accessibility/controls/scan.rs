@@ -7,15 +7,16 @@ pub(super) fn web_document(role: u32, toolkit: &str) -> bool {
 }
 pub struct ControlPage {
     pub controls: Vec<Control>,
+    pub counts: [usize; 5],
     pub more_children: bool,
     pub truncated: bool,
 }
 
-fn bridge_candidate(toolkit: &str, role: u32, state: u32) -> bool {
+pub(super) fn bridge_candidate(toolkit: &str, role: u32, state: u32) -> bool {
     toolkit.eq_ignore_ascii_case("gtk") && role == 20 && state == 0
 }
 
-fn bridge_host(role: u32, state: u32, sole_child: bool) -> bool {
+pub(super) fn bridge_host(role: u32, state: u32, sole_child: bool) -> bool {
     role == 39 && state & (VISIBLE | ENABLED) == VISIBLE | ENABLED && sole_child
 }
 
@@ -36,6 +37,20 @@ impl Desktop {
         web: bool,
         child_start: i32,
     ) -> Result<ControlPage> {
+        self.explore(pid, dialog, web, child_start, None)
+    }
+    pub fn explore(
+        &self,
+        pid: u32,
+        dialog: bool,
+        web: bool,
+        child_start: i32,
+        path: Option<&[i32]>,
+    ) -> Result<ControlPage> {
+        let mut counts = [0; 5];
+        let mut steps = path.unwrap_or_default().iter();
+        let mut listing = false;
+        let mut index = child_start;
         if child_start < 0 {
             return Err("invalid_offset");
         }
@@ -63,6 +78,11 @@ impl Desktop {
             let Some((node, parent, inside, in_batch, parent_enabled)) = todo.pop_front() else {
                 break;
             };
+            counts[0] += 1;
+            let slot = index;
+            if listing {
+                index = index.saturating_add(1);
+            }
             if node.0 != window.0 {
                 return Err("different_app");
             }
@@ -70,10 +90,12 @@ impl Desktop {
             let r = role(&element)?;
             let document = web_document(r, &toolkit);
             if matches!(r, 40 | 92..=94 | 96) || (matches!(r, 82 | 95) && !(web && document)) {
+                counts[1] += 1;
                 continue;
             }
             let state = flags(&element)?;
             if state & VISIBLE != VISIBLE {
+                counts[2] += 1;
                 // Flutter embeds its semantics in one panel below a stateless
                 // GTK3 filler. Only enqueue that panel for normal visibility checks.
                 if !web
@@ -98,6 +120,9 @@ impl Desktop {
                     && role(&self.interface(panel, API)?)? == 39
                 {
                     // The frame and host each have exactly one child.
+                    if path.is_some() && !listing && steps.next() != Some(&0) {
+                        return Err("invalid_path");
+                    }
                     bridge = Some(Box::new([host.clone(), node.clone(), panel.clone()]));
                     todo.push_back((
                         panel.clone(),
@@ -111,33 +136,62 @@ impl Desktop {
             }
             let enabled = parent_enabled && state & enabled_flag != 0;
             let inside = inside || document;
-            if (child_start == 0 || in_batch)
-                && inside == web
-                && let Some(role) = semantic_role(r, state)
-            {
+            if path.is_some() && !listing {
+                if matches!(r, 61 | 79) {
+                    continue;
+                }
+                if let Some(&step) = steps.next() {
+                    let child: Object = element
+                        .call("GetChildAtIndex", &(step,))
+                        .map_err(|_| "invalid_path")?;
+                    todo.push_back((
+                        child,
+                        Some(node.clone()),
+                        inside,
+                        false,
+                        enabled_flag != SENSITIVE || enabled,
+                    ));
+                } else {
+                    listing = true;
+                    let (rows, more) = self.branch_page(&node, child_start)?;
+                    more_children = more;
+                    todo.extend(rows.into_iter().map(|child| {
+                        (
+                            child,
+                            Some(node.clone()),
+                            inside,
+                            false,
+                            enabled_flag != SENSITIVE || enabled,
+                        )
+                    }));
+                }
+                continue;
+            }
+            let semantic = semantic_role(r, state);
+            if semantic.is_none() {
+                counts[3] += 1;
+            }
+            if listing || ((child_start == 0 || in_batch) && inside == web && semantic.is_some()) {
+                let role = semantic.unwrap_or("unknown");
                 let name = self.control_name(&node, role)?;
-                if (matches!(
-                    role,
-                    "entry"
-                        | "button"
-                        | "checkbox"
-                        | "toggle"
-                        | "radio"
-                        | "text"
-                        | "table row"
-                        | "table cell"
-                        | "slider"
-                        | "spin button"
-                        | "combo box"
-                        | "tree item"
-                        | "list item"
-                ) || !name.is_empty())
-                    // Preserve web paragraphs up to the existing single-read limit.
-                    && (name.len() <= 100 || (web && role == "label" && name.chars().count() <= 1024))
-                    && !name.chars().any(char::is_control)
-                {
+                if listing || ordinary_name(role, web, &name) {
                     found.push(Control {
                         object: node.clone(),
+                        native_id: r,
+                        branch: path.map(|p| {
+                            let mut v = p.to_vec();
+                            v.push(slot);
+                            v
+                        }),
+                        native_role: if listing {
+                            element
+                                .call::<_, _, String>("GetRoleName", &())
+                                .ok()
+                                .filter(|s| s.len() <= 80 && !s.chars().any(char::is_control))
+                        } else {
+                            None
+                        },
+                        inspected: None,
                         bridge: bridge.clone(),
                         window: window.clone(),
                         parent,
@@ -154,9 +208,11 @@ impl Desktop {
                         checked: checked(r, state, enabled_flag),
                         focused: state & (1 << 12) != 0,
                     });
+                } else {
+                    counts[4] += 1;
                 }
             }
-            if !matches!(r, 61 | 79) {
+            if !listing && !matches!(r, 61 | 79) {
                 let mut in_batch = in_batch;
                 let nodes = if web || matches!(r, 31 | 55 | 65 | 66 | 98) {
                     let start = if in_batch { 0 } else { child_start };
@@ -188,7 +244,9 @@ impl Desktop {
         if self.active_frame(pid, web)? != window {
             return Err("window_changed");
         }
-        Ok(ControlPage::finish(found, truncated, more_children))
+        let mut page = ControlPage::finish(found, truncated, more_children);
+        page.counts = counts;
+        Ok(page)
     }
 }
 
@@ -202,25 +260,31 @@ impl ControlPage {
         }
         Self {
             controls,
+            counts: [0; 5],
             more_children,
             truncated,
         }
     }
 }
 
-#[test]
-fn flutter_bridge_requires_a_stateless_gtk_filler() {
-    assert!(bridge_candidate("gtk", 20, 0));
-    assert!(!bridge_candidate("Qt", 20, 0));
-    assert!(!bridge_candidate("gtk", 20, ENABLED));
-    assert!(!bridge_candidate("gtk", 39, 0));
-}
-
-#[test]
-fn bridge_requires_the_original_visible_host() {
-    let host = VISIBLE | ENABLED;
-    assert!(bridge_host(39, host, true));
-    assert!(!bridge_host(39, ENABLED, true));
-    assert!(!bridge_host(39, host, false));
-    assert!(!bridge_host(20, host, true));
+fn ordinary_name(role: &str, web: bool, name: &str) -> bool {
+    let anonymous = matches!(
+        role,
+        "entry"
+            | "button"
+            | "checkbox"
+            | "toggle"
+            | "radio"
+            | "text"
+            | "table row"
+            | "table cell"
+            | "slider"
+            | "spin button"
+            | "combo box"
+            | "tree item"
+            | "list item"
+    );
+    (anonymous || !name.is_empty())
+        && (name.len() <= 100 || (web && role == "label" && name.chars().count() <= 1024))
+        && !name.chars().any(char::is_control)
 }

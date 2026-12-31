@@ -91,8 +91,10 @@ impl DesktopState {
             }
             return self.app(client, seat, proof, arg, body, "");
         }
-        if matches!(op, "insert" | "select" | "shortcut" | "read" | "set-value")
-            || (matches!(op, "type" | "append") && self.scan.is_some())
+        if matches!(
+            op,
+            "insert" | "select" | "shortcut" | "read" | "set-value" | "invoke" | "inspect"
+        ) || (matches!(op, "type" | "append") && self.scan.is_some())
         {
             return self.app(client, seat, proof, op, arg, body);
         }

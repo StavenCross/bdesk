@@ -6,12 +6,21 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
     if let ["screenshot", scope] = args {
         return invoke(target, &["screenshot", scope], "file".into());
     }
-    if let ["app", op @ ("read" | "set-value"), reference, range] = args {
+    if let [
+        "app",
+        op @ ("read" | "set-value" | "invoke" | "inspect"),
+        reference,
+        range,
+    ] = args
+    {
         return invoke(target, &[op, reference], range.to_string());
+    }
+    if let ["app", "inspect", id, "--offset", offset] = args {
+        return invoke(target, &["inspect", id], offset.to_string());
     }
     if let [
         "app",
-        op @ ("controls" | "focused" | "wait" | "web"),
+        op @ ("controls" | "focused" | "wait" | "web" | "tree" | "web-tree"),
         id,
         filters @ ..,
     ] = args
@@ -20,6 +29,10 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
         let (filters, offset) = match filters {
             [rest @ .., "--offset", n] => (rest, Some(n)),
             ["--offset"] => return Err(BAD),
+            _ => (filters, None),
+        };
+        let (filters, path) = match filters {
+            [rest @ .., "--path", p] => (rest, Some(*p)),
             _ => (filters, None),
         };
         let role = filters.first().copied().unwrap_or("*");
@@ -31,10 +44,7 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
         {
             return Err(BAD);
         }
-        let query = match offset {
-            Some(n) => json!([id, role, name, n]),
-            None => json!([id, role, name]),
-        };
+        let query = json!([id, role, name, offset, path]);
         return invoke(target, &["app", op], query.to_string());
     }
     if let [
@@ -75,7 +85,7 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
             (*op, *arg)
         }
         [
-            op @ ("app" | "read" | "set-value" | "select" | "insert"),
+            op @ ("app" | "read" | "set-value" | "invoke" | "inspect" | "select" | "insert"),
             arg,
         ] if !body.is_empty() => (*op, *arg),
         ["browser", op] if target == Target::Private && !body.is_empty() => ("browser", *op),

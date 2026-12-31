@@ -1,73 +1,13 @@
 //! Share control references across ordinary queries, waits and targeted inspection.
 use super::*;
 
-pub(in crate::workspace::agent) enum Selected {
-    Private(Surface, bool, u32),
-    Personal { id: String, dialog: bool, web: bool },
-}
-
-impl Selected {
-    pub(super) fn client_pid(&self, peer: u32) -> u32 {
-        if let Self::Private(_, _, pid) = self {
-            *pid
-        } else {
-            peer
-        }
-    }
-    pub(super) fn scan(
-        &self,
-        desktop: &bdesk::accessibility::Desktop,
-        pid: u32,
-        start: i32,
-    ) -> std::result::Result<bdesk::accessibility::ControlPage, &'static str> {
-        let web = matches!(
-            self,
-            Self::Private(_, true, _) | Self::Personal { web: true, .. }
-        );
-        desktop.control_page(pid, self.dialog(), web, start)
-    }
-    pub(super) fn dialog(&self) -> bool {
-        match self {
-            Self::Private(s, _, _) => s.dialog(),
-            Self::Personal { dialog, .. } => *dialog,
-        }
-    }
-    pub(super) fn check(
-        &self,
-        state: &DesktopState,
-        who: &Session,
-        peer: u32,
-        editor: bool,
-    ) -> Result<()> {
-        match (self, &state.backend) {
-            (Self::Private(s, web, client), Backend::Private(ws)) => {
-                let pid = *client;
-                if *web && super::super::focus::single_client(ws, pid).is_none() {
-                    return Err(STALE);
-                }
-                if editor {
-                    s.editor(state, who, pid)?;
-                } else if state.app_peer(who, pid) != Ok(peer) {
-                    return Err(STALE);
-                }
-                (Surface::current(ws, pid) == Some(*s))
-                    .then_some(())
-                    .ok_or(STALE)
-            }
-            (Self::Personal { id, dialog, web }, Backend::Personal { seat, .. }) => {
-                (seat.surface(&state.desktop, id, *web) == Ok((peer, *dialog)))
-                    .then_some(())
-                    .ok_or(STALE)
-            }
-            _ => Err(STALE),
-        }
-    }
-}
+pub(super) use super::selected::Selected;
 #[derive(serde::Deserialize)]
 struct Query(
     String,
     String,
     Option<String>,
+    #[serde(default)] Option<String>,
     #[serde(default)] Option<String>,
 );
 
@@ -95,16 +35,28 @@ impl DesktopState {
             .as_ref()
             .map_or(Some((0, 0)), Query::offset)
             .ok_or(("refused", "invalid_offset"))?;
+        let tree = matches!(op, "tree" | "web-tree");
+        let diagnostic = matches!(op, "diagnose" | "diagnose-web");
+        let web = matches!(op, "web" | "web-tree" | "diagnose-web");
+        let path = filter
+            .as_ref()
+            .and_then(|q| q.4.as_deref())
+            .map(parse_path)
+            .transpose()?;
+        if !tree && path.is_some() {
+            return Err(("refused", "invalid_path"));
+        }
+        let branch = tree.then_some(path.unwrap_or_default());
         let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
         let mut reason = None;
-        let mut wake = (op == "web").then_some(&self.desktop);
+        let mut wake = web.then_some(&self.desktop);
         let mut unavailable = || {
             if let Some(desktop) = wake.take() {
                 let _ = desktop.request_provider();
             }
             Some("accessibility_unavailable")
         };
-        let (pid, window, controls, partial, more_children) = wait(
+        let (pid, window, controls, partial, more_children, counts) = wait(
             || {
                 if let Err(e) = validate() {
                     return Some(Err(e));
@@ -120,7 +72,7 @@ impl DesktopState {
                         {
                             return Some(Err(GONE));
                         }
-                        if op == "web" && super::super::focus::single_client(ws, pid).is_none() {
+                        if web && super::super::focus::single_client(ws, pid).is_none() {
                             return Some(Err(("refused", "ambiguous_window")));
                         }
                         let surface = Surface::current(ws, pid)?;
@@ -136,12 +88,12 @@ impl DesktopState {
                                 Err(e) => return Some(Err(("unavailable", e))),
                             }
                         };
-                        (peer, Selected::Private(surface, op == "web", pid))
+                        (peer, Selected::Private(surface, web, pid))
                     }
                     Backend::Personal { seat, .. } => {
-                        let (pid, dialog) = match seat.surface(&self.desktop, arg, op == "web") {
+                        let (pid, dialog) = match seat.surface(&self.desktop, arg, web) {
                             Ok(pair) => pair,
-                            Err("no_app") if op == "web" => {
+                            Err("no_app") if web => {
                                 reason = unavailable();
                                 return None;
                             }
@@ -155,29 +107,29 @@ impl DesktopState {
                             pid,
                             Selected::Personal {
                                 id: arg.to_owned(),
-                                web: op == "web",
+                                web: web,
                                 dialog,
                             },
                         )
                     }
                 };
-                let result = window.scan(&self.desktop, pid, start);
+                let result = window.scan(&self.desktop, pid, start, branch.as_deref());
                 reason = match &result {
                     Ok(v) if v.controls.is_empty() => Some("no_visible_controls"),
                     Err("no_app") => unavailable(),
                     Err(e) => Some(*e),
                     _ => None,
                 };
-                let page = result
-                    .ok()
-                    .filter(|v| start > 0 || v.truncated || !v.controls.is_empty())?;
+                let page = result.ok().filter(|v| {
+                    tree || diagnostic || start > 0 || v.truncated || !v.controls.is_empty()
+                })?;
                 let more_children = page.more_children;
                 let mut controls = page.controls;
                 let incomplete = page.truncated;
                 let partial = filter_rows(&mut controls, incomplete, offset, |c| {
                     (op != "focused" || c.focused)
                         && (op != "wait" || c.enabled)
-                        && filter.as_ref().is_none_or(|Query(_, role, name, _)| {
+                        && filter.as_ref().is_none_or(|Query(_, role, name, ..)| {
                             (role == "*" || role == c.role || (role == "focused" && c.focused))
                                 && name.as_ref().is_none_or(|n| n == &c.name)
                         })
@@ -195,7 +147,14 @@ impl DesktopState {
                     Err(error) => return Some(Err(error)),
                     Ok(()) => {}
                 }
-                Some(Ok((pid, window, controls, partial, more_children)))
+                Some(Ok((
+                    pid,
+                    window,
+                    controls,
+                    partial,
+                    more_children,
+                    page.counts,
+                )))
             },
             "controls_not_ready",
         )
@@ -212,8 +171,22 @@ impl DesktopState {
             }
         })??;
         validate()?;
+        if diagnostic {
+            return Ok(
+                json!({"visited":counts[0],"excluded_scope":counts[1],"not_showing":counts[2],"unmapped":counts[3],"omitted_name":counts[4],"returned":controls.len(),"partial":partial||more_children||controls.iter().any(|v|v.truncated)}),
+            );
+        }
         let more = controls.len() > 64;
         let mut reply = self.publish_controls(pid, window, editor, controls)?;
+        if let Some(path) = branch {
+            reply["parent_path"] = json!(
+                path.split_last().map(|(_, p)| p
+                    .iter()
+                    .map(i32::to_string)
+                    .collect::<Vec<_>>()
+                    .join("/"))
+            );
+        }
         if more {
             reply["next_offset"] = json!(if start == 0 {
                 (offset + 64).to_string()
@@ -224,49 +197,6 @@ impl DesktopState {
             reply["next_offset"] = json!(format!("{}:0", start.saturating_add(64)));
         }
         if partial {
-            reply["truncated"] = json!(true);
-        }
-        Ok(reply)
-    }
-    pub(super) fn publish_controls(
-        &mut self,
-        pid: u32,
-        window: Selected,
-        editor: bool,
-        controls: Vec<Control>,
-    ) -> Result<Value> {
-        // Filter first so exact queries can still address later matches.
-        let truncated = controls.len() > 64 || controls.iter().any(|c| c.truncated);
-        let mut items = vec![];
-        let mut rows = vec![];
-        for control in controls.into_iter().take(64) {
-            let reference = nonce().map_err(|e| ("unavailable", e))?;
-            let name = &control.name[..control.name.floor_char_boundary(100)];
-            let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
-            if name.len() != control.name.len() {
-                row["name_truncated"] = json!(true);
-            }
-            if let Some(v) = control.option_selectable() {
-                row["can_choose"] = json!(v && control.enabled);
-            }
-            if let Some(v) = control.selected {
-                row["selected"] = json!(v);
-            }
-            if let Some(v) = control.expanded {
-                row["expanded"] = json!(v);
-            }
-            rows.push(row);
-            items.push((reference, control));
-        }
-        let dialog = window.dialog();
-        self.scan = Some(Scan::Controls {
-            pid,
-            window,
-            editor,
-            items,
-        });
-        let mut reply = json!({"controls":rows,"surface":if dialog { "dialog" } else { "window" }});
-        if truncated {
             reply["truncated"] = json!(true);
         }
         Ok(reply)
@@ -295,3 +225,12 @@ fn page_offset(value: &str) -> Option<(i32, usize)> {
 
 #[cfg(test)]
 mod tests;
+fn parse_path(path: &str) -> Result<Vec<i32>> {
+    let bad = ("refused", "invalid_path");
+    if path.split('/').count() > 64 {
+        return Err(bad);
+    }
+    path.split('/')
+        .map(|v| v.parse::<i32>().ok().filter(|n| *n >= 0).ok_or(bad))
+        .collect()
+}

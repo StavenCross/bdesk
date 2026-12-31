@@ -24,7 +24,7 @@ impl Desktop {
     pub(super) fn action_list(&self, action: &Proxy<'_>) -> Result<Vec<(String, String, String)>> {
         let mut actions: Vec<(String, String, String)> =
             action.call("GetActions", &()).map_err(|_| "actions")?;
-        if actions.len() <= 16 {
+        if actions.len() <= 256 {
             for (index, (name, _, _)) in actions.iter_mut().enumerate() {
                 if needs_action_name(name) {
                     *name = action.call("GetName", &(index as i32,)).unwrap_or_default();
@@ -42,9 +42,7 @@ impl Desktop {
         dialog: bool,
         target: &Control,
     ) -> Result<(Vec<Control>, Vec<&'static str>)> {
-        let mut controls = self
-            .control_page(pid, dialog, target.web, target.child_start)?
-            .controls;
+        let mut controls = self.rescan(pid, dialog, target)?.controls;
         let index = controls
             .iter()
             .position(|c| c.same_control(target))

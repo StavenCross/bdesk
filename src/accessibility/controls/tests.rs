@@ -81,3 +81,31 @@ fn gecko_documents_and_action_names() {
         assert!(!inspect::needs_action_name(action));
     }
 }
+
+#[test]
+fn unique_native_action_requires_the_inspected_identity() {
+    let action = |s: &str| (s.to_string(), String::new(), String::new());
+    let names = [action("Set Focus"), action("Custom")];
+    assert_eq!(generic::unique(&names, "Custom"), Ok(1));
+    assert!(generic::unique(&names, "").is_err());
+    assert!(generic::unique(&names, "custom").is_err());
+    assert!(generic::unique(&[action("Custom"), action("Custom")], "Custom").is_err());
+}
+
+use super::scan::{bridge_candidate, bridge_host};
+#[test]
+fn flutter_bridge_requires_a_stateless_gtk_filler() {
+    assert!(bridge_candidate("gtk", 20, 0));
+    assert!(!bridge_candidate("Qt", 20, 0));
+    assert!(!bridge_candidate("gtk", 20, ENABLED));
+    assert!(!bridge_candidate("gtk", 39, 0));
+}
+
+#[test]
+fn bridge_requires_the_original_visible_host() {
+    let host = VISIBLE | ENABLED;
+    assert!(bridge_host(39, host, true));
+    assert!(!bridge_host(39, ENABLED, true));
+    assert!(!bridge_host(39, host, false));
+    assert!(!bridge_host(20, host, true));
+}

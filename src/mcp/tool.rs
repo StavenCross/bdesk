@@ -27,7 +27,7 @@ impl Tool {
             fields["arguments"] = json!({"type":"object"});
         }
         if self.app() {
-            for key in ["role", "name", "range", "value", "offset"] {
+            for key in ["role", "name", "range", "value", "offset", "path"] {
                 fields[key] = json!({"type":"string","minLength":1});
             }
         }
@@ -44,17 +44,18 @@ impl Tool {
         let filters = self.app()
             && matches!(
                 args["action"].as_str(),
-                Some("controls" | "focused" | "wait" | "web")
+                Some("controls" | "focused" | "wait" | "web" | "tree" | "web-tree")
             );
-        let setting = self.app() && args["action"] == "set-value";
+        let setting = self.app() && matches!(args["action"].as_str(), Some("set-value" | "invoke"));
+        let detail = self.app() && args["action"] == "inspect" && args.get("offset").is_some();
         let ranged = self.app() && args["action"] == "read" && args.get("range").is_some();
         let extra = if filters {
-            ["role", "name", "offset"]
+            ["role", "name", "offset", "path"]
                 .iter()
                 .filter(|k| args.get(**k).is_some())
                 .count()
         } else {
-            usize::from(ranged || setting)
+            usize::from(ranged || setting || detail)
         };
         if args.as_object()?.len() != self.2.len() + usize::from(optional.is_some()) + extra {
             return None;
@@ -92,9 +93,19 @@ impl Tool {
             service::Target::Private
         };
         let result = match self.0 {
+            _ if detail => service::call(
+                desktop,
+                &[
+                    "app",
+                    "inspect",
+                    values[1],
+                    "--offset",
+                    args["offset"].as_str()?,
+                ],
+            ),
             _ if setting => service::call(
                 desktop,
-                &["app", "set-value", values[1], args["value"].as_str()?],
+                &["app", values[0], values[1], args["value"].as_str()?],
             ),
             _ if ranged => service::call(
                 desktop,
@@ -108,6 +119,9 @@ impl Tool {
                 let mut query = vec!["app", values[0], values[1], role];
                 if let Some(name) = args.get("name") {
                     query.push(name.as_str()?);
+                }
+                if let Some(path) = args.get("path") {
+                    query.extend(["--path", path.as_str()?]);
                 }
                 if let Some(offset) = args.get("offset") {
                     query.extend(["--offset", offset.as_str()?]);

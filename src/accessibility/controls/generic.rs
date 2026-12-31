@@ -1,0 +1,158 @@
+//! Discover native provider capabilities on demand, without guessing a widget's behavior.
+use super::*;
+use serde_json::{Value, json};
+type Action = (String, String, String);
+
+pub(super) fn unique(list: &[Action], name: &str) -> Result<i32> {
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return Err("missing_action");
+    }
+    let mut hits = list.iter().enumerate().filter(|(_, a)| a.0 == name);
+    let (i, _) = hits.next().ok_or("missing_action")?;
+    if hits.next().is_some() {
+        return Err("ambiguous_action");
+    }
+    i32::try_from(i).map_err(|_| "invalid_action")
+}
+
+impl Control {
+    pub fn role_id(&self) -> u32 {
+        self.native_id
+    }
+}
+impl Desktop {
+    pub(super) fn branch_page(&self, node: &Object, start: i32) -> Result<(Vec<Object>, bool)> {
+        let (mut rows, more, large) = collection::batch(self, node, 64, start)?;
+        if !large {
+            rows.drain(..(start as usize).min(rows.len()));
+        }
+        Ok((rows, more))
+    }
+    pub(super) fn rescan(&self, pid: u32, dialog: bool, c: &Control) -> Result<ControlPage> {
+        let parent = c
+            .branch
+            .as_deref()
+            .and_then(|p| p.split_last().map(|(_, rest)| rest));
+        self.explore(pid, dialog, c.web, c.child_start, parent)
+    }
+
+    // Describe related controls only if they are visible in the same observed
+    // page. Never follow relationship edges into unrelated windows or fields.
+    pub fn describe(
+        &self,
+        c: &mut Control,
+        actions: &mut Vec<&'static str>,
+        offset: usize,
+        pid: u32,
+        dialog: bool,
+    ) -> Result<Value> {
+        let mut out = self.details(c, actions);
+        let p = self.interface(&c.object, API)?;
+        out["role_id"] = json!(c.native_id);
+        out["role_name"] = json!(
+            p.call::<_, _, String>("GetRoleName", &())
+                .ok()
+                .filter(|s| s.len() <= 100)
+        );
+        if c.name.len() > 100 {
+            out["name"] = json!(c.name.chars().take(1024).collect::<String>());
+            out["name_truncated"] = json!(c.name.chars().count() > 1024);
+        }
+        let interfaces = p.call::<_, _, Vec<String>>("GetInterfaces", &()).ok();
+        if let Some(ref names) = interfaces {
+            out["interfaces"] = json!(
+                names
+                    .iter()
+                    .filter_map(|n| n.strip_prefix("org.a11y.atspi."))
+                    .take(24)
+                    .collect::<Vec<_>>()
+            );
+        }
+        let relationships: Vec<(u32, Vec<Object>)> =
+            p.call("GetRelationSet", &()).unwrap_or_default();
+        if !relationships.is_empty() {
+            let page = self.rescan(pid, dialog, c)?;
+            let mut links = vec![];
+            for (kind, targets) in relationships {
+                let label = match kind {
+                    2 => "labelled_by",
+                    4 => "controlled_by",
+                    5 => "member_of",
+                    18 => "described_by",
+                    _ => continue,
+                };
+                for target in targets {
+                    if let Some(peer) = page.controls.iter().find(|item| item.object == target) {
+                        links.push(json!({"relation":label,"role":peer.role,"name":&peer.name[..peer.name.floor_char_boundary(100)]}));
+                    }
+                    if links.len() == 16 {
+                        break;
+                    }
+                }
+                if links.len() == 16 {
+                    break;
+                }
+            }
+            out["relationships"] = json!(links);
+        }
+        match self
+            .interface(&c.object, "org.a11y.atspi.Action")
+            .and_then(|a| self.action_list(&a))
+        {
+            Ok(list) => {
+                let names: Vec<_> = list
+                    .iter()
+                    .skip(offset)
+                    .take(16)
+                    .map(|a| a.0.as_str())
+                    .collect();
+                out["advertised"] = json!(names);
+                if offset.saturating_add(16) < list.len() {
+                    out["next_action_offset"] = json!((offset + 16).to_string());
+                }
+                if c.enabled && names.iter().any(|name| unique(&list, name).is_ok()) {
+                    actions.push("invoke");
+                    c.inspected = Some(list);
+                }
+            }
+            Err(_) => {
+                out["action_status"] = json!(if interfaces
+                    .is_some_and(|v| !v.iter().any(|s| s == "org.a11y.atspi.Action"))
+                {
+                    "unsupported"
+                } else {
+                    "unavailable"
+                })
+            }
+        }
+        Ok(out)
+    }
+
+    pub fn invoke_action(
+        &self,
+        pid: u32,
+        dialog: bool,
+        c: &Control,
+        name: &str,
+        before: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        let observed = c.inspected.as_ref().ok_or("inspect_required")?;
+        let index = unique(observed, name)?;
+        if !self
+            .rescan(pid, dialog, c)?
+            .controls
+            .iter()
+            .any(|v| v.same_control(c) && v.enabled)
+        {
+            return Err("control_changed");
+        }
+        self.confirmed(pid, c)?;
+        let proxy = self.interface(&c.object, "org.a11y.atspi.Action")?;
+        if self.action_list(&proxy)? != *observed {
+            return Err("actions_changed");
+        }
+        before()?;
+        let accepted: bool = proxy.call("DoAction", &(index,)).map_err(|_| "unknown")?;
+        accepted.then_some(()).ok_or("declined")
+    }
+}

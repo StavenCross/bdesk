@@ -1,0 +1,71 @@
+//! Issue fresh references for just the rows in this observation.
+use super::*;
+use discovery::Selected;
+impl DesktopState {
+    pub(super) fn publish_controls(
+        &mut self,
+        pid: u32,
+        window: Selected,
+        editor: bool,
+        controls: Vec<Control>,
+    ) -> Result<Value> {
+        // Filter first so exact queries can still address later matches.
+        let truncated = controls.len() > 64 || controls.iter().any(|c| c.truncated);
+        let mut items = vec![];
+        let mut rows = vec![];
+        for control in controls.into_iter().take(64) {
+            let reference = nonce().map_err(|e| ("unavailable", e))?;
+            let name = &control.name[..control.name.floor_char_boundary(100)];
+            let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
+            if let Some(path) = &control.branch {
+                row["path"] = json!(
+                    path.iter()
+                        .map(i32::to_string)
+                        .collect::<Vec<_>>()
+                        .join("/")
+                );
+                row["role_id"] = json!(control.role_id());
+                row["native_role"] = json!(control.native_role);
+            }
+            if name.len() != control.name.len() {
+                row["name_truncated"] = json!(true);
+            }
+            if let Some(v) = control.option_selectable() {
+                row["can_choose"] = json!(v && control.enabled);
+            }
+            if let Some(v) = control.selected {
+                row["selected"] = json!(v);
+            }
+            if let Some(v) = control.expanded {
+                row["expanded"] = json!(v);
+            }
+            rows.push(row);
+            items.push((reference, control));
+        }
+        let dialog = window.dialog();
+        self.scan = Some(Scan::Controls {
+            pid,
+            window,
+            editor,
+            items,
+        });
+        let mut reply = json!({"controls":rows,"surface":if dialog { "dialog" } else { "window" }});
+        if truncated {
+            reply["truncated"] = json!(true);
+        }
+        Ok(reply)
+    }
+}
+pub(in crate::workspace::agent) enum Scan {
+    Window {
+        reference: String,
+        app: String,
+        client: Window,
+    },
+    Controls {
+        pid: u32,
+        window: discovery::Selected,
+        editor: bool,
+        items: Vec<(String, Control)>,
+    },
+}

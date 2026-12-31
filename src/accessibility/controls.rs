@@ -4,6 +4,7 @@ mod collection;
 mod entry;
 mod options;
 use collection::bounded;
+mod generic;
 mod inspect;
 mod native;
 use super::*;
@@ -15,6 +16,10 @@ const ACTIVE: u32 = 1 << 1;
 #[derive(PartialEq, Clone)]
 pub struct Control {
     object: Object,
+    native_id: u32,
+    pub branch: Option<Vec<i32>>,
+    pub native_role: Option<String>,
+    inspected: Option<Vec<(String, String, String)>>,
     bridge: Option<Box<[Object; 3]>>,
     window: Object,
     parent: Option<Object>,
@@ -96,6 +101,8 @@ impl Control {
     }
     pub fn same_control(&self, other: &Self) -> bool {
         self.object == other.object
+            && self.native_id == other.native_id
+            && self.branch == other.branch
             && self.parent == other.parent
             && self.bridge == other.bridge
             && self.window == other.window
@@ -154,9 +161,13 @@ impl Desktop {
         }
         // A Flutter leaf can survive detachment. Require a fresh path from
         // the same active frame through the original visible host and panel.
-        if control.bridge.is_some()
+        if (control.bridge.is_some() || control.branch.is_some())
             && !self
-                .control_page(pid, false, false, control.child_start)?
+                .rescan(
+                    pid,
+                    matches!(role(&self.interface(&control.window, API)?)?, 2 | 16 | 19),
+                    control,
+                )?
                 .controls
                 .iter()
                 .any(|live| live.enabled && live.same_control(control))
@@ -171,7 +182,8 @@ impl Desktop {
             || (control.enabled_flag == SENSITIVE
                 && !self.sensitive_path(&control.object, &control.window)?)
             || checked(r, state, control.enabled_flag) != control.checked
-            || semantic_role(r, state) != Some(control.role)
+            || r != control.native_id
+            || semantic_role(r, state).unwrap_or("unknown") != control.role
             || control
                 .expanded
                 .is_some_and(|v| state & (1 << 9) == 0 || v != (state & (1 << 10) != 0))
