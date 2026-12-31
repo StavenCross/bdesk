@@ -73,7 +73,9 @@ fn activity_preview_preserves_focus() {
         assert!(
             pixel
                 .data
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .any(|pixel| pixel[..3] == tint[..3])
         );
     };
