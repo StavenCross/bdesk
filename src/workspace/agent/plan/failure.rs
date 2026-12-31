@@ -4,11 +4,18 @@ pub(super) fn hint(code: &str) -> &'static str {
         "invalid_plan" => "Send a JSON array of 1 to 12 steps.",
         "invalid_step" => "Check field names and types. Each step needs a string action.",
         "unsupported_action" => {
-            "Use controls, wait, type, insert, append, press, focus, inspect, read, choose, expand, collapse or private shortcut."
+            "Use controls, web, wait, type, insert, append, press, focus, inspect, read, choose, expand, collapse or private shortcut."
+        }
+        "web_first" => "Use web once as the first query. Later steps inherit that surface.",
+        "invalid_search" => {
+            "Use nonempty search on controls, web or wait instead of an exact name."
+        }
+        "active_window_required" => {
+            "Check focus. For embedded documents start the plan with a web query."
         }
         "invalid_check" => "Use check with an exact role or name after input only.",
         "invalid_previous" => {
-            "Use target previous only immediately after a unique controls or wait result, without other filters."
+            "Use target previous only immediately after a unique controls, web or wait result, without other filters."
         }
         "invalid_selector" => {
             "Supply a specific role or exact name. Use controls to discover them."
@@ -19,7 +26,7 @@ pub(super) fn hint(code: &str) -> &'static str {
         "unexpected_keys" | "invalid_shortcut" => {
             "Use keys only on a shortcut, e.g. Ctrl+F, without selectors."
         }
-        "unexpected_compact" => "Only controls and wait accept compact.",
+        "unexpected_compact" => "Only controls, web and wait accept compact.",
         "private_only" => "Shortcuts require the Agent Desktop. Use a native control here.",
         "ambiguous_control" => {
             "Several controls matched. Narrow role and name or inspect controls and use a single reference outside the plan."

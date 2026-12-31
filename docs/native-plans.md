@@ -26,15 +26,51 @@ window from `app find`. Both MCP catalogs accept the same steps in
 ]}
 ```
 
+## Embedded apps and shortened text
+
+From 0.11.0 start with `web` for an embedded document such as Electron.
+This first step queries the same surface as `app web`. All subsequent
+selectors, shortcuts, waits and checks stay on that surface. Ordinary plans
+use native controls. Start a separate plan to change surfaces. On a retry
+of a web plan, include a fresh initial web query before the remaining steps.
+
+Bdesk previews names at a UTF-8 boundary within 100 bytes so a page of 64
+controls stays small. `name_truncated: true` marks a shortened name. Compact
+rows put this flag in the fourth column. A page with shortened, inspectable
+names includes `detail_hint`. Page-level `truncated` means the scan itself is
+incomplete. Do not treat the preview as an exact selector.
+
+For a fresh reference use `app inspect REF`. For a plan, find a distinctive
+fragment and end with inspection. For example, with a focused embedded app
+showing a single matching label, run
+
+```bash
+bdesk private app plan "$app" <<'JSON'
+[
+  {"action":"web","role":"label","search":"Quarterly report"},
+  {"action":"inspect","target":"previous"}
+]
+JSON
+```
+
+Check `data.last.native.name` for the expanded name and
+`data.last.native.name_truncated` for remaining clipping. Short names stay
+in the regular control row. Inspection can return up to 1,024 characters
+of an exposed name. An app may itself abbreviate text or omit offscreen
+messages. For text providers, use `read` and individual range requests as needed.
+When several matches share a preview, narrow the search or inspect a fresh
+reference outside the plan.
+
 ## Step fields
 
 - Send 1–12 steps, up to 65,536 bytes. Each has an `action`.
-- `controls` lists controls. `wait` polls up to six seconds for enabled matches.
-  Both take exact `role` and/or `name` and optional `compact`. Only controls can
-  omit both filters. Use a final query for fresh references.
+- `controls` and the initial `web` list controls. `wait` polls up to six seconds
+  for enabled matches and requires a filter. Queries accept exact `role`,
+  optional `compact` and either exact `name` or case-insensitive substring
+  `search`. Search runs on the exposed name before preview shortening. Use a final query for fresh references.
 - `press`, `focus`, `read`, `inspect`, `expand`, `collapse`, `choose` and text
   actions resolve a single match by exact role and/or name. Alternatively use
-  `"target":"previous"` immediately after a unique controls or wait result.
+  `"target":"previous"` immediately after a unique controls, web or wait result.
   Partial scans and duplicate matches cannot identify one control.
 - `type` replaces the complete entry, including clearing it with empty text.
   `append` and `insert` require nonempty `text`.

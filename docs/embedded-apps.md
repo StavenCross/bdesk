@@ -6,6 +6,9 @@ accessibility controls on one selected surface. This requires neither a browser
 extension nor a screenshot. It uses the same checkout and control references as
 other native operations.
 
+For predictable sequences, start an [app plan](native-plans.md#embedded-apps-and-shortened-text)
+with a `web` query. The plan uses this document for each subsequent step.
+
 ## Existing window on the Human Desktop
 
 Run each line separately, replacing the example ID, title and references.

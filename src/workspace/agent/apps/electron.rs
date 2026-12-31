@@ -65,6 +65,32 @@ app.whenReady().then(()=>{
         desktop.read_entry(pid, long, "").unwrap()["text"],
         "Long accessible paragraph ".repeat(8).trim()
     );
+    let mut plan = |steps: Value| {
+        state
+            .plan(&who, &seat, &proof, "fixture", &steps.to_string(), &|| true)
+            .unwrap()
+    };
+    for compact in [false, true] {
+        let query =
+            json!({"action":"web","role":"label","search":"long accessible","compact":compact});
+        let preview = plan(json!([query]));
+        assert_eq!(preview["completed"], 1, "{preview}");
+        let page = &preview["last"];
+        let row = &page["controls"][0];
+        let attrs = if compact { &row[3] } else { row };
+        assert_eq!(attrs["name_truncated"], true);
+        assert!(page["detail_hint"].as_str().unwrap().contains("inspect"));
+        let full = plan(json!([query,{"action":"inspect","target":"previous"}]));
+        assert_eq!(full["last"]["native"]["name"], long.name, "{full}");
+    }
+    let navigation = plan(json!([
+        {"action":"web","name":"Count"},
+        {"action":"shortcut","keys":"Tab","check":{"name":"Toggle"}},
+        {"action":"wait","role":"focused","name":"Toggle"},
+        {"action":"shortcut","keys":"Shift+Tab"},
+        {"action":"wait","role":"focused","name":"Count"}
+    ]));
+    assert_eq!(navigation["completed"], 5, "{navigation}");
     let query = r#"["fixture","focused",null]"#;
     let focused = |state: &mut DesktopState| {
         state

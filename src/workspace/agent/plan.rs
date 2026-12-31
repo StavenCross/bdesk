@@ -40,6 +40,7 @@ struct Run<'a> {
     target: &'a str,
     live: &'a dyn Fn() -> bool,
     binding: Option<apps::Binding>,
+    web: bool,
     start: Instant,
 }
 impl Run<'_> {
@@ -66,13 +67,22 @@ impl Run<'_> {
         role: Option<&str>,
         name: Option<&str>,
         compact: bool,
+        search: Option<&str>,
     ) -> Result<Value> {
         self.ready()?;
-        let query =
-            json!([self.target, role.unwrap_or("*"), name, null, null, compact]).to_string();
+        let query = json!([
+            self.target,
+            role.unwrap_or("*"),
+            name,
+            null,
+            null,
+            compact,
+            search
+        ])
+        .to_string();
         desktop.scan = None;
         desktop.observation = None;
-        let page = desktop.discover(self.who, op, &query, || self.ready())?;
+        let page = desktop.discover(self.who, op, &query, self.web, || self.ready())?;
         let key = desktop
             .scan
             .as_ref()
@@ -96,16 +106,23 @@ impl Run<'_> {
         let name = step.name.as_deref();
         if step.query() {
             *stage = "query";
-            return self.query(desktop, op, role, name, step.compact.unwrap_or(false));
+            return self.query(
+                desktop,
+                op,
+                role,
+                name,
+                step.compact.unwrap_or(false),
+                step.search.as_deref(),
+            );
         }
         let page;
         let reference = if op == "shortcut" {
-            self.query(desktop, "controls", None, None, false)?;
+            self.query(desktop, "controls", None, None, false, None)?;
             self.target
         } else if step.target.is_some() {
             unique(last, step.input())?
         } else {
-            page = self.query(desktop, "controls", role, name, false)?;
+            page = self.query(desktop, "controls", role, name, false, None)?;
             unique(&page, step.input())?
         };
         self.ready()?;
@@ -140,6 +157,7 @@ impl Run<'_> {
                 check.role.as_deref(),
                 check.name.as_deref(),
                 false,
+                None,
             )?;
             unique(&matched, false)?;
             return Ok(json!({"checked":true}));
@@ -158,6 +176,10 @@ impl DesktopState {
         live: &dyn Fn() -> bool,
     ) -> Result<Value> {
         self.invalidate();
+        let steps = match parse(body, matches!(self.backend, Backend::Private(_))) {
+            Ok(v) => v,
+            Err(e) => return Ok(e),
+        };
         let mut run = Run {
             who,
             seat,
@@ -165,11 +187,8 @@ impl DesktopState {
             target,
             live,
             binding: None,
+            web: steps[0].action == "web",
             start: Instant::now(),
-        };
-        let steps = match parse(body, matches!(self.backend, Backend::Private(_))) {
-            Ok(v) => v,
-            Err(e) => return Ok(e),
         };
         // A refreshed ticket can arrive before the agent has seen the handback.
         if self.handoff_pending && steps.iter().any(Step::input) {

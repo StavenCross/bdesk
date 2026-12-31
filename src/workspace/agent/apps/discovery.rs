@@ -28,6 +28,7 @@ impl DesktopState {
         who: &Session,
         op: &str,
         arg: &str,
+        web: bool,
         validate: impl Fn() -> Result<()>,
     ) -> Result<Value> {
         let filter: Option<Query> = if arg.starts_with('[') {
@@ -45,7 +46,6 @@ impl DesktopState {
         let waiting = matches!(op, "wait" | "present");
         let tree = matches!(op, "tree" | "web-tree");
         let diagnostic = matches!(op, "diagnose" | "diagnose-web");
-        let web = matches!(op, "web" | "web-tree" | "diagnose-web");
         let path = filter
             .as_ref()
             .and_then(|q| q.4.as_deref())

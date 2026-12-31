@@ -25,6 +25,7 @@ impl DesktopState {
         let truncated = controls.len() > 64 || controls.iter().any(|c| c.truncated);
         let mut items = vec![];
         let mut rows = vec![];
+        let mut shortened = false;
         for control in controls.into_iter().take(64) {
             let reference = if control.path_only {
                 None
@@ -58,6 +59,7 @@ impl DesktopState {
                 }
             }
             if name.len() != control.name.len() {
+                shortened |= reference.is_some();
                 row["name_truncated"] = json!(true);
             }
             if let Some(v) = control.option_selectable() {
@@ -116,6 +118,11 @@ impl DesktopState {
         let mut reply = json!({"controls":rows,"surface":if dialog { "dialog" } else { "window" }});
         if compact {
             reply["columns"] = json!(["ref", "role", "name", "attributes?"]);
+        }
+        if shortened {
+            reply["detail_hint"] = json!(
+                "name_truncated marks a preview. Inspect its ref for native.name, or plan a unique search followed by inspect with target previous."
+            );
         }
         if truncated {
             reply["truncated"] = json!(true);

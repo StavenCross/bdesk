@@ -74,6 +74,7 @@ impl DesktopState {
             validate()?;
             return Ok(result);
         }
+        let web = matches!(op, "web" | "web-tree" | "diagnose-web");
         let previous = self.scan.take();
         self.observation = None;
         match op {
@@ -111,7 +112,7 @@ impl DesktopState {
                 Ok(json!({"apps":apps}))
             }
             "controls" | "focused" | "wait" | "web" | "tree" | "web-tree" | "diagnose"
-            | "diagnose-web" => self.discover(who, op, arg, validate),
+            | "diagnose-web" => self.discover(who, op, arg, web, validate),
             "options" | "inspect" | "invoke" | "focus" | "hover" | "click" | "double-click"
             | "right-click" | "scroll-up" | "scroll-down" | "press" | "type" | "read"
             | "select" | "insert" | "append" | "choose" | "expand" | "collapse" | "set-value" => {

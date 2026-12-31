@@ -91,3 +91,24 @@ fn visible_headings_can_confirm_a_change_without_accepting_input() {
     assert_eq!(unique(&page, false), Ok("heading"));
     assert_eq!(unique(&page, true), Err(("refused", "control_disabled")));
 }
+
+#[test]
+fn web_plans_select_one_surface_and_validate_search_before_input() {
+    for private in [true, false] {
+        assert!(
+            parse(
+                r#"[{"action":"web","search":"snippet"},{"action":"inspect","target":"previous"}]"#,
+                private
+            )
+            .is_ok()
+        );
+        for invalid in [
+            json!([{"action":"press","name":"Save"},{"action":"web"}]),
+            json!([{"action":"press","name":"Save","search":"Sa"}]),
+            json!([{"action":"controls","search":" "}]),
+            json!([{"action":"web","name":"Match","search":"Ma"}]),
+        ] {
+            assert!(parse(&invalid.to_string(), private).is_err());
+        }
+    }
+}

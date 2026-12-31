@@ -23,6 +23,7 @@ pub(super) struct Step {
     pub action: String,
     pub role: Option<String>,
     pub name: Option<String>,
+    pub search: Option<String>,
     pub target: Option<String>,
     pub text: Option<String>,
     pub keys: Option<String>,
@@ -32,7 +33,7 @@ pub(super) struct Step {
 
 impl Step {
     pub fn query(&self) -> bool {
-        matches!(self.action.as_str(), "controls" | "wait")
+        matches!(self.action.as_str(), "controls" | "web" | "wait")
     }
     pub fn input(&self) -> bool {
         !self.query() && !matches!(self.action.as_str(), "inspect" | "read")
@@ -47,6 +48,7 @@ impl Step {
         if !matches!(
             op,
             "controls"
+                | "web"
                 | "wait"
                 | "type"
                 | "insert"
@@ -68,6 +70,13 @@ impl Step {
             .is_some_and(|c| !self.input() || !c.valid())
         {
             return Err("invalid_check");
+        }
+        if self
+            .search
+            .as_ref()
+            .is_some_and(|s| !self.query() || self.name.is_some() || s.trim().is_empty())
+        {
+            return Err("invalid_search");
         }
         if self.compact.is_some() && !self.query() {
             return Err("unexpected_compact");
@@ -97,7 +106,9 @@ impl Step {
             if self.target.as_deref() != Some("previous") || !previous || self.query() || filter {
                 return Err("invalid_previous");
             }
-        } else if (filter || op != "controls") && !selector.valid() {
+        } else if (filter || (op == "wait" && self.search.is_none()) || !self.query())
+            && !selector.valid()
+        {
             return Err("invalid_selector");
         }
         Ok(())
@@ -119,6 +130,9 @@ pub(super) fn parse(body: &str, private: bool) -> std::result::Result<Vec<Step>,
         .map(|(i, row)| {
             let fail = |code| invalid(Some(i + 1), code);
             let step: Step = serde_json::from_value(row).map_err(|_| fail("invalid_step"))?;
+            if i != 0 && step.action == "web" {
+                return Err(fail("web_first"));
+            }
             step.validate(private, previous).map_err(fail)?;
             previous = step.query();
             Ok(step)
