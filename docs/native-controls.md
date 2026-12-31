@@ -152,3 +152,39 @@ Use the exact name for targeting. A description never changes the role or name.
 
 [Native plans](native-plans.md) group up to twelve predictable steps on one
 focused surface. Use single actions whenever you need to interpret an intermediate result.
+
+## Human Desktop focus marker
+
+With a Human Desktop checkout, query a focused control with
+`bdesk personal app focused WINDOW` or use `app web WINDOW focused` for
+embedded content. The existing indicator can point to the observed control's
+left edge for up to five seconds. Repeated shortcuts keep the marker in place
+and refresh the timer when they confirm the same control. This shows the last observed
+focus, not a caret position. It never moves the system pointer. Without
+usable primary-display geometry the chip remains. Check
+`bdesk personal status` for `focus_marker` while the marker is shown.
+On mixed-scale XWayland displays, Bdesk compares the primary XRandR output
+with KDE's logical primary before drawing a web focus marker. If the aspect
+ratio, origin, foreground client or control bounds disagree, it skips the
+marker. This conversion affects the overlay only.
+
+## Enter text in a focused window
+
+Prefer native type (replace), insert or append when the editor supports them.
+For a custom editor, focus the intended field and check it first. Supply the
+Agent Desktop app reference or Human Desktop window reference. For example,
+
+```sh
+printf %s 'Find me!' | bdesk private app keys "$app"
+printf 'First line\nSecond line ☀' | bdesk personal app paste "$window"
+```
+
+Use keys for 1–1024 printable US ASCII characters without touching the clipboard.
+Use paste for non-sensitive UTF-8 including newlines (up to 65536 bytes, no NUL).
+It replaces the selected desktop clipboard, which can be saved in history.
+Human Desktop paste requires wl-copy from wl-clipboard. It sends Ctrl+V once.
+Use printf to avoid an extra newline. No Enter is appended. Applications can
+interpret pasted data themselves. Avoid terminals that execute pasted lines.
+MCP private_app and personal_app accept action keys or paste, target and text.
+Both operations target the foreground window. A focus change during input may
+leave partial text. A dispatch result cannot confirm delivery. Inspect before retrying.

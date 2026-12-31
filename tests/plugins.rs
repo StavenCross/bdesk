@@ -37,7 +37,7 @@ fn plugin_contract() {
     assert_eq!(cli(h, &["list"])["data"]["plugins"], json!([]));
     let p = h.join(".local/share/bdesk/plugins/sample");
     fs::create_dir_all(&p).unwrap();
-    let manifest = json!({"api":1,"id":"sample","version":"1.0","executable":"run","apps":["sample.desktop"],"commands":{"echo":{"description":"Echo payload","arguments":{"number":"integer"}}}});
+    let manifest = json!({"api":1,"id":"sample","version":"1.0","executable":"run","apps":["sample.desktop"],"commands":{"echo":{"description":"Echo payload","arguments":{"number":"integer","desktop":"string?"}}}});
     fs::write(p.join("plugin.json"), manifest.to_string()).unwrap();
     let exe = p.join("run");
     fs::write(&exe,"#!/bin/sh\ntouch ran\necho private >&2\nprintf '{\"status\":\"ok\",\"data\":'\n/bin/cat\nprintf '}'\n").unwrap();
@@ -55,6 +55,22 @@ fn plugin_contract() {
     assert_eq!(cli(h, &["enable", "sample"])["status"], "verified");
     assert_ne!(cli(h, &["sample", "unknown"])["status"], "verified");
     assert!(!p.join("ran").exists());
+    for args in [
+        r#"{"desktop":"human"}"#,
+        r#"{"number":42,"desktop":null}"#,
+        r#"{"number":42,"extra":true}"#,
+    ] {
+        let reply: Value =
+            serde_json::from_str(&cmd(h, &["plugin", "sample", "echo"], args)).unwrap();
+        assert_eq!(reply["code"], "invalid_plugin_arguments");
+    }
+    let reply: Value = serde_json::from_str(&cmd(
+        h,
+        &["plugin", "sample", "echo"],
+        r#"{"number":42,"desktop":"human"}"#,
+    ))
+    .unwrap();
+    assert_eq!(reply["data"]["arguments"]["desktop"], "human");
     assert_eq!(
         cli(h, &["sample", "echo"])["data"]["arguments"]["number"],
         42
@@ -96,7 +112,8 @@ fn bad_plugins_stay_local() {
     assert_eq!(cli(h, &["enable", "sample"])["code"], "invalid_plugin");
     m["executable"] = json!("run");
     fs::write(&file, m.to_string()).unwrap();
-    fs::write(&exe, "#!/bin/sh\necho junk\n").unwrap();
+    // Consume the request before replying so early pipe closure cannot mask malformed output.
+    fs::write(&exe, "#!/bin/sh\ncat >/dev/null\necho junk\n").unwrap();
     fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
     assert_eq!(cli(h, &["enable", "sample"])["status"], "verified");
     assert_eq!(
@@ -114,7 +131,11 @@ fn bad_plugins_stay_local() {
         cli(h, &["sample", "echo"])["code"],
         "plugin_invalid_response"
     );
-    fs::write(&exe, "#!/bin/sh\nhead -c 262145 /dev/zero\n").unwrap();
+    fs::write(
+        &exe,
+        "#!/bin/sh\ncat >/dev/null\nhead -c 262145 /dev/zero\n",
+    )
+    .unwrap();
     assert_eq!(cli(h, &["sample", "echo"])["code"], "plugin_output_limit");
     fs::write(&exe, "#!/bin/sh\necho hidden >&2\nexit 7\n").unwrap();
     assert_eq!(cli(h, &["sample", "echo"])["code"], "plugin_failed");
@@ -175,4 +196,41 @@ fn helpers_do_not_outlive_the_invocation() {
         std::thread::sleep(std::time::Duration::from_millis(500));
         assert!(!p.join("escaped").exists());
     }
+}
+#[test]
+fn schema_and_target_contract() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = tmp.path();
+    let p = h.join(".local/share/bdesk/plugins/sample");
+    fs::create_dir_all(&p).unwrap();
+    let mut s = json!({"api":1,"id":"sample","version":"1","executable":"run","timeout_seconds":1,"commands":{"echo":{"description":"Example","inputSchema":{"type":"object"}}}});
+    let write = |s: &Value| fs::write(p.join("plugin.json"), s.to_string()).unwrap();
+    write(&s);
+    fs::write(p.join("run"),r#"#!/bin/sh
+touch ran
+echo '{"status":"error","code":"missing","message":"Provide item","next":"inspect","data":{"count":2}}'
+"#).unwrap();
+    fs::set_permissions(p.join("run"), fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(cli(h, &["enable", "sample"])["status"], "verified");
+    assert_eq!(
+        cli(h, &["sample", "help"])["data"]["commands"],
+        s["commands"]
+    );
+    let r = cli(h, &["sample", "echo"]);
+    assert_eq!(r["next"], "inspect");
+    assert_eq!(r["data"]["count"], 2);
+    fs::remove_file(p.join("ran")).unwrap();
+    s["desktop"] = json!(true);
+    write(&s);
+    for a in [
+        &["plugin", "sample", "echo"][..],
+        &["private", "plugin", "sample", "echo"],
+        &["personal", "plugin", "sample", "echo"],
+    ] {
+        assert!(!cmd(h, a, "{}").contains("Provide item"));
+        assert!(!p.join("ran").exists());
+    }
+    s["timeout_seconds"] = json!(121);
+    write(&s);
+    assert_eq!(cli(h, &["sample", "help"])["code"], "invalid_plugin");
 }

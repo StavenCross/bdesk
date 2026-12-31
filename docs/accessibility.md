@@ -62,3 +62,10 @@ Native ancestors in web-tree have a null reference. Use their paths to
 reach the document or switch to tree for native controls. Invoke accepts
 only a name shown on the inspected action page. A provider with more
 than 256 actions or an unresponsive action list can be unavailable.
+
+## Cursor movement
+
+Observe consecutive points in the viewer or consecutive focused controls on the
+Human Desktop. The indicator glides between nearby-in-time observations over
+140 ms. The indicator snaps into place when it flips at a screen edge. A new target redirects the animation immediately. The path is visual
+interpolation, not a recording of real mouse motion. It never delays input.

@@ -12,6 +12,7 @@ with a `web` query. The plan uses this document for each subsequent step.
 ## Existing window on the Human Desktop
 
 Run each line separately, replacing the example ID, title and references.
+Since 0.12.0, `personal app find` includes `window_class` from KWin when available (null otherwise). Use it to distinguish applications with similar titles. A class is descriptive metadata, not proof of identity.
 Use a window on the primary display. If minimized, restore it with
 `bdesk personal app focus WINDOW_REF` first.
 
@@ -47,6 +48,7 @@ selected window and title. Unmatched or ambiguous targets remain unavailable.
 On the Agent Desktop, web queries require a single top-level client for the application. Close extra windows or use an ordinary native control if the target is ambiguous.
 A unique visible web frame can expose semantic controls without keyboard
 focus. This does not make that frame the target of global keystrokes.
+For Human Desktop shortcuts when the active flag is missing, XWayland can independently establish keyboard focus. Bdesk checks the keyboard-focused window’s XRes process and full title against the selected KDE window. Without either proof of focus, keyboard input stays unavailable.
 
 ## New Electron process
 

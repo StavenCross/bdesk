@@ -6,13 +6,13 @@ mod checkout;
 pub(super) use checkout::publish_ticket;
 #[cfg(test)]
 mod disconnect;
-use super::agent::DesktopState;
-use bdesk::package::{REVISION, endpoint};
+use super::{agent::DesktopState, backend::Backend, seat::Seat};
+use bdesk::{
+    checkout::Session,
+    package::{REVISION, endpoint},
+};
 const MISMATCH: (&str, &str) = ("refused", "service_revision_mismatch");
-use super::backend::Backend;
 pub use super::backend::Target;
-use super::seat::Seat;
-use bdesk::checkout::Session;
 use rustix::{net::sockopt::socket_peercred, process::getuid};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -105,6 +105,8 @@ fn read_line(socket: &UnixStream) -> Result<Vec<u8>> {
 mod activation;
 pub(crate) use activation::connect;
 mod client;
+mod plugin;
+pub(crate) use client::plugin_context;
 pub use client::{call, invoke};
 #[derive(Default)]
 struct Server {
@@ -148,6 +150,9 @@ impl Server {
             .control
             .validate(who, &r.proof, now)
             .map_err(refused)?;
+        if r.op == "plugin-context" {
+            return self.plugin_environment();
+        }
         let refresh = std::mem::take(&mut state.refresh);
         drop(state);
         let desktop = self.desktop.as_mut().ok_or(IO)?;
@@ -277,22 +282,5 @@ pub fn serve(target: Target) -> Result<Value> {
     Err(IO)
 }
 
-pub(super) fn operator_request(stream: &mut UnixStream, seat: &Seat) -> Result<()> {
-    secure(stream)?;
-    stream
-        .set_read_timeout(Some(Duration::from_millis(150)))
-        .map_err(|_| IO)?;
-    let r: Request = serde_json::from_slice(&read_line(stream)?).map_err(|_| BAD)?;
-    // Status and emergency stop must remain usable even during rollback.
-    let result = match r.op.as_str() {
-        "status" | "stop" => seat.operator(&r.op),
-        op if op == endpoint("play") => seat.operator("play"),
-        op if op == endpoint("handback") => seat.operator("handback"),
-        _ => Err(MISMATCH),
-    };
-    let response = crate::reply(result.map(|mut data| {
-        data["service_revision"] = json!(REVISION);
-        data
-    }));
-    writeln!(stream, "{response}").map_err(|_| LOST)
-}
+mod operator;
+pub(super) use operator::operator_request;

@@ -1,6 +1,12 @@
 //! API v1. Discovery is entirely static. Only explicit calls run a trusted local program.
+mod archive;
+mod cancellation;
+mod input;
+pub(crate) mod recipe;
 mod runner;
+mod settings;
 use crate::Result;
+use input::read_args;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, io::Read, path::PathBuf};
@@ -25,6 +31,9 @@ fn plugin_id(s: &str) -> Result<()> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Spec {
+    #[serde(default)]
+    desktop: bool,
+    timeout_seconds: Option<u64>,
     api: u32,
     id: String,
     version: String,
@@ -37,27 +46,20 @@ struct Spec {
 #[serde(deny_unknown_fields)]
 struct Signature {
     description: String,
-    arguments: BTreeMap<String, String>,
+    #[serde(rename = "inputSchema", skip_serializing_if = "Option::is_none")]
+    schema: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arguments: Option<BTreeMap<String, String>>,
 }
 impl Signature {
     fn accepts(&self, args: &Value) -> bool {
-        args.as_object().is_some_and(|obj| {
-            obj.len() == self.arguments.len()
-                && self.arguments.iter().all(|(k, t)| {
-                    let v = &args[k];
-                    match t.as_str() {
-                        "string" => v.is_string(),
-                        "integer" => v.is_i64() || v.is_u64(),
-                        "number" => v.is_number(),
-                        "boolean" => v.is_boolean(),
-                        "object" => v.is_object(),
-                        "array" => v.is_array(),
-                        _ => false,
-                    }
-                })
-        })
+        let Some(arguments) = &self.arguments else {
+            return args.is_object();
+        };
+        accepts(arguments, args)
     }
 }
+use input::{accepts, valid_types};
 struct Catalog {
     root: PathBuf,
     settings: PathBuf,
@@ -82,6 +84,13 @@ impl Catalog {
     fn load(&self, id: &str) -> Result<Spec> {
         plugin_id(id)?;
         let dir = self.root.join(id);
+        let spec = Self::validate_dir(&dir)?;
+        if spec.id != id {
+            return Err(INVALID);
+        }
+        Ok(spec)
+    }
+    fn validate_dir(dir: &std::path::Path) -> Result<Spec> {
         let file = dir.join("plugin.json");
         if !dir.symlink_metadata().is_ok_and(|m| m.is_dir())
             || !file
@@ -95,7 +104,8 @@ impl Catalog {
         if s.api != 1 {
             return Err(("refused", "plugin_api_unsupported"));
         }
-        if s.id != id
+        if !(1..=120).contains(&s.timeout_seconds.unwrap_or(15))
+            || plugin_id(&s.id).is_err()
             || s.version.is_empty()
             || s.version.len() > 64
             || s.version.chars().any(char::is_control)
@@ -105,13 +115,11 @@ impl Catalog {
                 id_ok(name)
                     && name != "help"
                     && !sig.description.is_empty()
-                    && sig.arguments.iter().all(|(k, t)| {
-                        id_ok(k)
-                            && matches!(
-                                t.as_str(),
-                                "string" | "integer" | "number" | "boolean" | "object" | "array"
-                            )
-                    })
+                    && match (&sig.arguments, &sig.schema) {
+                        (None, Some(schema)) => schema["type"] == "object",
+                        (Some(arguments), None) => valid_types(arguments),
+                        _ => false,
+                    }
             })
         {
             return Err(INVALID);
@@ -122,25 +130,6 @@ impl Catalog {
         }
         crate::require_executable(exe, "plugin_not_executable")?;
         Ok(s)
-    }
-    fn enabled(&self, s: &Spec) -> bool {
-        fs::read_to_string(self.settings.join(&s.id)).is_ok_and(|v| v == s.version)
-    }
-    fn toggle(&self, id: &str, on: bool) -> Result<Value> {
-        plugin_id(id)?;
-        let path = self.settings.join(id);
-        if on {
-            let spec = self.load(id)?;
-            fs::create_dir_all(&self.settings).map_err(|_| IO)?;
-            let mut tmp = tempfile::NamedTempFile::new_in(&self.settings).map_err(|_| IO)?;
-            std::io::Write::write_all(&mut tmp, spec.version.as_bytes()).map_err(|_| IO)?;
-            tmp.persist(path).map_err(|_| IO)?;
-        } else if let Err(e) = fs::remove_file(path)
-            && e.kind() != std::io::ErrorKind::NotFound
-        {
-            return Err(IO);
-        }
-        Ok(json!({"id":id,"enabled":on}))
     }
     fn list(&self, app: Option<&str>) -> Result<Value> {
         let mut plugins = BTreeMap::new();
@@ -174,10 +163,16 @@ pub fn describe(id: &str) -> Result<Value> {
     let c = Catalog::open()?;
     let s = c.load(id)?;
     Ok(
-        json!({"id":id,"api":s.api,"version":s.version,"apps":s.apps,"enabled":c.enabled(&s),"commands":s.commands}),
+        json!({"id":id,"api":s.api,"version":s.version,"apps":s.apps,"enabled":c.enabled(&s),"desktop":s.desktop,"timeout_seconds":s.timeout_seconds.unwrap_or(15),"commands":s.commands}),
     )
 }
-pub fn call(id: &str, command: &str, args: &Value) -> Result<Value> {
+pub fn call(
+    id: &str,
+    command: &str,
+    args: &Value,
+    desktop: Option<&str>,
+    mcp: bool,
+) -> Result<Value> {
     let c = Catalog::open()?;
     let s = c.load(id)?;
     if !c.enabled(&s) {
@@ -194,33 +189,94 @@ pub fn call(id: &str, command: &str, args: &Value) -> Result<Value> {
     if request.len() > LIMIT {
         return Err(BAD);
     }
-    runner::run(&c.root.join(id), &s.executable, request)
+    execute(
+        &c.root.join(id),
+        &s.executable,
+        request,
+        (s.desktop, desktop),
+        s.timeout_seconds.unwrap_or(15),
+        mcp,
+        false,
+    )
 }
-pub fn cli(words: &[&str]) -> Result<Value> {
+fn execute(
+    dir: &std::path::Path,
+    exe: &str,
+    request: String,
+    (desktop_required, desktop): (bool, Option<&str>),
+    timeout: u64,
+    mcp: bool,
+    recipe: bool,
+) -> Result<Value> {
+    use crate::workspace::service::{Target, plugin_context};
+    let inherited = std::env::var("BDESK_RECIPE").ok();
+    let desktop = if desktop_required {
+        desktop.or(inherited.as_deref())
+    } else {
+        desktop
+    };
+    let target = match (desktop_required, desktop) {
+        (false, None) => None,
+        (true, None | Some("agent")) => Some(Target::Private),
+        (true, Some("human")) => Some(Target::Personal),
+        _ => return Err(BAD),
+    };
+    if let Some(parent) = inherited
+        && let Some(t) = target
+        && !matches!(
+            (parent.as_str(), t),
+            ("agent", Target::Private) | ("human", Target::Personal)
+        )
+    {
+        return Err(("refused", "recipe_target_mismatch"));
+    }
+    let context = target.map(plugin_context).transpose()?;
+    if let Some(v) = &context
+        && v["status"] != "verified"
+    {
+        return Ok(v.clone());
+    }
+    let result = runner::run(
+        dir,
+        exe,
+        request,
+        context.as_ref().map(|v| &v["data"]),
+        timeout,
+        mcp,
+        recipe,
+    )?;
+    if let Some(t) = target
+        && !plugin_context(t).is_ok_and(|v| {
+            v["status"] == "verified"
+                && context
+                    .as_ref()
+                    .is_some_and(|initial| initial["data"]["generation"] == v["data"]["generation"])
+        })
+    {
+        return Err(("unknown", "plugin_interrupted"));
+    }
+    Ok(result)
+}
+pub fn cli(words: &[&str], desktop: Option<&str>) -> Result<Value> {
+    if desktop.is_some() && (!matches!(words,[id,_] if plugin_id(id).is_ok()) || words[1] == "help")
+    {
+        return Err(BAD);
+    }
     match words {
+        ["install", path] if desktop.is_none() && path.ends_with(".tar.gz") => {
+            Catalog::open()?.install(path)
+        }
+        ["remove", id] if desktop.is_none() && !Catalog::open()?.root.join("remove").exists() => {
+            Catalog::open()?.remove(id)
+        }
         ["list"] => list(None),
         ["list", app] => list(Some(app)),
         ["enable", id] => Catalog::open()?.toggle(id, true),
         ["disable", id] => Catalog::open()?.toggle(id, false),
         ["describe", id] | [id, "help"] => describe(id),
         [id, command] => {
-            use std::io::IsTerminal;
-            let mut bytes = vec![];
-            if !std::io::stdin().is_terminal() {
-                std::io::stdin()
-                    .take(LIMIT as u64 + 1)
-                    .read_to_end(&mut bytes)
-                    .map_err(|_| BAD)?;
-            }
-            if bytes.len() > LIMIT {
-                return Err(BAD);
-            }
-            let args = if bytes.is_empty() {
-                json!({})
-            } else {
-                serde_json::from_slice(&bytes).map_err(|_| BAD)?
-            };
-            call(id, command, &args)
+            let args = read_args()?;
+            call(id, command, &args, desktop, false)
         }
         _ => Err(BAD),
     }

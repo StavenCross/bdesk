@@ -29,6 +29,7 @@ impl DesktopState {
         op: &str,
         arg: &str,
         web: bool,
+        owner: &Seat,
         validate: impl Fn() -> Result<()>,
     ) -> Result<Value> {
         let filter: Option<Query> = if arg.starts_with('[') {
@@ -200,6 +201,20 @@ impl DesktopState {
             return Ok(
                 json!({"visited":counts[0],"excluded_scope":counts[1],"not_showing":counts[2],"unmapped":counts[3],"omitted_name":counts[4],"returned":controls.len(),"partial":partial||more_children.is_some()||controls.iter().any(|v|v.truncated)}),
             );
+        }
+        // Reuse an observed focus. Never scan an application just for decoration.
+        if let Backend::Personal { seat, .. } = &self.backend {
+            let mut focused = controls.iter().filter(|c| c.focused);
+            if let Some(c) = focused.next()
+                && focused.next().is_none()
+                && let Ok(bounds) = self.desktop.control_bounds(pid, c)
+                && let Some((output, bounds)) = seat.focus_marker(arg, web, bounds)
+            {
+                validate()?;
+                owner.get()?.note_focus(output, bounds);
+            } else if op == "focused" || filter.as_ref().is_some_and(|q| q.1 == "focused") {
+                owner.get()?.clear_gesture();
+            }
         }
         let more = controls.len() > 64;
         let mut reply = self.publish_view(

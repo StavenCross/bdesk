@@ -1,10 +1,50 @@
 //! A KWin window ID is a location, never an input grant. Resolve it again
 //! before using an accessibility reference from the selected process.
 use super::*;
+// Some Electron frames omit AT-SPI ACTIVE. Only accept the same visible
+// web surface if XWayland independently confirms focus, owner and title.
+pub(super) fn xwayland_focus(
+    pid: u32,
+    title: &str,
+) -> Option<(
+    x11rb::rust_connection::RustConnection,
+    bdesk::directed::Window,
+)> {
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+    let (x, _) = x11rb::connect(None).ok()?;
+    let win = bdesk::directed::Window::workspace_focus(&x, pid).ok()?;
+    let name = x
+        .intern_atom(true, b"_NET_WM_NAME")
+        .ok()?
+        .reply()
+        .ok()?
+        .atom;
+    let prop = x
+        .get_property(false, win.id(), name, AtomEnum::ANY, 0, 4096)
+        .ok()?
+        .reply()
+        .ok()?;
+    (prop.bytes_after == 0 && prop.value == title.as_bytes()).then_some((x, win))
+}
 
+fn window_class(info: &Props) -> Option<&str> {
+    info.get("resourceClass")
+        .and_then(|v| <&str>::try_from(v).ok())
+}
+struct WindowInfo {
+    pid: u32,
+    caption: String,
+    minimized: bool,
+    class: Option<String>,
+}
 impl Seat {
     pub(super) fn details(&self, id: &str) -> Check<(u32, String)> {
-        let (pid, caption, minimized) = self.primary_window(id)?;
+        let WindowInfo {
+            pid,
+            caption,
+            minimized,
+            ..
+        } = self.primary_window(id)?;
         if minimized {
             return Err("unsafe_window");
         }
@@ -13,7 +53,7 @@ impl Seat {
 
     // Discovery and explicit activation also need minimized windows. All
     // accessibility and directed input still go through visible details.
-    fn primary_window(&self, id: &str) -> Check<(u32, String, bool)> {
+    fn primary_window(&self, id: &str) -> Check<WindowInfo> {
         let info: Props = Proxy::new(&self.bus, "org.kde.KWin", "/KWin", "org.kde.KWin")
             .map_err(|_| "kwin")?
             .call("getWindowInfo", &(id,))
@@ -39,7 +79,12 @@ impl Seat {
             .get("caption")
             .and_then(|p| <&str>::try_from(p).ok())
             .ok_or("unsafe_window")?;
-        Ok((pid as u32, caption.to_owned(), minimized))
+        Ok(WindowInfo {
+            pid: pid as u32,
+            caption: caption.to_owned(),
+            minimized,
+            class: window_class(&info).map(str::to_owned),
+        })
     }
 
     // Return a visible screen rectangle relative to the checked primary.
@@ -74,14 +119,20 @@ impl Seat {
             let Some(id) = hit.0.strip_prefix("0_") else {
                 continue;
             };
-            let Ok((_, caption, minimized)) = self.primary_window(id) else {
+            let Ok(WindowInfo {
+                caption,
+                minimized,
+                class,
+                ..
+            }) = self.primary_window(id)
+            else {
                 continue;
             };
             if windows.len() == 10 {
                 truncated = true;
                 break;
             }
-            windows.push(json!({"ref":id,"minimized":minimized,"title":caption.chars().take(100).collect::<String>()}));
+            windows.push(json!({"ref":id,"window_class":class,"minimized":minimized,"title":caption.chars().take(100).collect::<String>()}));
         }
         self.check()?;
         Ok(json!({"windows":windows,"truncated":truncated}))
@@ -89,7 +140,7 @@ impl Seat {
 
     /// Only invoke the switch-window action returned by this compositor.
     pub fn focus(&self, id: &str, ready: impl FnOnce() -> Check<()>) -> Check<()> {
-        let (_, caption, _) = self
+        let WindowInfo { caption, .. } = self
             .primary_window(id)
             .map_err(|_| "application_unavailable")?;
         let action = format!("0_{id}");
@@ -104,8 +155,39 @@ impl Seat {
             .map_err(|_| "focus_unverified")
     }
 
-    pub fn active(&self, desktop: &bdesk::accessibility::Desktop, id: &str) -> Check<(u32, bool)> {
-        self.surface(desktop, id, false)
+    // The initial active() call has already resolved the document. Keep
+    // checking its exact window without walking the web tree for each key.
+    pub fn recheck_keyboard(&self, desktop: &bdesk::accessibility::Desktop, id: &str) -> Check<()> {
+        match self.surface(desktop, id, false) {
+            Err("active_window_required") => {
+                let (pid, caption) = self.details(id)?;
+                xwayland_focus(pid, &caption).ok_or("active_window_required")?;
+                Ok(())
+            }
+            result => result.map(|_| ()),
+        }
+    }
+
+    pub fn active(
+        &self,
+        desktop: &bdesk::accessibility::Desktop,
+        id: &str,
+    ) -> Check<Option<(u32, bdesk::accessibility::Control)>> {
+        match self.surface(desktop, id, false) {
+            Err("active_window_required") => {
+                let surface = self.surface(desktop, id, true)?;
+                let controls = desktop.web_controls(surface.0, surface.1)?;
+                require_document(!controls.is_empty())?;
+                let (pid, caption) = self.details(id)?;
+                xwayland_focus(pid, &caption).ok_or("active_window_required")?;
+                let mut focused = controls.into_iter().filter(|c| c.focused);
+                let first = focused.next();
+                Ok(first
+                    .filter(|_| focused.next().is_none())
+                    .map(|c| (surface.0, c)))
+            }
+            other => other.map(|_| None),
+        }
     }
     pub fn surface(
         &self,
@@ -139,4 +221,39 @@ fn selected_web_window() {
     assert!(!rows.is_empty());
     assert_eq!(seat.surface(&desktop, &id, true), Ok((peer, dialog)));
     assert!(seat.surface(&desktop, "invalid-window", true).is_err());
+}
+
+#[test]
+fn report_application_class_independently_of_caption() {
+    let mut info = Props::new();
+    info.insert(
+        "caption".into(),
+        zbus::zvariant::Str::from("Discord").into(),
+    );
+    assert_eq!(window_class(&info), None);
+    info.insert(
+        "resourceClass".into(),
+        zbus::zvariant::Str::from("browser").into(),
+    );
+    assert_eq!(window_class(&info), Some("browser"));
+}
+
+#[test]
+#[ignore = "read-only check of a focused XWayland window on the primary monitor"]
+fn focused_xwayland_shortcut_target() {
+    let id = std::env::var("BDESK_TEST_WINDOW_ID").unwrap();
+    let seat = Seat::connect(zbus::blocking::Connection::session().unwrap()).unwrap();
+    let desktop = bdesk::accessibility::Desktop::connect().unwrap();
+    assert!(seat.surface(&desktop, &id, true).is_ok());
+    seat.active(&desktop, &id).unwrap();
+    assert!(seat.active(&desktop, "invalid-window").is_err());
+}
+
+#[test]
+fn native_frame_does_not_gain_keyboard_focus_from_visibility() {
+    assert!(require_document(false).is_err());
+    assert!(require_document(true).is_ok());
+}
+fn require_document(found: bool) -> Check<()> {
+    found.then_some(()).ok_or("active_window_required")
 }

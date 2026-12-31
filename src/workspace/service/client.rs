@@ -1,7 +1,7 @@
 use super::*;
 pub fn call(target: Target, args: &[&str]) -> Result<Value> {
-    if let ["app", "plan", id] = args {
-        return call(target, &["plan", id]);
+    if let ["app", op @ ("plan" | "keys" | "paste"), id] = args {
+        return call(target, &[op, id]);
     }
     if let ["pointer", reference, command] = args {
         return invoke(target, &["pointer", reference], command.to_string());
@@ -95,7 +95,13 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
         return invoke(target, &[op, reference], offset.to_string());
     }
     let mut body = String::new();
-    if matches!(args, ["plan" | "type" | "insert" | "append" | "key", _]) {
+    if matches!(
+        args,
+        [
+            "keys" | "paste" | "plan" | "type" | "insert" | "append" | "key",
+            _
+        ]
+    ) {
         std::io::stdin()
             .take(65537)
             .read_to_string(&mut body)
@@ -111,6 +117,7 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
         return Err(BAD);
     }
     let (op, arg) = match args {
+        [op @ ("keys" | "paste"), id] if !body.is_empty() => (*op, *id),
         ["plan", id] => ("plan", *id),
         ["app", "type" | "append" | "insert" | "select" | "shortcut"] => return Err(BAD),
         [op @ ("new-x11" | "key" | "click" | "drag" | "hover"), arg]
@@ -139,6 +146,12 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
         [op @ ("new" | "append" | "type" | "save" | "close"), arg] => (*op, *arg),
         _ => return Err(BAD),
     };
+    request(target, op, arg, body)
+}
+pub(crate) fn plugin_context(target: Target) -> Result<Value> {
+    request(target, "plugin-context", "", String::new())
+}
+fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
     let dir = directory(target)?;
     let operator = matches!(op, "status" | "stop" | "play" | "handback");
     let session = if operator {
@@ -151,6 +164,15 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
         .as_ref()
         .and_then(|p| fs::read_to_string(p).ok())
         .unwrap_or_default();
+    // A recipe must not acquire a replacement checkout after human handback.
+    let generation = || {
+        use sha2::{Digest, Sha256};
+        format!("{:x}", Sha256::digest(proof.as_bytes()))
+    };
+    if !operator && env::var("BDESK_GENERATION").is_ok_and(|stamp| stamp != generation()) {
+        return Err(("refused", "stale_checkout"));
+    }
+    let stamp = (op == "plugin-context").then(generation);
     let path = if operator {
         dir.join("operator")
     } else {
@@ -165,7 +187,10 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
             40
         } else if op == "browser" {
             100
-        } else if matches!(op, "screen-check" | "screenshot" | "pointer") {
+        } else if matches!(
+            op,
+            "screen-check" | "screenshot" | "pointer" | "keys" | "paste"
+        ) {
             58
         } else {
             25
@@ -194,5 +219,11 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
     } else {
         read_line(&socket)?
     };
-    serde_json::from_slice(&response).map_err(|_| LOST)
+    let mut value: Value = serde_json::from_slice(&response).map_err(|_| LOST)?;
+    if let Some(stamp) = stamp
+        && value["status"] == "verified"
+    {
+        value["data"]["generation"] = json!(stamp);
+    }
+    Ok(value)
 }

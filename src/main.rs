@@ -35,6 +35,34 @@ fn reply(result: Result<Value>) -> Value {
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if let Ok(parent) = std::env::var("BDESK_RECIPE") {
+        let op = args.first().map(String::as_str);
+        let mismatch = match op {
+            Some("private") => parent != "agent",
+            Some("personal" | "browser" | "open-web") => parent != "human",
+            Some("mcp") => true,
+            _ => false,
+        };
+        // Personal Chrome is served outside the workspace request socket.
+        if parent == "human"
+            && op == Some("browser")
+            && !workspace::service::plugin_context(Target::Personal)
+                .is_ok_and(|v| v["status"] == "verified")
+        {
+            println!("{}", reply(Err(("refused", "stale_checkout"))));
+            return ExitCode::from(2);
+        }
+        if mismatch
+            || (matches!(op, Some("private" | "personal"))
+                && matches!(
+                    args.get(1).map(String::as_str),
+                    Some("checkout" | "release" | "play" | "handback")
+                ))
+        {
+            println!("{}", reply(Err(("refused", "recipe_target_mismatch"))));
+            return ExitCode::from(2);
+        }
+    }
     if args == ["mcp"] || args == ["mcp", "--compact"] {
         return mcp::serve(args.len() == 2);
     }
@@ -47,7 +75,12 @@ fn main() -> ExitCode {
         };
     }
     let result = match words.as_slice() {
-        ["plugin", rest @ ..] => plugin::cli(rest),
+        ["recipe", rest @ ..] => plugin::recipe::cli(rest, None),
+        ["private", "recipe", rest @ ..] => plugin::recipe::cli(rest, Some("agent")),
+        ["personal", "recipe", rest @ ..] => plugin::recipe::cli(rest, Some("human")),
+        ["plugin", rest @ ..] => plugin::cli(rest, None),
+        ["private", "plugin", rest @ ..] => plugin::cli(rest, Some("agent")),
+        ["personal", "plugin", rest @ ..] => plugin::cli(rest, Some("human")),
         ["health"] => Ok(health::report()),
         ["version"] => Ok(
             json!({"version":env!("CARGO_PKG_VERSION"),"packaged":bdesk::package::PACKAGED,"revision":option_env!("BDESK_REVISION")}),
@@ -73,7 +106,7 @@ fn main() -> ExitCode {
         ["browser", "serve", binding] => browser::task::serve(Some(binding)),
         ["browser", args @ ..] => browser::task::cli(args, browser::task::invoke),
         ["--help"] => {
-            println!("bdesk plugin list [APP_ID] | describe ID | enable ID | disable ID | ID COMMAND < arguments.json\nbdesk health          Check desktop services and browser prerequisites without launching them\nbdesk tray            Start the optional desktop tray launcher\nbdesk view            View the private workspace and take control\nbdesk mcp [--compact] Run the local stdio interface\nbdesk [private] browser enroll    Save or replace Playwright pairing in a local terminal\nbdesk browser check   Verify paired personal Chrome using a disposable Example Domain tab
+            println!("bdesk recipe list [SEARCH] | describe ID | enable ID | disable ID\nbdesk [private|personal] recipe run ID < arguments.json\nbdesk plugin install FILE.tar.gz | remove ID\nbdesk [private|personal] plugin ID COMMAND < arguments.json\nbdesk plugin list [APP_ID] | describe ID | enable ID | disable ID | ID COMMAND < arguments.json\nbdesk health          Check desktop services and browser prerequisites without launching them\nbdesk tray            Start the optional desktop tray launcher\nbdesk view            View the private workspace and take control\nbdesk mcp [--compact] Run the local stdio interface\nbdesk [private] browser enroll    Save or replace Playwright pairing in a local terminal\nbdesk browser check   Verify paired personal Chrome using a disposable Example Domain tab
 bdesk browser open < url | navigate REF < url | new-tab REF < url | observe REF | tabs REF [CURSOR] | links REF [CURSOR] | close REF
 bdesk [private] browser windows [CURSOR] | select TARGET   List eligible tabs or attach by target
 bdesk [private] browser reload-extension    Request an idle extension reload. Verify with windows.
@@ -90,7 +123,8 @@ bdesk personal app list available | search NAME_OR_ID | launch ID | launch-elect
 bdesk personal select ENTRY START:END | insert ENTRY < input | type ENTRY < input | append ENTRY < input
 bdesk personal new PATH | observe | type REF | append REF | save REF | close REF | reopen
 bdesk personal new-x11 PATH | hover REF BUTTON_NAME | drag REF X,Y:X,Y | click REF X,Y | key REF < letter    Explicit foreground authority only
-bdesk private|personal app plan TARGET < steps.json    Prefer 1-12 predictable steps. For embedded apps start with action web. Queries web/controls/wait accept search instead of name. For name_truncated use a unique search then inspect with target previous. Example plan [{{\"action\":\"type\",\"name\":\"Query\",\"text\":\"Blue\"}},{{\"action\":\"press\",\"name\":\"Apply\"}}]. Each needs action. Use controls/wait, type (text), press, focus, read, inspect, append, insert, choose, expand, collapse or private shortcut (keys). Match exact role/name or target previous after a unique query. Optional check after input waits for role/name. On interruption see data.next and retry_from.
+bdesk private|personal app keys|paste TARGET < text    Focus first. keys types printable US ASCII. paste replaces clipboard and sends Ctrl+V once for UTF-8. Inspect before retrying.
+bdesk private|personal app plan TARGET < steps.json    Prefer 1-12 predictable steps. For embedded apps start with action web. Queries web/controls/wait accept search instead of name. For name_truncated use a unique search then inspect with target previous. Example plan [{{\"action\":\"type\",\"name\":\"Query\",\"text\":\"Blue\"}},{{\"action\":\"press\",\"name\":\"Apply\"}}]. Each needs action. Use controls/wait, type (text), focused keys/paste (text without selector), press, focus, read, inspect, append, insert, choose, expand, collapse or private shortcut (keys). Match exact role/name or target previous after a unique query. Optional check after input waits for role/name. On interruption see data.next and retry_from.
 bdesk private|personal app tree|web-tree TARGET [--path 0/1] [--offset OFFSET] [--search TEXT] [--compact] | diagnose|diagnose-web TARGET | inspect REF [--offset N] | invoke REF ACTION
 bdesk private shortcut APP_OR_editor KEYS    One chord such as Ctrl+A or Escape
 bdesk private select ENTRY_REF START:END | insert ENTRY_REF < input | append ENTRY_REF < input
