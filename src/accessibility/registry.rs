@@ -48,8 +48,10 @@ impl Desktop {
     // Gecko can wait for an AT-SPI listener before exposing an application.
     // Announce demand once without setting desktop preferences or consuming events.
     pub fn request_provider(&self) -> Result<()> {
+        // A lost reply must not leave a listener on the controller connection.
+        let transient = Self::open_bus(&self.address)?;
         let registry = Proxy::new(
-            &self.bus,
+            &transient,
             "org.a11y.atspi.Registry",
             "/org/a11y/atspi/registry",
             "org.a11y.atspi.Registry",

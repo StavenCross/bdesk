@@ -21,6 +21,7 @@ const EXPIRED: &str = "accessibility_object_lost";
 const EDITABLE: &str = "org.a11y.atspi.EditableText";
 const TEXT: &str = "org.a11y.atspi.Text";
 pub struct Desktop {
+    address: String,
     bus: Connection,
 }
 pub struct Editor<'a> {
@@ -46,21 +47,24 @@ impl Desktop {
         Self::on_session(Builder::address(addr).map_err(|_| "session")?)
     }
     fn on_session(builder: Builder<'_>) -> Result<Self> {
-        let timeout = Duration::from_secs(2);
         let session = builder
-            .method_timeout(timeout)
+            .method_timeout(Duration::from_secs(2))
             .build()
             .map_err(|_| "session")?;
         let proxy = Proxy::new(&session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus")
             .map_err(|_| "a11y_bus")?;
         let address: String = proxy.call("GetAddress", &()).map_err(|_| "a11y_address")?;
         Ok(Self {
-            bus: Builder::address(address.as_str())
-                .map_err(|_| "address")?
-                .method_timeout(timeout)
-                .build()
-                .map_err(|_| "accessibility_bus")?,
+            bus: Self::open_bus(&address)?,
+            address,
         })
+    }
+    fn open_bus(address: &str) -> Result<Connection> {
+        Builder::address(address)
+            .map_err(|_| "address")?
+            .method_timeout(Duration::from_secs(2))
+            .build()
+            .map_err(|_| "accessibility_bus")
     }
     fn interface<'a>(&'a self, object: &'a Object, api: &'static str) -> Result<Proxy<'a>> {
         Proxy::new(&self.bus, object.0.as_str(), object.1.as_str(), api).map_err(|_| EXPIRED)
