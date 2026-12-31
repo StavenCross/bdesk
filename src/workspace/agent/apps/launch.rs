@@ -17,28 +17,11 @@ impl DesktopState {
                     json!({"state":"started","next":"find"}),
                 ),
                 Launch::Desktop(path) if electron => {
-                    // Launch only the same exported Flatpak ID. Never turn a
-                    // desktop file command line into executable shell input.
-                    let file = std::fs::read_to_string(path).map_err(|_| GONE)?;
-                    if !file
-                        .lines()
-                        .any(|line| line.strip_prefix("X-Flatpak=") == Some(arg))
-                    {
-                        return Err(("refused", "electron_launcher_unsupported"));
-                    }
                     let mut cmd = personal_command("/usr/bin/flatpak", false)?;
-                    let list = std::process::Command::new("/usr/bin/flatpak")
-                        .args(["list", "--app", "--columns=ref"])
-                        .output()
-                        .map_err(|_| GONE)?;
-                    if !list.status.success() {
-                        return Err(GONE);
-                    }
-                    let refs = std::str::from_utf8(&list.stdout).map_err(|_| GONE)?;
                     cmd.args([
                         "run",
                         "--env=ACCESSIBILITY_ENABLED=1",
-                        unique_ref(arg, refs)?,
+                        &flatpak_ref(&path, arg)?,
                     ]);
                     (
                         cmd,
@@ -68,13 +51,31 @@ impl DesktopState {
             self.backend.editors().push(child);
             return Ok(receipt);
         }
-        let Launch::Direct(program) = catalog::resolve(arg, false)? else {
-            return Err(GONE);
-        };
+        let launch = catalog::resolve(arg, false)?;
         let Backend::Private(ws) = &self.backend else {
             return Err(GONE);
         };
-        let mut cmd = ws.command(&program);
+        let registered = matches!(launch, Launch::Desktop(_));
+        let mut cmd = match launch {
+            Launch::Direct(program) => ws.command(program),
+            Launch::Desktop(path) => {
+                let mut cmd = ws.command("/usr/bin/setsid");
+                if electron {
+                    let reference = flatpak_ref(&path, arg)?;
+                    cmd.args([
+                        "/usr/bin/flatpak",
+                        "run",
+                        "--env=ACCESSIBILITY_ENABLED=1",
+                        &reference,
+                    ]);
+                } else {
+                    cmd.args(["/usr/bin/gio", "launch"]).arg(path);
+                }
+                cmd.env("APPIMAGE_EXTRACT_AND_RUN", "1")
+                    .env("GTK_A11Y", "atspi");
+                cmd
+            }
+        };
         if electron {
             super::super::electron(&mut cmd);
         }
@@ -83,16 +84,85 @@ impl DesktopState {
         let child = cmd
             .spawn()
             .map_err(|_| ("unavailable", "application_launch"))?;
-        let pid = child.id();
-        self.backend.editors().push(child);
+        let launcher = child.id();
+        let session = registered.then_some(launcher);
+        let pid = if registered {
+            // Observe the X server's client, never the short-lived GIO launcher.
+            let observed = wait(
+                || {
+                    if let Err(e) = seat.get().and_then(|mut s| {
+                        s.control
+                            .validate(who, proof, Instant::now())
+                            .map_err(|e| ("refused", e))
+                    }) {
+                        return Some(Err(e));
+                    }
+                    let active = ws
+                        .root_windows(b"_NET_ACTIVE_WINDOW", 1)?
+                        .value32()?
+                        .next()?;
+                    let pid = Window::client_pid(&ws.x, active)?;
+                    bdesk::accessibility::in_session(pid, launcher).then_some(Ok(pid))
+                },
+                "window_not_observed",
+            );
+            self.backend.editors().push(child);
+            match observed {
+                Ok(result) => result?,
+                Err(_) => {
+                    return Ok(
+                        json!({"state":"dispatched","observation_required":true,"code":"window_not_observed"}),
+                    );
+                }
+            }
+        } else {
+            self.backend.editors().push(child);
+            launcher
+        };
         self.apps.push(App {
             owner: who.clone(),
             id: id.clone(),
             name: arg.to_owned(),
+            session,
             pid,
         });
         Ok(json!({"app":id,"state":"started","next":if electron {"web"} else {"controls"}}))
     }
+    pub(super) fn app_peer(
+        &self,
+        who: &Session,
+        pid: u32,
+    ) -> std::result::Result<u32, &'static str> {
+        let app = self
+            .apps
+            .iter()
+            .find(|a| &a.owner == who && a.pid == pid)
+            .ok_or("application_unavailable")?;
+        match app.session {
+            Some(session) => self.desktop.registered_peer(pid, session),
+            None => Ok(pid),
+        }
+    }
+}
+
+// Use a unique exported Flatpak for explicit Electron flags on either desktop.
+fn flatpak_ref(path: &std::path::Path, id: &str) -> Result<String> {
+    let file = std::fs::read_to_string(path).map_err(|_| GONE)?;
+    if !file
+        .lines()
+        .any(|line| line.strip_prefix("X-Flatpak=") == Some(id))
+    {
+        return Err(("refused", "electron_launcher_unsupported"));
+    }
+    let list = std::process::Command::new("/usr/bin/flatpak")
+        .args(["list", "--app", "--columns=ref"])
+        .output()
+        .map_err(|_| GONE)?;
+    if !list.status.success() {
+        return Err(GONE);
+    }
+    let refs = std::str::from_utf8(&list.stdout).map_err(|_| GONE)?;
+    unique_ref(id, refs).map(str::to_owned)
 }
 
 fn unique_ref<'a>(id: &str, refs: &'a str) -> Result<&'a str> {
@@ -121,4 +191,44 @@ fn flatpak_must_have_one_installed_ref() {
         .is_err()
     );
     assert!(unique_ref("org.example.Other", rows).is_err());
+}
+
+#[test]
+#[ignore = "requires the KCalc Flatpak and disposable private display"]
+fn private_flatpak_window_and_accessibility_proxy() {
+    let mut state = DesktopState::start(Target::Private).unwrap();
+    let seat = Seat::default();
+    let who = Session::new("codex", "fixture", "launcher").unwrap();
+    let proof = seat
+        .get()
+        .unwrap()
+        .control
+        .checkout(&who, Instant::now())
+        .unwrap();
+    let mut call = |op: &str, arg: &str| state.app(&who, &seat, &proof, op, arg, "");
+    let launched = call("launch", "org.kde.kcalc").unwrap();
+    let id = launched["app"].as_str().expect("KCalc window");
+    let controls = call("controls", id).unwrap();
+    let rows = controls["controls"].as_array().unwrap();
+    assert!(
+        rows.iter()
+            .any(|c| c["role"] == "button" && c["enabled"] == true)
+    );
+    let reference = rows
+        .iter()
+        .find(|c| c["role"] == "button" && c["name"] == "Seven")
+        .unwrap()["ref"]
+        .as_str()
+        .unwrap();
+    call("press", reference).unwrap();
+    assert!(call("press", reference).is_err());
+    let app = state.apps.iter().find(|a| a.id == id).unwrap();
+    let peer = state.app_peer(&who, app.pid).unwrap();
+    assert_ne!(app.pid, peer);
+    assert!(
+        state
+            .desktop
+            .registered_peer(app.pid, std::process::id())
+            .is_err()
+    );
 }

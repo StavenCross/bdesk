@@ -9,13 +9,27 @@ Run `bdesk private app search Editor` for up to eight matching names and IDs. Na
 | Route | Meaning |
 | --- | --- |
 | `direct` | A system program can be started without extra arguments. |
-| `desktop` | GIO can dispatch the registration on the personal desktop. |
-| `personal_only` | This registration requires the personal route. Bdesk leaves the current target unchanged. |
+| `desktop` | GIO can dispatch the registered desktop entry on the selected desktop. |
 | `terminal_required` | The entry requests a terminal host. |
 | `browser` | Use the separate Chrome profile controls. |
 | `application_missing`, `launcher_missing` | A required executable was unavailable. |
 
 After `bdesk private app launch ID`, inspect `bdesk private app list owned`. A launch receipt only confirms dispatch or startup. Check for a focused window before input. If an existing instance handled the request elsewhere, inspect the intended desktop separately. Never switch targets automatically.
+
+## Registered applications on the Agent Desktop
+
+For Flatpaks, AppImages and other shortcuts, use the installed desktop ID.
+Bdesk runs `gio launch` under `setsid` with the workspace display, temporary
+home and session bus. The launcher can exit before the window appears.
+Bdesk matches the active X11 client to the launch session and can use a
+separate Flatpak accessibility proxy in that session.
+
+Use the returned `app` for controls. If no window matches within six seconds,
+the response reports `window_not_observed`. The app may still open later or
+hand off to an existing instance. Check the viewer before trying again.
+Programs that leave the session, need an unavailable host service, or
+require a different home may be visible but lack an app reference.
+The Agent Desktop does not inherit Human Desktop browser profiles.
 
 ## Inspect and act
 

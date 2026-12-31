@@ -2,21 +2,19 @@
 use super::*;
 const BAD: (&str, &str) = ("refused", "unsupported_application");
 const SYSTEM: &str = "/usr/share/applications";
-fn roots(personal: bool) -> Vec<PathBuf> {
+fn roots() -> Vec<PathBuf> {
     let mut roots = vec![PathBuf::from(SYSTEM)];
-    if personal {
-        if let Some(home) = std::env::var_os("HOME") {
-            let home = PathBuf::from(home);
-            roots.extend([
-                home.join(".local/share/applications"),
-                home.join(".local/share/flatpak/exports/share/applications"),
-            ]);
-        }
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
         roots.extend([
-            PathBuf::from("/var/lib/flatpak/exports/share/applications"),
-            PathBuf::from("/usr/local/share/applications"),
+            home.join(".local/share/applications"),
+            home.join(".local/share/flatpak/exports/share/applications"),
         ]);
     }
+    roots.extend([
+        PathBuf::from("/var/lib/flatpak/exports/share/applications"),
+        PathBuf::from("/usr/local/share/applications"),
+    ]);
     roots
 }
 
@@ -26,7 +24,7 @@ pub(super) enum Launch {
 }
 
 pub(super) fn resolve(id: &str, personal: bool) -> Result<Launch> {
-    lookup(id, personal, &roots(personal))
+    lookup(id, personal, &roots())
 }
 
 fn simple(s: &str) -> bool {
@@ -88,13 +86,14 @@ fn entry(id: &str, personal: bool, dirs: &[PathBuf]) -> Result<Entry> {
         || !simple(program)
         || exec.any(|s| !matches!(s, "%u" | "%U" | "%f" | "%F"))
     {
-        // Only GIO expands arguments. The private workspace needs the direct child PID.
-        if crate::require_executable("/usr/bin/gio", "application_missing").is_err() {
+        // GIO expands registered arguments on either desktop.
+        if crate::require_executable("/usr/bin/gio", "application_missing").is_err()
+            || (!personal
+                && crate::require_executable("/usr/bin/setsid", "application_missing").is_err())
+        {
             ("launcher_missing", None)
-        } else if personal {
-            ("desktop", Some(Launch::Desktop(path)))
         } else {
-            ("personal_only", None)
+            ("desktop", Some(Launch::Desktop(path)))
         }
     } else if crate::require_executable(&binary, "application_missing").is_ok() {
         ("direct", Some(Launch::Direct(binary)))
@@ -140,7 +139,7 @@ fn ids(dirs: &[PathBuf]) -> Result<std::collections::BTreeSet<String>> {
 }
 
 pub(super) fn available(personal: bool) -> Result<Vec<String>> {
-    let dirs = roots(personal);
+    let dirs = roots();
     Ok(ids(&dirs)?
         .into_iter()
         .filter(|id| lookup(id, personal, &dirs).is_ok())
@@ -148,7 +147,7 @@ pub(super) fn available(personal: bool) -> Result<Vec<String>> {
 }
 
 pub(super) fn search(query: &str, personal: bool) -> Result<Value> {
-    matches_in(query, personal, &roots(true))
+    matches_in(query, personal, &roots())
 }
 
 fn matches_in(query: &str, personal: bool, dirs: &[PathBuf]) -> Result<Value> {
@@ -171,7 +170,7 @@ fn matches_in(query: &str, personal: bool, dirs: &[PathBuf]) -> Result<Value> {
     Ok(json!({"matches":rows,"more":more}))
 }
 #[test]
-fn registered_launch_preserves_arguments_and_stays_personal() {
+fn registered_launch_uses_desktop_entry_on_both_targets() {
     let dir = tempfile::tempdir().unwrap();
     let entry = dir.path().join("example.desktop");
     let dirs = [dir.path().to_path_buf()];
@@ -181,7 +180,7 @@ fn registered_launch_preserves_arguments_and_stays_personal() {
     )
     .unwrap();
     assert!(matches!(lookup("example",true,&dirs),Ok(Launch::Desktop(path)) if path==entry));
-    assert!(lookup("example", false, &dirs).is_err());
+    assert!(matches!(lookup("example",false,&dirs),Ok(Launch::Desktop(path)) if path==entry));
     assert!(lookup("../example", true, &dirs).is_err());
 }
 
@@ -205,14 +204,14 @@ fn registrations_have_separate_routes() {
     add(0, "browser", "google-chrome-stable %U");
     add(0, "broken", "");
     assert!(lookup("editor", true, &dirs).is_ok());
-    assert!(lookup("editor", false, &dirs).is_err());
+    assert!(lookup("editor", false, &dirs).is_ok());
     assert!(lookup("browser", true, &dirs).is_err());
     assert!(lookup("shell", true, &dirs).is_err());
     assert!(lookup("absent", true, &dirs).is_err());
     let rows = matches_in("EXAMPLE", false, &dirs).unwrap();
     assert_eq!(rows["matches"].as_array().unwrap().len(), 3);
     assert_eq!(rows["matches"][0]["route"], "browser");
-    assert_eq!(rows["matches"][1]["route"], "personal_only");
+    assert_eq!(rows["matches"][1]["route"], "desktop");
     assert_eq!(rows["matches"][2]["route"], "terminal_required");
     assert_eq!(
         matches_in("absent", false, &dirs).unwrap()["matches"],

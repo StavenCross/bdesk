@@ -24,6 +24,7 @@ pub(super) struct App {
     pub(super) id: String,
     name: String,
     pub(super) pid: u32,
+    pub(super) session: Option<u32>,
 }
 pub(super) enum Scan {
     Window {
@@ -226,7 +227,7 @@ impl DesktopState {
                         check()
                     };
                     return private()?.point(
-                        pid,
+                        window.client_pid(pid),
                         bounds,
                         &format!("{},{}", bounds.2 / 2, bounds.3 / 2),
                         op,

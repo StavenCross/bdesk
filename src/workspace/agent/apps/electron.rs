@@ -25,6 +25,7 @@ app.whenReady().then(()=>{
     command.arg(file);
     let pid = ws.spawn(command).unwrap();
     state.apps.push(App {
+        session: None,
         owner: who.clone(),
         id: "fixture".into(),
         pid,

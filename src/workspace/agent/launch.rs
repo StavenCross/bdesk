@@ -1,6 +1,11 @@
 use super::*;
 impl DesktopState {
     pub(super) fn collect_editors(&mut self) {
+        // Registered launchers can exit before the actual window is mapped.
+        self.apps.retain(|app| {
+            app.session
+                .is_none_or(|sid| bdesk::accessibility::in_session(app.pid, sid))
+        });
         // Collect operator-closed editors, including superseded windows. Only a
         // verified agent Close keeps a draft eligible for Reopen.
         self.backend.editors().retain_mut(|child| {

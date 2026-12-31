@@ -2,11 +2,18 @@
 use super::*;
 
 pub(in crate::workspace::agent) enum Selected {
-    Private(Surface, bool),
+    Private(Surface, bool, u32),
     Personal { id: String, dialog: bool, web: bool },
 }
 
 impl Selected {
+    pub(super) fn client_pid(&self, peer: u32) -> u32 {
+        if let Self::Private(_, _, pid) = self {
+            *pid
+        } else {
+            peer
+        }
+    }
     pub(super) fn scan(
         &self,
         desktop: &bdesk::accessibility::Desktop,
@@ -15,13 +22,13 @@ impl Selected {
     ) -> std::result::Result<bdesk::accessibility::ControlPage, &'static str> {
         let web = matches!(
             self,
-            Self::Private(_, true) | Self::Personal { web: true, .. }
+            Self::Private(_, true, _) | Self::Personal { web: true, .. }
         );
         desktop.control_page(pid, self.dialog(), web, start)
     }
     pub(super) fn dialog(&self) -> bool {
         match self {
-            Self::Private(s, _) => s.dialog(),
+            Self::Private(s, _, _) => s.dialog(),
             Self::Personal { dialog, .. } => *dialog,
         }
     }
@@ -29,17 +36,18 @@ impl Selected {
         &self,
         state: &DesktopState,
         who: &Session,
-        pid: u32,
+        peer: u32,
         editor: bool,
     ) -> Result<()> {
         match (self, &state.backend) {
-            (Self::Private(s, web), Backend::Private(ws)) => {
+            (Self::Private(s, web, client), Backend::Private(ws)) => {
+                let pid = *client;
                 if *web && super::super::focus::single_client(ws, pid).is_none() {
                     return Err(STALE);
                 }
                 if editor {
                     s.editor(state, who, pid)?;
-                } else if !state.apps.iter().any(|a| &a.owner == who && a.pid == pid) {
+                } else if state.app_peer(who, pid) != Ok(peer) {
                     return Err(STALE);
                 }
                 (Surface::current(ws, pid) == Some(*s))
@@ -47,7 +55,7 @@ impl Selected {
                     .ok_or(STALE)
             }
             (Self::Personal { id, dialog, web }, Backend::Personal { seat, .. }) => {
-                (seat.surface(&state.desktop, id, *web) == Ok((pid, *dialog)))
+                (seat.surface(&state.desktop, id, *web) == Ok((peer, *dialog)))
                     .then_some(())
                     .ok_or(STALE)
             }
@@ -115,10 +123,20 @@ impl DesktopState {
                         if op == "web" && super::super::focus::single_client(ws, pid).is_none() {
                             return Some(Err(("refused", "ambiguous_window")));
                         }
-                        (
-                            pid,
-                            Selected::Private(Surface::current(ws, pid)?, op == "web"),
-                        )
+                        let surface = Surface::current(ws, pid)?;
+                        let peer = if editor {
+                            pid
+                        } else {
+                            match self.app_peer(who, pid) {
+                                Ok(peer) => peer,
+                                Err("no_app") => {
+                                    reason = unavailable();
+                                    return None;
+                                }
+                                Err(e) => return Some(Err(("unavailable", e))),
+                            }
+                        };
+                        (peer, Selected::Private(surface, op == "web", pid))
                     }
                     Backend::Personal { seat, .. } => {
                         let (pid, dialog) = match seat.surface(&self.desktop, arg, op == "web") {

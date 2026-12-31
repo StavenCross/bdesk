@@ -97,7 +97,7 @@ Run the following **as the desktop user**. Keep the same terminal through setup.
 ```bash
 type -a bdesk || true
 systemctl --user is-active graphical-session.target
-for path in /usr/bin/{xauth,dbus-daemon,xdg-dbus-proxy,kwrite,secret-tool,google-chrome-stable,kscreen-doctor,gio,gst-launch-1.0} /usr/libexec/{at-spi-bus-launcher,at-spi2-registryd}; do
+for path in /usr/bin/{xauth,dbus-daemon,xdg-dbus-proxy,kwrite,secret-tool,google-chrome-stable,kscreen-doctor,gio,setsid,gst-launch-1.0} /usr/libexec/{at-spi-bus-launcher,at-spi2-registryd}; do
   test -x "$path" || echo "Missing $path"
 done
 ```

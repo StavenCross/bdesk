@@ -37,10 +37,10 @@ focus. This does not make that frame the target of global keystrokes.
 
 ## New Electron process
 
-Use `bdesk private app launch-electron ID` on an eligible direct Agent Desktop
-launcher, then `bdesk private app web APP_REF`. The Human Desktop also accepts
-`bdesk personal app launch-electron ID` for a direct executable or an exported
-Flatpak with one installed ref. Find the window after launch. The Flatpak
+Use `bdesk private app launch-electron ID`, then `bdesk private app web APP_REF`.
+On the Human Desktop, use `bdesk personal app launch-electron ID` and find
+the window after launch. Both accept direct executables and exported
+Flatpaks with one installed ref. The Flatpak
 route uses the default app entry point without desktop-file arguments.
 Use the ordinary launcher for other applications.
 

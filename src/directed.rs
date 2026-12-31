@@ -55,6 +55,9 @@ impl Window {
         self.id
     }
     pub fn owned(x: &RustConnection, id: u32, pid: u32) -> Option<()> {
+        (Self::client_pid(x, id)? == pid).then_some(())
+    }
+    pub fn client_pid(x: &RustConnection, id: u32) -> Option<u32> {
         let mask = ClientIdMask::LOCAL_CLIENT_PID;
         let clients = x
             .res_query_client_ids(&[ClientIdSpec { client: id, mask }])
@@ -62,10 +65,10 @@ impl Window {
             .reply()
             .ok()?
             .ids;
-        if clients.len() != 1 || clients[0].spec.mask != mask || clients[0].value != [pid] {
+        if clients.len() != 1 || clients[0].spec.mask != mask || clients[0].value.len() != 1 {
             return None;
         }
-        Some(())
+        clients[0].value.first().copied().filter(|pid| *pid > 0)
     }
     pub fn bounds(&self) -> (i32, i32, i32, i32) {
         (

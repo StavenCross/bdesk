@@ -187,3 +187,37 @@ fn registered_flatpak_peer() {
         rows.iter().filter(|c| c.role == "button").count()
     );
 }
+
+// A private desktop registration starts in a fresh POSIX session. Flatpak
+// can give the window and its accessibility proxy different process groups.
+pub fn in_session(pid: u32, session: u32) -> bool {
+    use rustix::process::{Pid, getsid};
+    Pid::from_raw(pid as i32)
+        .and_then(|p| getsid(Some(p)).ok())
+        .is_some_and(|s| s.as_raw_nonzero().get() as u32 == session)
+}
+
+impl Desktop {
+    pub fn registered_peer(&self, client: u32, session: u32) -> Result<u32> {
+        if !in_session(client, session) {
+            return Err("application_unavailable");
+        }
+        let mut proxy = None;
+        for (name, _) in self.applications()? {
+            let Ok(peer) = self.pid(&name) else { continue };
+            if peer == client {
+                return Ok(peer);
+            }
+            if in_session(peer, session)
+                && std::fs::read_link(format!("/proc/{peer}/exe"))
+                    .is_ok_and(|p| p == std::path::Path::new("/usr/bin/xdg-dbus-proxy"))
+            {
+                if proxy.is_some() {
+                    return Err("ambiguous_app");
+                }
+                proxy = Some(peer);
+            }
+        }
+        proxy.ok_or("no_app")
+    }
+}

@@ -7,7 +7,7 @@ mod discovery;
 mod registry;
 mod selection;
 use discovery::discover;
-pub use registry::Application;
+pub use registry::{Application, in_session};
 use std::{collections::VecDeque, time::Duration};
 use zbus::{
     blocking::{Connection, Proxy, connection::Builder},

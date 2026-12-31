@@ -29,6 +29,7 @@ fn visual_fallback() {
     let pid = child.id();
     ws.editors.0.push(child);
     state.apps.push(App {
+        session: None,
         owner: who.clone(),
         id: "fixture".into(),
         pid,
@@ -131,6 +132,7 @@ fn ambiguous_same_process_focus_is_refused() {
     let pid = child.id();
     ws.editors.0.push(child);
     state.apps.push(App {
+        session: None,
         owner: who.clone(),
         id: "pair".into(),
         pid,
