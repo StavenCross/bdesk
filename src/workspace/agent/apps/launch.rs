@@ -56,6 +56,7 @@ impl DesktopState {
             return Err(GONE);
         };
         let registered = matches!(launch, Launch::Desktop(_));
+        let mut entry = None;
         let mut cmd = match launch {
             Launch::Direct(program) => ws.command(program),
             Launch::Desktop(path) => {
@@ -69,7 +70,27 @@ impl DesktopState {
                         &reference,
                     ]);
                 } else {
-                    cmd.args(["/usr/bin/gio", "launch"]).arg(path);
+                    // A workspace bus cannot activate host desktop services.
+                    // Let GIO expand the original Exec line on this display.
+                    let contents = std::fs::read_to_string(&path).map_err(|_| GONE)?;
+                    if contents
+                        .lines()
+                        .any(|line| line.trim() == "DBusActivatable=true")
+                    {
+                        let copy = tempfile::Builder::new()
+                            .suffix(".desktop")
+                            .tempfile_in(ws.dir.path())
+                            .map_err(|_| GONE)?;
+                        let body = contents
+                            .lines()
+                            .filter(|line| line.trim() != "DBusActivatable=true")
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        std::fs::write(copy.path(), body).map_err(|_| GONE)?;
+                        entry = Some(copy);
+                    }
+                    cmd.args(["/usr/bin/gio", "launch"])
+                        .arg(entry.as_ref().map_or(path.as_path(), |f| f.path()));
                 }
                 // Discover user installations without inheriting the desktop home.
                 if let Some(home) = std::env::var_os("HOME") {

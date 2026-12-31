@@ -16,7 +16,7 @@ pub(super) fn normal_client(x: &RustConnection, id: u32) -> Option<()> {
             atom(b"_NET_WM_WINDOW_TYPE")?,
             AtomEnum::ATOM,
             0,
-            1,
+            2,
         )
         .ok()?
         .reply()
@@ -37,8 +37,20 @@ pub(super) fn normal_client(x: &RustConnection, id: u32) -> Option<()> {
     {
         return None;
     }
-    (transient.type_ == 0 && kind.value32()?.next()? == atom(b"_NET_WM_WINDOW_TYPE_NORMAL")?)
+    let types = kind.value32()?.collect::<Vec<_>>();
+    let normal = atom(b"_NET_WM_WINDOW_TYPE_NORMAL")?;
+    let hint = if types.len() == 2 {
+        atom(b"_KDE_NET_WM_WINDOW_TYPE_OVERRIDE")
+    } else {
+        None
+    };
+    (transient.type_ == 0 && kind.bytes_after == 0 && normal_type(&types, normal, hint))
         .then_some(())
+}
+
+// KDE can prepend a decoration hint to the standard window type.
+fn normal_type(types: &[u32], normal: u32, hint: Option<u32>) -> bool {
+    types == [normal] || hint.is_some_and(|kde| types == [kde, normal])
 }
 
 impl Workspace {
@@ -138,4 +150,12 @@ impl Workspace {
         self.manager_pid = Pid::from_raw(pid as i32);
         self.verify_manager(pid, prefix)
     }
+}
+
+#[test]
+fn normal_type_after_kde_decoration_hint() {
+    assert!(normal_type(&[1], 1, Some(2)));
+    assert!(normal_type(&[2, 1], 1, Some(2)));
+    assert!(!normal_type(&[3, 1], 1, Some(2)));
+    assert!(!normal_type(&[2, 3], 1, Some(2)));
 }

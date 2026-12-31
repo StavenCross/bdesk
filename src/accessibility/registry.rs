@@ -95,10 +95,22 @@ impl Desktop {
             (Some(app), Some(Application(root))) if app != *root => return Err("different_app"),
             (Some(app), _) => app,
         };
-        if apps.next().is_some() {
+        let Some(second) = apps.next() else {
+            return Ok(app);
+        };
+        if recovered.is_some() {
             return Err("ambiguous_app");
         }
-        Ok(app)
+        // A single proxy may publish both an empty helper and the UI.
+        let roots: Vec<_> = [app, second].into_iter().chain(apps).collect();
+        let index = sole_root(roots.iter().map(|node| {
+            let count: zbus::zvariant::OwnedValue = self
+                .interface(node, "org.freedesktop.DBus.Properties")?
+                .call("Get", &(API, "ChildCount"))
+                .map_err(|_| EXPIRED)?;
+            u32::try_from(i32::try_from(count).map_err(|_| EXPIRED)?).map_err(|_| EXPIRED)
+        }))?;
+        Ok(roots[index].clone())
     }
 }
 
@@ -116,7 +128,7 @@ fn flatpak_match_is_instance_specific() {
 // ordinary AT-SPI peers and recovered editor identities on exact PID matching.
 impl Desktop {
     pub fn surface_peer(&self, pid: u32) -> Result<u32> {
-        let peers: Vec<_> = self
+        let peers: std::collections::BTreeSet<_> = self
             .applications()?
             .into_iter()
             .filter_map(|a| self.pid(&a.0).ok())
@@ -228,7 +240,7 @@ impl Desktop {
                 if !same_instance(&info(client), &info(peer)) {
                     continue;
                 }
-                if proxy.is_some() {
+                if proxy.is_some_and(|other| other != peer) {
                     return Err("ambiguous_app");
                 }
                 proxy = Some(peer);
@@ -245,4 +257,23 @@ fn sandbox_peer_needs_the_same_instance() {
     assert!(!same_instance(a, &a.replace("321", "322")));
     assert!(!same_instance(a, &a.replace("App", "Other")));
     assert!(!same_instance("", ""));
+}
+
+#[test]
+fn helper_roots_cannot_hide_or_steal_a_window() {
+    assert_eq!(sole_root([Ok(0), Ok(1)]), Ok(1));
+    assert_eq!(sole_root([Ok(2), Ok(0)]), Ok(0));
+    assert!(sole_root([Ok(1), Ok(1)]).is_err());
+    assert!(sole_root([Ok(0), Ok(0)]).is_err());
+    assert!(sole_root([Ok(1), Err("unavailable")]).is_err());
+}
+
+fn sole_root(counts: impl IntoIterator<Item = Result<u32>>) -> Result<usize> {
+    let mut selected = None;
+    for (index, count) in counts.into_iter().enumerate() {
+        if count? > 0 && selected.replace(index).is_some() {
+            return Err("ambiguous_app");
+        }
+    }
+    selected.ok_or("no_app")
 }

@@ -70,3 +70,15 @@ Bdesk scans up to 64 children per large collection at a time. Continuation advan
 ## GTK4 and Libadwaita
 
 Use the same native commands for GTK4 apps. For example, find a named switch with `controls APP_REF toggle Power`, inspect it and request `press` with a fresh reference. Check the reported state. GTK4 can advertise an action on a disabled widget. Bdesk uses the AT-SPI sensitive state when the application identifies itself as GTK 4.x and rechecks the widget and its exposed parents before input. Other or unidentified providers keep the standard enabled check. Availability alone does not tell you which actions a widget supports.
+
+### Applications with helper processes
+
+On the Agent Desktop, use ordinary `app launch` for a registered desktop
+entry. When the entry requests D-Bus activation, Bdesk gives GIO a temporary
+copy without that request so its Exec line runs on the workspace display.
+The installed launcher stays unchanged.
+
+A single accessibility process may register an empty helper alongside its
+window. Bdesk can use the sole populated root. Multiple populated roots
+remain ambiguous. A KDE decoration hint may precede the normal X11 window
+type. Modal and transient windows still need separate handling.
