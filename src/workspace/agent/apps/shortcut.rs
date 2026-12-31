@@ -62,6 +62,17 @@ impl DesktopState {
         id: &str,
         keys: &str,
     ) -> Result<Value> {
+        self.bound_shortcut(who, seat, proof, (id, keys), None, &|| true)
+    }
+    pub(in crate::workspace::agent) fn bound_shortcut(
+        &self,
+        who: &Session,
+        seat: &Seat,
+        proof: &str,
+        (id, keys): (&str, &str),
+        expected: Option<(u32, u32)>,
+        live: &dyn Fn() -> bool,
+    ) -> Result<Value> {
         let Backend::Private(ws) = &self.backend else {
             return Err(("refused", "private_only"));
         };
@@ -69,6 +80,9 @@ impl DesktopState {
         let codes =
             bdesk::directed::keycodes(&ws.x, &symbols(keys)?).map_err(|e| ("refused", e))?;
         let window = Surface::current(ws, pid).ok_or(("refused", "application_not_focused"))?;
+        if expected.is_some_and(|v| v != window.identity()) {
+            return Err(("refused", "window_changed"));
+        }
         if id == "editor" {
             window.editor(self, who, pid)?;
         }
@@ -82,7 +96,8 @@ impl DesktopState {
         let mut held = 0;
         let mut result = Ok(());
         for &code in &codes {
-            if Surface::current(ws, pid) != Some(window)
+            if !live()
+                || Surface::current(ws, pid) != Some(window)
                 || !seat
                     .get()
                     .is_ok_and(|mut s| s.control.validate(who, proof, Instant::now()).is_ok())

@@ -27,6 +27,7 @@ impl Tool {
             fields["arguments"] = json!({"type":"object"});
         }
         if self.app() {
+            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"Use action plan with an app or window target. Steps use action controls/wait (optional compact), press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique controls/wait. Optional check {role,name} waits after input. Only final result returned. On failure follow data.next and retry_from."});
             fields["compact"] = json!({"type":"boolean"});
             for key in ["role", "name", "range", "value", "offset", "path", "search"] {
                 fields[key] = json!({"type":"string","minLength":1});
@@ -50,7 +51,10 @@ impl Tool {
         let setting = self.app() && matches!(args["action"].as_str(), Some("set-value" | "invoke"));
         let detail = self.app() && args["action"] == "inspect" && args.get("offset").is_some();
         let ranged = self.app() && args["action"] == "read" && args.get("range").is_some();
-        let extra = if filters {
+        let plan = self.app() && args["action"] == "plan";
+        let extra = if plan {
+            1
+        } else if filters {
             ["role", "name", "offset", "path", "search", "compact"]
                 .iter()
                 .filter(|k| args.get(**k).is_some())
@@ -94,6 +98,11 @@ impl Tool {
             service::Target::Private
         };
         let result = match self.0 {
+            _ if plan => service::invoke(
+                desktop,
+                &["plan", values[1]],
+                serde_json::to_string(args.get("steps")?.as_array()?).ok()?,
+            ),
             _ if detail => service::call(
                 desktop,
                 &[

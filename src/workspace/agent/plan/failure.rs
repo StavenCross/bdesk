@@ -1,0 +1,63 @@
+use super::*;
+pub(super) fn hint(code: &str) -> &'static str {
+    match code {
+        "invalid_plan" => "Send a JSON array of 1 to 12 steps.",
+        "invalid_step" => "Check field names and types. Each step needs a string action.",
+        "unsupported_action" => {
+            "Use controls, wait, type, insert, append, press, focus, inspect, read, choose, expand, collapse or private shortcut."
+        }
+        "invalid_check" => "Use check with an exact role or name after input only.",
+        "invalid_previous" => {
+            "Use target previous only immediately after a unique controls or wait result, without other filters."
+        }
+        "invalid_selector" => {
+            "Supply a specific role or exact name. Use controls to discover them."
+        }
+        "invalid_text" => "Only type, insert and append take text. Provide a string without NUL.",
+        "unexpected_keys" | "invalid_shortcut" => {
+            "Use keys only on a shortcut, e.g. Ctrl+F, without selectors."
+        }
+        "unexpected_compact" => "Only controls and wait accept compact.",
+        "private_only" => "Shortcuts require the Agent Desktop. Use a native control here.",
+        "ambiguous_control" => {
+            "Several controls matched. Narrow role and name or inspect controls and use a single reference outside the plan."
+        }
+        "incomplete_scan" => {
+            "The scan was partial. Page controls and use a fresh reference outside the plan."
+        }
+        "control_not_found" | "controls_not_ready" => {
+            "Check controls for the exact role and name, or wait for an enabled match."
+        }
+        "control_disabled" => "Wait for the control to become enabled.",
+        "window_changed" | "application_not_focused" | "stale_control" => {
+            "Observe the focused window and resolve fresh controls before continuing."
+        }
+        "caller_gone" | "stale_checkout" | "handoff" => {
+            "Check desktop ownership and inspect changes before continuing."
+        }
+        "plan_timeout" => "Inspect the current state and send a shorter sequence.",
+        "invalid_entry" => "Use an editable entry for text input.",
+        "missing_press" => {
+            "Inspect the control's advertised actions or use a fresh click outside the plan."
+        }
+        _ => "Inspect current controls and available actions before continuing.",
+    }
+}
+pub(super) fn interrupted(i: usize, step: &Step, stage: &str, code: &str) -> Value {
+    let effect = match stage {
+        "check" => "dispatched",
+        "action" if step.input() => "possible",
+        _ => "none",
+    };
+    let mut next = hint(code).to_string();
+    if effect != "none" {
+        next.insert_str(0, "Do not repeat this input until you verify its effect. ");
+    }
+    let previous = step.target.is_some();
+    if previous && effect == "none" {
+        next.push_str(" Replace previous with an exact selector or include a fresh query.")
+    }
+    json!({"status":"interrupted","completed":i,"failed_step":i+1,"action":step.action,
+        "stage":stage,"reason":code,"effect":effect,"next":next,
+        "retry_from":(effect=="none").then_some(i+1)})
+}

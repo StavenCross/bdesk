@@ -28,7 +28,7 @@ pub(super) struct App {
     pub(super) pid: u32,
     pub(super) session: Option<u32>,
 }
-pub(super) use publish::Scan;
+pub(super) use publish::{Binding, Scan};
 impl DesktopState {
     pub(super) fn app_pid(&self, who: &Session, id: &str) -> Result<u32> {
         if id == "editor" {
@@ -53,7 +53,14 @@ impl DesktopState {
             _ => Err(("refused", "private_only")),
         };
         let validate = || {
-            seat.get()?
+            if !live() {
+                return Err(("refused", "caller_gone"));
+            }
+            let mut state = seat.get()?;
+            if state.refresh {
+                return Err(("refused", "handoff"));
+            }
+            state
                 .control
                 .validate(who, proof, Instant::now())
                 .map_err(|e| ("refused", e))

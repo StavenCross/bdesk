@@ -76,8 +76,16 @@ impl Desktop {
         self.explore(pid, dialog, c.web, c.child_start, parent)
     }
 
-    // Describe related controls only if they are visible in the same observed
-    // page. Never follow relationship edges into unrelated windows or fields.
+    // Descriptions are provider hints, never a replacement for the exact name.
+    pub fn description(&self, c: &Control) -> Option<String> {
+        if c.path_only {
+            return None;
+        }
+        let text = self.accessible_string(&c.object, "Description").ok()?;
+        (!text.trim().is_empty() && text != c.name).then_some(text)
+    }
+
+    // Follow relationship edges only to visible controls on this page.
     pub fn describe(
         &self,
         c: &mut Control,
@@ -98,6 +106,12 @@ impl Desktop {
                 .ok()
                 .filter(|s| s.len() <= 100)
         );
+        if let Some(description) = self.description(c) {
+            out["description"] = json!(&description[..description.floor_char_boundary(1024)]);
+            if description.len() > 1024 {
+                out["description_truncated"] = json!(true);
+            }
+        }
         if c.name.len() > 100 {
             out["name"] = json!(c.name.chars().take(1024).collect::<String>());
             out["name_truncated"] = json!(c.name.chars().count() > 1024);

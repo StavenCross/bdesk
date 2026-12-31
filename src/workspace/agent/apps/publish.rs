@@ -49,6 +49,14 @@ impl DesktopState {
                 row["role_id"] = json!(control.role_id());
                 row["native_role"] = json!(control.native_role);
             }
+            if (name.is_empty() || control.role == "unknown")
+                && let Some(description) = self.desktop.description(&control)
+            {
+                row["description"] = json!(&description[..description.floor_char_boundary(160)]);
+                if description.len() > 160 {
+                    row["description_truncated"] = json!(true);
+                }
+            }
             if name.len() != control.name.len() {
                 row["name_truncated"] = json!(true);
             }
@@ -127,4 +135,42 @@ pub(in crate::workspace::agent) enum Scan {
         editor: bool,
         items: Vec<(String, Control)>,
     },
+}
+
+// Focus may move between widgets, but the provider and top-level surface must stay put.
+#[derive(PartialEq, Copy, Clone)]
+pub(in crate::workspace::agent) enum Binding {
+    Private {
+        peer: u32,
+        client: u32,
+        window: (u32, u32),
+    },
+    Personal {
+        peer: u32,
+        dialog: bool,
+    },
+}
+impl Scan {
+    pub(in crate::workspace::agent) fn binding(&self) -> Option<Binding> {
+        match self {
+            Self::Controls {
+                pid,
+                window: Selected::Private(s, _, client),
+                ..
+            } => Some(Binding::Private {
+                peer: *pid,
+                client: *client,
+                window: s.identity(),
+            }),
+            Self::Controls {
+                pid,
+                window: Selected::Personal { dialog, .. },
+                ..
+            } => Some(Binding::Personal {
+                peer: *pid,
+                dialog: *dialog,
+            }),
+            _ => None,
+        }
+    }
 }

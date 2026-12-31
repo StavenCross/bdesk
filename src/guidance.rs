@@ -12,6 +12,9 @@ pub fn missing_pairing(private: bool) -> &'static str {
 }
 
 pub fn explain(mut answer: Value, words: &[&str]) -> Value {
+    if answer["status"] == "interrupted" {
+        return answer;
+    }
     let Some(code) = answer["code"].as_str() else {
         return answer;
     };

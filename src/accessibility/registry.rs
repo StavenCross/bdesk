@@ -35,9 +35,12 @@ impl Desktop {
         Ok(name)
     }
     pub(super) fn name(&self, node: &Object) -> Result<String> {
+        self.accessible_string(node, "Name")
+    }
+    pub(super) fn accessible_string(&self, node: &Object, key: &str) -> Result<String> {
         let name: zbus::zvariant::OwnedValue = self
             .interface(node, "org.freedesktop.DBus.Properties")?
-            .call("Get", &(API, "Name"))
+            .call("Get", &(API, key))
             .map_err(|_| "name_get")?;
         String::try_from(name).map_err(|_| "name_type")
     }

@@ -1,0 +1,188 @@
+//! A plan lives for one request. Only a fresh observation can supply a control.
+use super::*;
+use crate::workspace::seat::Seat;
+use std::time::Instant;
+mod failure;
+mod step;
+use failure::{hint, interrupted};
+use step::{Step, parse};
+#[cfg(test)]
+mod tests;
+
+fn unique(page: &Value) -> Result<&str> {
+    if page["truncated"] == true || page.get("next_offset").is_some() {
+        return Err(("refused", "incomplete_scan"));
+    }
+    let rows = page["controls"]
+        .as_array()
+        .ok_or(("refused", "stale_control"))?;
+    match rows.as_slice() {
+        [] => Err(("refused", "control_not_found")),
+        [row] => {
+            if row["enabled"] == false || row.get(3).is_some_and(|v| v["enabled"] == false) {
+                return Err(("refused", "control_disabled"));
+            }
+            row.get("ref")
+                .or_else(|| row.get(0))
+                .and_then(Value::as_str)
+                .ok_or(("refused", "stale_control"))
+        }
+        _ => Err(("refused", "ambiguous_control")),
+    }
+}
+
+struct Run<'a> {
+    who: &'a Session,
+    seat: &'a Seat,
+    proof: &'a str,
+    target: &'a str,
+    live: &'a dyn Fn() -> bool,
+    binding: Option<apps::Binding>,
+    start: Instant,
+}
+impl Run<'_> {
+    fn ready(&self) -> Result<()> {
+        if !(self.live)() {
+            return Err(("refused", "caller_gone"));
+        }
+        if self.start.elapsed().as_secs() >= 18 {
+            return Err(("refused", "plan_timeout"));
+        }
+        let mut state = self.seat.get()?;
+        if state.refresh {
+            return Err(("refused", "handoff"));
+        }
+        state
+            .control
+            .validate(self.who, self.proof, Instant::now())
+            .map_err(|e| ("refused", e))
+    }
+    fn query(
+        &mut self,
+        desktop: &mut DesktopState,
+        op: &str,
+        role: Option<&str>,
+        name: Option<&str>,
+        compact: bool,
+    ) -> Result<Value> {
+        self.ready()?;
+        let query =
+            json!([self.target, role.unwrap_or("*"), name, null, null, compact]).to_string();
+        let page = desktop.app(self.who, self.seat, self.proof, (op, &query, ""), self.live)?;
+        let key = desktop
+            .scan
+            .as_ref()
+            .and_then(apps::Scan::binding)
+            .ok_or(("refused", "stale_control"))?;
+        if *self.binding.get_or_insert(key) != key {
+            return Err(("refused", "window_changed"));
+        }
+        self.ready()?;
+        Ok(page)
+    }
+    fn execute(
+        &mut self,
+        desktop: &mut DesktopState,
+        step: &Step,
+        last: &Value,
+        stage: &mut &'static str,
+    ) -> Result<Value> {
+        let op = step.action.as_str();
+        let role = step.role.as_deref();
+        let name = step.name.as_deref();
+        if step.query() {
+            *stage = "query";
+            return self.query(desktop, op, role, name, step.compact.unwrap_or(false));
+        }
+        let page;
+        let reference = if op == "shortcut" {
+            self.query(desktop, "controls", None, None, false)?;
+            self.target
+        } else if step.target.is_some() {
+            unique(last)?
+        } else {
+            page = self.query(desktop, "controls", role, name, false)?;
+            unique(&page)?
+        };
+        self.ready()?;
+        *stage = "action";
+        let result = if let Some(keys) = &step.keys {
+            desktop.scan = None;
+            let Some(apps::Binding::Private { window, .. }) = self.binding else {
+                return Err(("refused", "private_only"));
+            };
+            desktop.bound_shortcut(
+                self.who,
+                self.seat,
+                self.proof,
+                (reference, keys),
+                Some(window),
+                self.live,
+            )?
+        } else {
+            desktop.app(
+                self.who,
+                self.seat,
+                self.proof,
+                (op, reference, step.text.as_deref().unwrap_or("")),
+                self.live,
+            )?
+        };
+        if let Some(check) = &step.check {
+            *stage = "check";
+            let matched = self.query(
+                desktop,
+                "wait",
+                check.role.as_deref(),
+                check.name.as_deref(),
+                false,
+            )?;
+            unique(&matched)?;
+            return Ok(json!({"checked":true}));
+        }
+        Ok(result)
+    }
+}
+impl DesktopState {
+    pub(super) fn plan(
+        &mut self,
+        who: &Session,
+        seat: &Seat,
+        proof: &str,
+        target: &str,
+        body: &str,
+        live: &dyn Fn() -> bool,
+    ) -> Result<Value> {
+        self.invalidate();
+        let mut run = Run {
+            who,
+            seat,
+            proof,
+            target,
+            live,
+            binding: None,
+            start: Instant::now(),
+        };
+        let steps = match parse(body, matches!(self.backend, Backend::Private(_))) {
+            Ok(v) => v,
+            Err(e) => return Ok(e),
+        };
+        let mut last = Value::Null;
+        for (i, step) in steps.iter().enumerate() {
+            let mut stage = "resolve";
+            match run.execute(self, step, &last, &mut stage) {
+                Ok(v) => last = v,
+                Err((_, code)) => {
+                    self.invalidate();
+                    let mut failure = interrupted(i, step, stage, code);
+                    failure["elapsed_ms"] = json!(run.start.elapsed().as_millis());
+                    failure["remaining"] = json!(steps.len() - i - 1);
+                    return Ok(failure);
+                }
+            }
+        }
+        Ok(
+            json!({"status":"completed","completed":steps.len(),"elapsed_ms":run.start.elapsed().as_millis(),"last":last}),
+        )
+    }
+}

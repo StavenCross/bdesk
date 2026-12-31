@@ -1,5 +1,8 @@
 use super::*;
 pub fn call(target: Target, args: &[&str]) -> Result<Value> {
+    if let ["app", "plan", id] = args {
+        return call(target, &["plan", id]);
+    }
     if let ["pointer", reference, command] = args {
         return invoke(target, &["pointer", reference], command.to_string());
     }
@@ -92,7 +95,7 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
         return invoke(target, &[op, reference], offset.to_string());
     }
     let mut body = String::new();
-    if matches!(args, ["type" | "insert" | "append" | "key", _]) {
+    if matches!(args, ["plan" | "type" | "insert" | "append" | "key", _]) {
         std::io::stdin()
             .take(65537)
             .read_to_string(&mut body)
@@ -108,6 +111,7 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
         return Err(BAD);
     }
     let (op, arg) = match args {
+        ["plan", id] => ("plan", *id),
         ["app", "type" | "append" | "insert" | "select" | "shortcut"] => return Err(BAD),
         [op @ ("new-x11" | "key" | "click" | "drag" | "hover"), arg]
             if target == Target::Personal =>
@@ -157,6 +161,8 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
     socket
         .set_read_timeout(Some(Duration::from_secs(if operator {
             2
+        } else if op == "plan" {
+            40
         } else if op == "browser" {
             100
         } else if matches!(op, "screen-check" | "screenshot" | "pointer") {

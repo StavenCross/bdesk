@@ -1,0 +1,70 @@
+use super::*;
+#[test]
+fn invalid_eighth_step_rejects_whole_plan() {
+    let mut steps = vec![json!({"action":"press","name":"Apply"}); 12];
+    steps[7] = json!({"action":"type","text":"sensitive","name":"Query","typo":true});
+    let failure = parse(&json!(steps).to_string(), true).err().unwrap();
+    assert_eq!(failure["failed_step"], 8);
+    assert_eq!(failure["completed"], 0);
+    assert_eq!(failure["retry_from"], 1);
+    assert!(!failure.to_string().contains("sensitive"));
+}
+#[test]
+fn invalid_actions_and_ignored_fields_never_run() {
+    for v in [
+        json!([]),
+        json!(vec![json!({"action":"controls"}); 13]),
+        json!([{"action":"plan"}]),
+        json!([{"action":"launch"}]),
+        json!([{"action":"press"}]),
+        json!([{"action":"type","name":"Search"}]),
+        json!([{"action":"press","target":"previous"}]),
+        json!([{"action":"press","name":"X","check":{}}]),
+        json!([{"action":"shortcut","keys":"Ctrl+F"}]),
+        json!([{"action":"read","name":"X","text":""}]),
+    ] {
+        assert!(parse(&v.to_string(), false).is_err(), "{v}");
+    }
+}
+#[test]
+fn approved_search_sequence() {
+    assert!(parse(r#"[{"action":"shortcut","keys":"Ctrl+F"},{"action":"wait","role":"entry","name":"Search"},{"action":"type","target":"previous","text":"Quarterly Report"},{"action":"shortcut","keys":"Enter"},{"action":"controls","compact":true}]"#,true).is_ok());
+}
+
+#[test]
+fn unique_means_one_complete_match_in_either_format() {
+    for page in [
+        json!({"controls":[["a","button","Go"]]}),
+        json!({"controls":[{"ref":"a"}]}),
+    ] {
+        assert_eq!(unique(&page), Ok("a"));
+    }
+    for page in [
+        json!({"controls":[["a"],["b"]]}),
+        json!({"controls":[{"ref":"a"}],"truncated":true}),
+        json!({"controls":[["a","button","Go",{"enabled":false}]]}),
+        json!({"controls":[]}),
+    ] {
+        assert!(unique(&page).is_err());
+    }
+}
+
+#[test]
+fn distinguish_resolution_from_input_and_postcondition_failure() {
+    let steps = parse(r#"[{"action":"press","name":"Apply"}]"#, false)
+        .ok()
+        .unwrap();
+    for (phase, effect, retry) in [
+        ("resolve", "none", json!(8)),
+        ("action", "possible", Value::Null),
+        ("check", "dispatched", Value::Null),
+    ] {
+        let failure = interrupted(7, &steps[0], phase, "control_not_found");
+        assert_eq!(failure["completed"], 7);
+        assert_eq!(failure["failed_step"], 8);
+        assert_eq!(failure["effect"], effect);
+        assert_eq!(failure["retry_from"], retry);
+        let answer = crate::reply(Ok(failure));
+        assert_eq!(answer["status"], "interrupted");
+    }
+}

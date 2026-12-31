@@ -6,6 +6,7 @@ mod close_test;
 mod focus;
 mod launch;
 mod observe;
+mod plan;
 mod region;
 mod vision;
 use super::{
@@ -89,6 +90,9 @@ impl DesktopState {
         }
         self.backend.check()?;
         self.collect_editors();
+        if op == "plan" {
+            return self.plan(client, seat, proof, arg, body, &live);
+        }
         if op == "pointer" {
             return self.foreground_input(client, seat, proof, arg, body);
         }
