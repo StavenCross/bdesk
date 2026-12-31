@@ -205,6 +205,7 @@ impl Viewer {
             return Ok(());
         }
         let proof = s.control.checkout(&who, now).map_err(|c| ("refused", c))?;
+        s.link_start = crate::workspace::seat::link_time();
         // Keep replacement checkouts out until publication finishes. Stop remains independent.
         s.flight = Some("viewer-release");
         drop(s);

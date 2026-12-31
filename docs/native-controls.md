@@ -39,9 +39,9 @@ The Agent Desktop does not inherit Human Desktop browser profiles.
 ## Agent Desktop app data
 
 From 0.10.0, packaged Agent Desktop apps launched through Bdesk use
-`~/.local/share/bdesk-release/profiles/apps/` as their home. Native settings
+`~/.bdesk-apps/` as their home. Native settings
 and Flatpak data under `.var/app/` can survive a service restart. The
-`native-chrome/` directory next to it holds the separate browser profile.
+`~/.local/share/bdesk-release/profiles/native-chrome/` directory holds the separate browser profile.
 Releasing a checkout leaves both in place. Apps can still expire a login,
 use a different storage location or hand off to another running instance.
 
@@ -52,7 +52,7 @@ Custom app protocols and apps that choose their own browser can behave different
 
 To start fresh, sign out in the affected app first. To reset **all** app data,
 save any work, close the apps and shut down the Agent Desktop controller.
-Move the entire `apps` directory to a private backup outside the profile tree.
+Move the entire `~/.bdesk-apps` directory to a private backup outside the profile tree.
 Launch an app to recreate it. To restore, shut down again and swap the
 directories back, preserving permissions and the hidden marker. Do not move
 individual credentials between profiles. This procedure leaves Chrome alone.

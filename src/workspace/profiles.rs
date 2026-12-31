@@ -8,7 +8,19 @@ pub(super) fn profile(home: &Path, name: &str) -> Result<std::path::PathBuf> {
         return Err(UNSAFE);
     }
     let mut dir = home.to_owned();
-    for part in [".local", "share", bdesk::package::PRIVATE, "profiles", name] {
+    // Flatpak adds its app ID and Chromium adds a Unix socket name.
+    // A deep home makes Electron abort on Linux's socket path limit.
+    let apps = if bdesk::package::PACKAGED {
+        ".bdesk-apps"
+    } else {
+        ".bdesk-dev-apps"
+    };
+    let parts: &[&str] = if name == "apps" {
+        &[apps]
+    } else {
+        &[".local", "share", bdesk::package::PRIVATE, "profiles", name]
+    };
+    for &part in parts {
         dir.push(part);
         let created = match fs::DirBuilder::new().mode(0o700).create(&dir) {
             Ok(()) => true,
@@ -19,7 +31,7 @@ pub(super) fn profile(home: &Path, name: &str) -> Result<std::path::PathBuf> {
         if !m.is_dir() || m.uid() != rustix::process::getuid().as_raw() || m.mode() & 0o022 != 0 {
             return Err(UNSAFE);
         }
-        if part == name {
+        if Some(&part) == parts.last() {
             if m.mode() & 0o077 != 0 {
                 return Err(UNSAFE);
             }
@@ -114,7 +126,7 @@ mod tests {
         );
         assert_ne!(dir, profile(home.path(), "native-chrome").unwrap());
         let other = tempfile::tempdir().unwrap();
-        symlink(dir, other.path().join(".local")).unwrap();
+        symlink(&dir, other.path().join(dir.file_name().unwrap())).unwrap();
         assert!(profile(other.path(), "apps").is_err());
     }
 

@@ -16,6 +16,7 @@ impl Server {
             .control
             .checkout(&who, Instant::now())
             .map_err(refused)?;
+        state.link_start = crate::workspace::seat::link_time();
         state.clear_gesture();
         let replace = state.display_lost;
         let restore = state.manager_lost;

@@ -46,6 +46,11 @@ fn chrome_native_restart() {
             .launch_chrome(&profile, || Ok(()), page.to_str().unwrap())
             .unwrap();
         assert_ne!(ws.secret_proxy, Some(proxy));
+        // Simulate the second Chrome launch winning singleton arbitration
+        // after the prior managed browser has exited.
+        let idx = ws.children.0.iter().position(|c| c.id() == pid).unwrap();
+        ws.forwards.0.push(ws.children.0.remove(idx));
+        ws.chrome = None;
         assert_eq!(
             ws.launch_chrome(&profile, || Ok(()), "about:blank")
                 .unwrap(),

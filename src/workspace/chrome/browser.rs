@@ -52,8 +52,13 @@ impl Workspace {
     ) -> Result<serde_json::Value> {
         let _flight = seat.begin(who, proof, "browser")?;
         let missing = ("unavailable", "private_chrome_required");
-        let pid = self.chrome.ok_or(missing)?;
         let root = private_root(Path::new(&env::var_os("HOME").ok_or(UNSAFE)?))?;
+        let previous = self.chrome;
+        self.reconcile_chrome(&root);
+        if previous != self.chrome {
+            *task = Default::default();
+        }
+        let pid = self.chrome.ok_or(missing)?;
         if self.retired(pid) != Some(false) || !Self::chrome_process(&root, pid) {
             *task = Default::default();
             if !self.children.0.iter().any(|c| c.id() == pid) {

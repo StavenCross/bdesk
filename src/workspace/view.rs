@@ -183,6 +183,7 @@ impl Viewer {
                     _ => None,
                 };
                 s.control.takeover();
+                s.link_start = super::seat::link_time();
                 s.stopped = false;
                 s.human.owner = Some(self.id);
                 s.human.display = Some(x);

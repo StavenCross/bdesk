@@ -44,13 +44,15 @@ pub(super) struct DesktopState {
     pub(super) bus: Connection,
 }
 impl DesktopState {
-    pub(super) fn workspace_sender(&self, pid: u32) -> bool {
+    pub(super) fn workspace_sender(&self, pid: u32, owner: Option<&Session>) -> bool {
         use bdesk::accessibility::in_session;
         rustix::process::getsid(None)
             .is_ok_and(|sid| in_session(pid, sid.as_raw_nonzero().get() as u32))
             || self.apps.iter().any(|app| {
-                app.session
-                    .is_some_and(|sid| in_session(pid, sid) && in_session(app.pid, sid))
+                owner.is_none_or(|o| o == &app.owner)
+                    && app
+                        .session
+                        .is_some_and(|sid| in_session(pid, sid) && in_session(app.pid, sid))
             })
     }
     pub fn start(target: Target) -> Result<Self> {

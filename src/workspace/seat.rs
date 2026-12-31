@@ -11,8 +11,15 @@ use std::{
 };
 use x11rb::rust_connection::RustConnection;
 
+// Sample the same monotonic clock in the handler and controller so a
+// request queued before a takeover cannot run under the next operator.
+pub(super) fn link_time() -> i128 {
+    let t = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+    i128::from(t.tv_sec) * 1_000_000_000 + i128::from(t.tv_nsec)
+}
 #[derive(Default)]
 pub struct State {
+    pub link_start: i128,
     pub(super) remote: Option<Arc<bdesk::portal::Remote>>,
     pub control: Control,
     pub running: bool,

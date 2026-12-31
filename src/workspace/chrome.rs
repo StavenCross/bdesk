@@ -130,6 +130,30 @@ impl Workspace {
         Ok(address)
     }
 
+    // A forwarding launch can become the singleton while Chrome is closing.
+    // Only reconcile children we launched for this profile.
+    fn reconcile_chrome(&mut self, profile: &Path) {
+        self.forwards
+            .0
+            .retain_mut(|child| !matches!(child.try_wait(), Ok(Some(_))));
+        if let Some(pid) = self.chrome
+            && self.retired(pid) == Some(true)
+        {
+            self.chrome = None;
+        }
+        if self.chrome.is_none()
+            && let Some(i) = self
+                .forwards
+                .0
+                .iter()
+                .position(|c| Self::chrome_process(profile, c.id()))
+        {
+            let child = self.forwards.0.remove(i);
+            self.chrome = Some(child.id());
+            self.children.0.push(child);
+        }
+    }
+
     pub(super) fn private_chrome<T>(
         &mut self,
         task: &mut crate::browser::task::Private,
@@ -166,17 +190,13 @@ impl Workspace {
             Self::chrome_process(profile, pid)
                 && bdesk::directed::Window::focused(&ws.x, pid).is_ok()
         };
-        let mut warm = None;
-        if let Some(pid) = self.chrome {
-            if !self.retired(pid).ok_or(busy)? {
-                if page == "about:blank" {
-                    let _flight = before()?;
-                    return focused(self, pid).then_some(pid).ok_or(busy);
-                }
-                warm = Some(pid);
-            } else {
-                self.chrome = None;
-            }
+        self.reconcile_chrome(profile);
+        let warm = self.chrome;
+        if let Some(pid) = warm
+            && page == "about:blank"
+        {
+            let _flight = before()?;
+            return focused(self, pid).then_some(pid).ok_or(busy);
         }
         let lock = profile.join("SingletonLock");
         if warm.is_none() && !available(&lock) {
@@ -200,7 +220,7 @@ impl Workspace {
             if !Self::chrome_process(profile, pid) {
                 return Err(busy);
             }
-            self.editors.0.push(chrome.spawn().map_err(|_| FAILED)?);
+            self.forwards.0.push(chrome.spawn().map_err(|_| FAILED)?);
             return Ok(pid);
         }
         if !available(&lock) {

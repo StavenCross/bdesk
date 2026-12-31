@@ -67,6 +67,7 @@ impl Drop for Children {
 struct Workspace {
     open_display: DisplayOpener,
     chrome: Option<u32>,
+    forwards: Children,
     secret_proxy: Option<u32>,
     registry_pid: Option<rustix::process::Pid>,
     manager_pid: Option<rustix::process::Pid>,
@@ -166,6 +167,7 @@ impl Workspace {
         let mut ws = Self {
             open_display,
             chrome: None,
+            forwards: Children(vec![]),
             secret_proxy: None,
             registry_pid: None,
             manager_pid: None,
