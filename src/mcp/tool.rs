@@ -169,6 +169,7 @@ impl Tool {
                 values[1],
                 &args["arguments"],
                 values.get(3).copied(),
+                true,
             ),
             "health" => Ok(crate::health::report()),
             "personal_probe" => crate::personal::probe(),

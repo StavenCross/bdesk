@@ -212,6 +212,8 @@ impl DesktopState {
             {
                 validate()?;
                 owner.get()?.note_focus(output, bounds);
+            } else if op == "focused" || filter.as_ref().is_some_and(|q| q.1 == "focused") {
+                owner.get()?.clear_gesture();
             }
         }
         let more = controls.len() > 64;

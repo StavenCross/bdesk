@@ -174,10 +174,7 @@ impl Seat {
         }
         state.pointer = None;
         if op != "observe" {
-            state.gesture = None;
-            if !matches!(op, "shortcut" | "key" | "type" | "control") {
-                state.focus = None;
-            }
+            state.clear_gesture();
         }
         state.flight = Some(op);
         if let Some(worker) = &state.wake {

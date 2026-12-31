@@ -1,4 +1,5 @@
 //! API v1. Discovery is entirely static. Only explicit calls run a trusted local program.
+mod archive;
 mod runner;
 use crate::Result;
 use serde::Deserialize;
@@ -93,6 +94,13 @@ impl Catalog {
     fn load(&self, id: &str) -> Result<Spec> {
         plugin_id(id)?;
         let dir = self.root.join(id);
+        let spec = Self::validate_dir(&dir)?;
+        if spec.id != id {
+            return Err(INVALID);
+        }
+        Ok(spec)
+    }
+    fn validate_dir(dir: &std::path::Path) -> Result<Spec> {
         let file = dir.join("plugin.json");
         if !dir.symlink_metadata().is_ok_and(|m| m.is_dir())
             || !file
@@ -107,7 +115,7 @@ impl Catalog {
             return Err(("refused", "plugin_api_unsupported"));
         }
         if !(1..=120).contains(&s.timeout_seconds.unwrap_or(15))
-            || s.id != id
+            || plugin_id(&s.id).is_err()
             || s.version.is_empty()
             || s.version.len() > 64
             || s.version.chars().any(char::is_control)
@@ -198,7 +206,13 @@ pub fn describe(id: &str) -> Result<Value> {
         json!({"id":id,"api":s.api,"version":s.version,"apps":s.apps,"enabled":c.enabled(&s),"desktop":s.desktop,"timeout_seconds":s.timeout_seconds.unwrap_or(15),"commands":s.commands}),
     )
 }
-pub fn call(id: &str, command: &str, args: &Value, desktop: Option<&str>) -> Result<Value> {
+pub fn call(
+    id: &str,
+    command: &str,
+    args: &Value,
+    desktop: Option<&str>,
+    mcp: bool,
+) -> Result<Value> {
     let c = Catalog::open()?;
     let s = c.load(id)?;
     if !c.enabled(&s) {
@@ -234,6 +248,7 @@ pub fn call(id: &str, command: &str, args: &Value, desktop: Option<&str>) -> Res
         request,
         context.as_ref().map(|v| &v["data"]),
         s.timeout_seconds.unwrap_or(15),
+        mcp,
     )?;
     if let Some(t) = target
         && !plugin_context(t).is_ok_and(|v| v["status"] == "verified")
@@ -248,6 +263,12 @@ pub fn cli(words: &[&str], desktop: Option<&str>) -> Result<Value> {
         return Err(BAD);
     }
     match words {
+        ["install", path] if desktop.is_none() && path.ends_with(".tar.gz") => {
+            Catalog::open()?.install(path)
+        }
+        ["remove", id] if desktop.is_none() && !Catalog::open()?.root.join("remove").exists() => {
+            Catalog::open()?.remove(id)
+        }
         ["list"] => list(None),
         ["list", app] => list(Some(app)),
         ["enable", id] => Catalog::open()?.toggle(id, true),
@@ -270,7 +291,7 @@ pub fn cli(words: &[&str], desktop: Option<&str>) -> Result<Value> {
             } else {
                 serde_json::from_slice(&bytes).map_err(|_| BAD)?
             };
-            call(id, command, &args, desktop)
+            call(id, command, &args, desktop, false)
         }
         _ => Err(BAD),
     }

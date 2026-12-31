@@ -22,6 +22,7 @@ pub(super) fn run(
     mut request: String,
     context: Option<&Value>,
     timeout: u64,
+    mcp: bool,
 ) -> Result<Value> {
     let mut cmd = Command::new(dir.join(exe));
     cmd.current_dir(dir)
@@ -70,6 +71,10 @@ pub(super) fn run(
             }
         }
     }
+    let connected = || context.is_none() || caller_connected(mcp);
+    if !connected() {
+        return Err(("refused", "caller_gone"));
+    }
     let mut child = cmd.spawn().map_err(|_| START)?;
     request.push('\n');
     let pid = Pid::from_raw(child.id() as i32).ok_or(FAILED)?;
@@ -78,6 +83,7 @@ pub(super) fn run(
         pid,
         request.as_bytes(),
         Duration::from_secs(timeout),
+        connected,
     );
     // Keep the leader unreaped until group cleanup so its PID cannot be reused.
     // A successful response must not leave helpers performing delayed actions.
@@ -86,7 +92,31 @@ pub(super) fn run(
     result
 }
 
-fn exchange(child: &mut Child, pid: Pid, mut input: &[u8], timeout: Duration) -> Result<Value> {
+// MCP uses a persistent request stream. CLI stdin normally closes after one payload.
+fn caller_connected(mcp: bool) -> bool {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    let input = std::io::stdin();
+    let output = std::io::stdout();
+    let mut fds = [
+        PollFd::new(&output, PollFlags::empty()),
+        PollFd::new(&input, PollFlags::empty()),
+    ];
+    matches!(
+        poll(
+            &mut fds[..if mcp { 2 } else { 1 }],
+            Some(&Timespec::default())
+        ),
+        Ok(0)
+    )
+}
+
+fn exchange(
+    child: &mut Child,
+    pid: Pid,
+    mut input: &[u8],
+    timeout: Duration,
+    connected: impl Fn() -> bool,
+) -> Result<Value> {
     let mut writer = child.stdin.take();
     let mut reader = child.stdout.take().ok_or(FAILED)?;
     fcntl_setfl(&reader, OFlags::NONBLOCK).map_err(|_| FAILED)?;
@@ -95,6 +125,9 @@ fn exchange(child: &mut Child, pid: Pid, mut input: &[u8], timeout: Duration) ->
     let mut buf = [0; 8192];
     let start = Instant::now();
     loop {
+        if !connected() {
+            return Err(("unknown", "plugin_interrupted"));
+        }
         if start.elapsed() >= timeout {
             return Err(("unknown", "plugin_timeout"));
         }

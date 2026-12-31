@@ -136,3 +136,30 @@ Instead of an arguments map, a command may declare an object schema such as
 The host publishes the schema and requires object input. Validate its contents
 in the plugin. Error replies can include string message and next fields and
 JSON data. Keep user content and credentials out of diagnostics.
+
+## Installing a local archive
+
+Review the source and verify the publisher before installing. Starting with
+0.12.0 the local CLI accepts a flat gzip-compressed tar file. From a plugin
+build directory with an executable called run, for example, use
+
+```bash
+tar czf demo.tar.gz plugin.json run LICENSE
+bdesk plugin install demo.tar.gz
+bdesk plugin describe demo
+bdesk plugin enable demo
+bdesk plugin disable demo
+bdesk plugin remove demo
+```
+
+Use up to 64 regular files totaling at most 64 MiB. Each name must start with
+an ASCII letter or digit, contain at most 100 letters, digits, dots, hyphens
+or underscores and have no directory prefix. Avoid links, extended headers
+and special files. Installation runs no hooks and leaves the plugin disabled.
+Manual installs remain supported. Removal requires the original managed
+directory and unmodified files. Keep data outside that directory. To update,
+retain the previous archive, remove the installed copy, install the replacement
+and explicitly enable it. Repeat with the previous archive to roll back.
+
+Run `bash tests/plugin-archive.sh target/debug/bdesk` after building to test
+the lifecycle and invalid inputs with an isolated home.

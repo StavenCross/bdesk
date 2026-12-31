@@ -272,6 +272,7 @@ name = "bdesk"
 version = "0.12.0"
 dependencies = [
  "base64 0.22.1",
+ "flate2",
  "font8x8",
  "fontdue",
  "getrandom",
@@ -281,6 +282,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "slint",
+ "tar",
  "tempfile",
  "tiny-skia",
  "wayland-client",
