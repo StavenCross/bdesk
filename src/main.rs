@@ -47,7 +47,9 @@ fn main() -> ExitCode {
         };
     }
     let result = match words.as_slice() {
-        ["plugin", rest @ ..] => plugin::cli(rest),
+        ["plugin", rest @ ..] => plugin::cli(rest, None),
+        ["private", "plugin", rest @ ..] => plugin::cli(rest, Some("agent")),
+        ["personal", "plugin", rest @ ..] => plugin::cli(rest, Some("human")),
         ["health"] => Ok(health::report()),
         ["version"] => Ok(
             json!({"version":env!("CARGO_PKG_VERSION"),"packaged":bdesk::package::PACKAGED,"revision":option_env!("BDESK_REVISION")}),

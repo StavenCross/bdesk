@@ -105,6 +105,7 @@ fn read_line(socket: &UnixStream) -> Result<Vec<u8>> {
 mod activation;
 pub(crate) use activation::connect;
 mod client;
+pub(crate) use client::plugin_context;
 pub use client::{call, invoke};
 #[derive(Default)]
 struct Server {
@@ -148,6 +149,27 @@ impl Server {
             .control
             .validate(who, &r.proof, now)
             .map_err(refused)?;
+        if r.op == "plugin-context" {
+            return match &self.desktop.as_ref().ok_or(IO)?.backend {
+                Backend::Private(ws) => Ok(
+                    json!({"BDESK_DESKTOP":"agent","DISPLAY":ws.display,"DBUS_SESSION_BUS_ADDRESS":ws.bus,"XAUTHORITY":ws.dir.path().join("Xauthority")}),
+                ),
+                Backend::Personal { .. } => {
+                    let mut context = json!({"BDESK_DESKTOP":"human"});
+                    for key in [
+                        "DISPLAY",
+                        "WAYLAND_DISPLAY",
+                        "DBUS_SESSION_BUS_ADDRESS",
+                        "XAUTHORITY",
+                    ] {
+                        if let Ok(value) = env::var(key) {
+                            context[key] = json!(value);
+                        }
+                    }
+                    Ok(context)
+                }
+            };
+        }
         let refresh = std::mem::take(&mut state.refresh);
         drop(state);
         let desktop = self.desktop.as_mut().ok_or(IO)?;

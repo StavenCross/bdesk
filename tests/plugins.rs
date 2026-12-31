@@ -192,3 +192,40 @@ fn helpers_do_not_outlive_the_invocation() {
         assert!(!p.join("escaped").exists());
     }
 }
+#[test]
+fn schema_and_target_contract() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = tmp.path();
+    let p = h.join(".local/share/bdesk/plugins/sample");
+    fs::create_dir_all(&p).unwrap();
+    let mut s = json!({"api":1,"id":"sample","version":"1","executable":"run","timeout_seconds":1,"commands":{"echo":{"description":"Example","inputSchema":{"type":"object"}}}});
+    let write = |s: &Value| fs::write(p.join("plugin.json"), s.to_string()).unwrap();
+    write(&s);
+    fs::write(p.join("run"),r#"#!/bin/sh
+touch ran
+echo '{"status":"error","code":"missing","message":"Provide item","next":"inspect","data":{"count":2}}'
+"#).unwrap();
+    fs::set_permissions(p.join("run"), fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(cli(h, &["enable", "sample"])["status"], "verified");
+    assert_eq!(
+        cli(h, &["sample", "help"])["data"]["commands"],
+        s["commands"]
+    );
+    let r = cli(h, &["sample", "echo"]);
+    assert_eq!(r["next"], "inspect");
+    assert_eq!(r["data"]["count"], 2);
+    fs::remove_file(p.join("ran")).unwrap();
+    s["desktop"] = json!(true);
+    write(&s);
+    for a in [
+        &["plugin", "sample", "echo"][..],
+        &["private", "plugin", "sample", "echo"],
+        &["personal", "plugin", "sample", "echo"],
+    ] {
+        assert!(!cmd(h, a, "{}").contains("Provide item"));
+        assert!(!p.join("ran").exists());
+    }
+    s["timeout_seconds"] = json!(121);
+    write(&s);
+    assert_eq!(cli(h, &["sample", "help"])["code"], "invalid_plugin");
+}

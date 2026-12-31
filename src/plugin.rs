@@ -25,6 +25,9 @@ fn plugin_id(s: &str) -> Result<()> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Spec {
+    #[serde(default)]
+    desktop: bool,
+    timeout_seconds: Option<u64>,
     api: u32,
     id: String,
     version: String,
@@ -37,13 +40,19 @@ struct Spec {
 #[serde(deny_unknown_fields)]
 struct Signature {
     description: String,
-    arguments: BTreeMap<String, String>,
+    #[serde(rename = "inputSchema", skip_serializing_if = "Option::is_none")]
+    schema: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arguments: Option<BTreeMap<String, String>>,
 }
 impl Signature {
     fn accepts(&self, args: &Value) -> bool {
+        let Some(arguments) = &self.arguments else {
+            return args.is_object();
+        };
         args.as_object().is_some_and(|obj| {
-            obj.keys().all(|k| self.arguments.contains_key(k))
-                && self.arguments.iter().all(|(k, t)| {
+            obj.keys().all(|k| arguments.contains_key(k))
+                && arguments.iter().all(|(k, t)| {
                     let Some(v) = obj.get(k) else {
                         return t.ends_with('?');
                     };
@@ -97,7 +106,8 @@ impl Catalog {
         if s.api != 1 {
             return Err(("refused", "plugin_api_unsupported"));
         }
-        if s.id != id
+        if !(1..=120).contains(&s.timeout_seconds.unwrap_or(15))
+            || s.id != id
             || s.version.is_empty()
             || s.version.len() > 64
             || s.version.chars().any(char::is_control)
@@ -107,13 +117,22 @@ impl Catalog {
                 id_ok(name)
                     && name != "help"
                     && !sig.description.is_empty()
-                    && sig.arguments.iter().all(|(k, t)| {
-                        id_ok(k)
-                            && matches!(
-                                t.strip_suffix('?').unwrap_or(t),
-                                "string" | "integer" | "number" | "boolean" | "object" | "array"
-                            )
-                    })
+                    && match (&sig.arguments, &sig.schema) {
+                        (None, Some(schema)) => schema["type"] == "object",
+                        (Some(arguments), None) => arguments.iter().all(|(k, t)| {
+                            id_ok(k)
+                                && matches!(
+                                    t.strip_suffix('?').unwrap_or(t),
+                                    "string"
+                                        | "integer"
+                                        | "number"
+                                        | "boolean"
+                                        | "object"
+                                        | "array"
+                                )
+                        }),
+                        _ => false,
+                    }
             })
         {
             return Err(INVALID);
@@ -176,10 +195,10 @@ pub fn describe(id: &str) -> Result<Value> {
     let c = Catalog::open()?;
     let s = c.load(id)?;
     Ok(
-        json!({"id":id,"api":s.api,"version":s.version,"apps":s.apps,"enabled":c.enabled(&s),"commands":s.commands}),
+        json!({"id":id,"api":s.api,"version":s.version,"apps":s.apps,"enabled":c.enabled(&s),"desktop":s.desktop,"timeout_seconds":s.timeout_seconds.unwrap_or(15),"commands":s.commands}),
     )
 }
-pub fn call(id: &str, command: &str, args: &Value) -> Result<Value> {
+pub fn call(id: &str, command: &str, args: &Value, desktop: Option<&str>) -> Result<Value> {
     let c = Catalog::open()?;
     let s = c.load(id)?;
     if !c.enabled(&s) {
@@ -196,9 +215,38 @@ pub fn call(id: &str, command: &str, args: &Value) -> Result<Value> {
     if request.len() > LIMIT {
         return Err(BAD);
     }
-    runner::run(&c.root.join(id), &s.executable, request)
+    use crate::workspace::service::{Target, plugin_context};
+    let target = match (s.desktop, desktop) {
+        (false, None) => None,
+        (true, None | Some("agent")) => Some(Target::Private),
+        (true, Some("human")) => Some(Target::Personal),
+        _ => return Err(BAD),
+    };
+    let context = target.map(plugin_context).transpose()?;
+    if let Some(v) = &context
+        && v["status"] != "verified"
+    {
+        return Ok(v.clone());
+    }
+    let result = runner::run(
+        &c.root.join(id),
+        &s.executable,
+        request,
+        context.as_ref().map(|v| &v["data"]),
+        s.timeout_seconds.unwrap_or(15),
+    )?;
+    if let Some(t) = target
+        && !plugin_context(t).is_ok_and(|v| v["status"] == "verified")
+    {
+        return Err(("unknown", "plugin_interrupted"));
+    }
+    Ok(result)
 }
-pub fn cli(words: &[&str]) -> Result<Value> {
+pub fn cli(words: &[&str], desktop: Option<&str>) -> Result<Value> {
+    if desktop.is_some() && (!matches!(words,[id,_] if plugin_id(id).is_ok()) || words[1] == "help")
+    {
+        return Err(BAD);
+    }
     match words {
         ["list"] => list(None),
         ["list", app] => list(Some(app)),
@@ -222,7 +270,7 @@ pub fn cli(words: &[&str]) -> Result<Value> {
             } else {
                 serde_json::from_slice(&bytes).map_err(|_| BAD)?
             };
-            call(id, command, &args)
+            call(id, command, &args, desktop)
         }
         _ => Err(BAD),
     }

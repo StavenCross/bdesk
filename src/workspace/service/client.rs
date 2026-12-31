@@ -139,6 +139,12 @@ pub fn invoke(target: Target, args: &[&str], body: String) -> Result<Value> {
         [op @ ("new" | "append" | "type" | "save" | "close"), arg] => (*op, *arg),
         _ => return Err(BAD),
     };
+    request(target, op, arg, body)
+}
+pub(crate) fn plugin_context(target: Target) -> Result<Value> {
+    request(target, "plugin-context", "", String::new())
+}
+fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
     let dir = directory(target)?;
     let operator = matches!(op, "status" | "stop" | "play" | "handback");
     let session = if operator {

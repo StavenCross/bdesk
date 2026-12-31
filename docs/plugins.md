@@ -70,7 +70,7 @@ Use 1–64 ASCII characters for IDs, command names, argument names and each file
 segment separated by a dot. Start with a lowercase letter, followed by lowercase
 letters, digits, underscores or hyphens. A command has a nonempty `description`
 and an `arguments` map. Types are string, integer, number, boolean, array and object.
-Fields are required by default. Since 0.12.0, append `?` to an argument type (for example `"desktop":"string?"`) to allow omission. An explicit null or an unknown field is rejected. Older hosts reject manifests that use this syntax. Use an empty map for a zero-argument command.
+Fields are required by default. Since 0.12.0, append `?` to an argument type (for example `"label":"string?"`) to allow omission. An explicit null or an unknown field is rejected. Older hosts reject manifests that use this syntax. Use an empty map for a zero-argument command.
 Validate nested structures and domain values inside the plugin.
 
 ## Call protocol
@@ -96,7 +96,7 @@ check the actual effect. Invalid output, crashes and timeouts leave effects
 uncertain. Inspect the target before deciding what to do next. No automatic retries.
 
 Requests including the envelope are limited to 64 KiB. Output is limited to
-256 KiB. Commands have 15 seconds. Stderr is discarded. Keep the operation in
+256 KiB. Commands default to 15 seconds. Set manifest `timeout_seconds` to an integer from 1 through 120. Stderr is discarded. Keep the operation in
 the foreground and do not leave background workers behind.
 
 The executable receives a limited environment, including the user's home, locale,
@@ -117,3 +117,22 @@ selects a window. Always identify your intended target before acting.
 | bdesk plugin list [APP_ID] | plugin_list | `{}` or `{"app":"org.example.Editor"}` |
 | bdesk plugin describe ID | plugin_describe | `{"plugin":"text_metrics"}` |
 | bdesk plugin ID COMMAND | plugin_call | `{"plugin":"text_metrics","command":"count","arguments":{"text":"Blue sky ☀"}}` |
+
+## Desktop plugins in 0.12.0
+
+Set top-level `"desktop":true` in plugin.json to require a checkout. Run
+`bdesk private plugin ID COMMAND` (also the unqualified default) or
+`bdesk personal plugin ID COMMAND`. MCP plugin_call accepts `desktop` equal to
+`agent` or `human` alongside arguments. Legacy utilities omit both settings.
+Bdesk supplies BDESK_DESKTOP and the selected display and D-Bus environment.
+Use supported application libraries or AT-SPI directly for reads. For input use
+BDESK_BIN with private or personal matching that selection. Check that desktop's
+status for takeover during lengthy reads. Each host action checks ownership.
+The host checks again before returning results. Stop on lost control or broken
+pipes. This cooperation cannot prevent trusted executables acting independently.
+
+Instead of an arguments map, a command may declare an object schema such as
+`"inputSchema":{"type":"object","properties":{"count":{"type":"integer"}}}`.
+The host publishes the schema and requires object input. Validate its contents
+in the plugin. Error replies can include string message and next fields and
+JSON data. Keep user content and credentials out of diagnostics.

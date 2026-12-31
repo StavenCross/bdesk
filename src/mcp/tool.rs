@@ -9,6 +9,7 @@ impl Tool {
     }
     pub(super) fn optional_argument(&self) -> Option<(&'static str, usize)> {
         match self.0 {
+            "plugin_call" => Some(("desktop", 5)),
             "plugin_list" => Some(("app", 180)),
             "browser_links" | "browser_tabs" | "browser_windows" => Some(("cursor", 80)),
             "browser_attach" => Some(("url", 2048)),
@@ -35,6 +36,9 @@ impl Tool {
         }
         if let Some((key, max)) = self.optional_argument() {
             fields[key] = json!({"type":"string","minLength":1,"maxLength":max});
+        }
+        if self.0 == "plugin_call" {
+            fields["desktop"]["enum"] = json!(["agent", "human"]);
         }
         let description = if self.app() {
             format!(
@@ -160,7 +164,12 @@ impl Tool {
             }
             "plugin_list" => crate::plugin::list(values.first().copied()),
             "plugin_describe" => crate::plugin::describe(values[0]),
-            "plugin_call" => crate::plugin::call(values[0], values[1], &args["arguments"]),
+            "plugin_call" => crate::plugin::call(
+                values[0],
+                values[1],
+                &args["arguments"],
+                values.get(3).copied(),
+            ),
             "health" => Ok(crate::health::report()),
             "personal_probe" => crate::personal::probe(),
             "browser_check" => crate::browser::check(),

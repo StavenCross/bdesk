@@ -12,12 +12,6 @@ fn offsets(input: &str, count: i32) -> Result<(i32, i32)> {
     Ok((a, b))
 }
 
-// Zero-width filler in an empty web editor can be VISIBLE without SHOWING.
-// Never use this exception for any readable text.
-fn plain_text_visible(text: &str, showing: bool) -> bool {
-    showing || text == "\u{feff}\n"
-}
-
 impl Desktop {
     // Some web editors expose a single object replacement character and
     // keep the draft on a paragraph below it. Never flatten rich or hidden
@@ -27,18 +21,14 @@ impl Desktop {
         let [block] = children_of_entry.as_slice() else {
             return None;
         };
-        let mut showing = true;
-        let mut visible_role = |node: &Object| {
+        let visible_role = |node: &Object| {
             if node.0 != entry.0 {
                 return None;
             }
             let item = self.interface(node, API).ok()?;
-            let state = flags(&item).ok()?;
-            if node == block && state & VISIBLE != VISIBLE {
-                return None;
-            }
-            showing &= state & VISIBLE == VISIBLE;
-            (state & (1 << 30) != 0).then(|| role(&item).ok()).flatten()
+            (flags(&item).ok()? & VISIBLE == VISIBLE)
+                .then(|| role(&item).ok())
+                .flatten()
         };
         if !matches!(visible_role(block), Some(73 | 85)) {
             return None;
@@ -58,10 +48,7 @@ impl Desktop {
             .ok()?
             .call("GetText", &(0i32, count))
             .ok()?;
-        (plain_text_visible(&text, showing)
-            && !text.contains('\u{fffc}')
-            && text.chars().count() == count as usize)
-            .then_some(text)
+        (!text.contains('\u{fffc}') && text.chars().count() == count as usize).then_some(text)
     }
 
     /// Only a targeted read returns field text. Discovery and writes omit it.
@@ -219,12 +206,4 @@ impl Desktop {
         .map_err(|_| "unknown")?;
         accepted.then_some(()).ok_or("unknown")
     }
-}
-
-#[test]
-fn zero_width_editor_markers_need_no_display_area() {
-    assert!(plain_text_visible("\u{feff}\n", false));
-    assert!(!plain_text_visible("draft", false));
-    assert!(!plain_text_visible("\u{feff}draft", false));
-    assert!(plain_text_visible("draft", true));
 }

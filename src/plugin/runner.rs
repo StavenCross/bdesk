@@ -16,7 +16,13 @@ const START: Failure = ("unavailable", "plugin_start_failed");
 const FAILED: Failure = ("unknown", "plugin_failed");
 const INVALID: Failure = ("unknown", "plugin_invalid_response");
 const MAX: usize = 256 * 1024;
-pub(super) fn run(dir: &Path, exe: &str, mut request: String) -> Result<Value> {
+pub(super) fn run(
+    dir: &Path,
+    exe: &str,
+    mut request: String,
+    context: Option<&Value>,
+    timeout: u64,
+) -> Result<Value> {
     let mut cmd = Command::new(dir.join(exe));
     cmd.current_dir(dir)
         .process_group(0)
@@ -50,10 +56,29 @@ pub(super) fn run(dir: &Path, exe: &str, mut request: String) -> Result<Value> {
             cmd.env(key, v);
         }
     }
+    if let Some(context) = context {
+        for key in [
+            "BDESK_DESKTOP",
+            "DBUS_SESSION_BUS_ADDRESS",
+            "DISPLAY",
+            "XAUTHORITY",
+            "WAYLAND_DISPLAY",
+        ] {
+            cmd.env_remove(key);
+            if let Some(value) = context[key].as_str() {
+                cmd.env(key, value);
+            }
+        }
+    }
     let mut child = cmd.spawn().map_err(|_| START)?;
     request.push('\n');
     let pid = Pid::from_raw(child.id() as i32).ok_or(FAILED)?;
-    let result = exchange(&mut child, pid, request.as_bytes(), Duration::from_secs(15));
+    let result = exchange(
+        &mut child,
+        pid,
+        request.as_bytes(),
+        Duration::from_secs(timeout),
+    );
     // Keep the leader unreaped until group cleanup so its PID cannot be reused.
     // A successful response must not leave helpers performing delayed actions.
     let _ = kill_process_group(pid, Signal::KILL);
@@ -116,7 +141,15 @@ fn parse(bytes: &[u8]) -> Result<Value> {
             Ok(json!({"status":"verified","data":v["data"].take()}))
         }
         Some("error") if v["code"].as_str().is_some_and(super::id_ok) => {
-            Ok(json!({"status":"unknown","code":"plugin_error","plugin_code":v["code"]}))
+            let mut out = json!({"status":"unknown","code":"plugin_error","plugin_code":v["code"]});
+            for k in ["message", "next", "data"] {
+                if let Some(value) = v.get(k)
+                    && (k == "data" || value.is_string())
+                {
+                    out[k] = value.clone();
+                }
+            }
+            Ok(out)
         }
         _ => Err(INVALID),
     }
