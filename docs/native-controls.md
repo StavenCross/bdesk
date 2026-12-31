@@ -22,7 +22,10 @@ For Flatpaks, AppImages and other shortcuts, use the installed desktop ID.
 Bdesk runs `gio launch` under `setsid` with the workspace display, temporary
 home and session bus. The launcher can exit before the window appears.
 Bdesk matches the active X11 client to the launch session and can use a
-separate Flatpak accessibility proxy in that session.
+separate Flatpak accessibility proxy with the same app and instance IDs.
+User installs are discovered through the host Flatpak installation directory.
+Application data uses the workspace home. If checkout ends after dispatch,
+the receipt reports interrupted observation without returning an app reference.
 
 Use the returned `app` for controls. If no window matches within six seconds,
 the response reports `window_not_observed`. The app may still open later or

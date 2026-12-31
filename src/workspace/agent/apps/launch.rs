@@ -71,6 +71,13 @@ impl DesktopState {
                 } else {
                     cmd.args(["/usr/bin/gio", "launch"]).arg(path);
                 }
+                // Discover user installations without inheriting the desktop home.
+                if let Some(home) = std::env::var_os("HOME") {
+                    cmd.env(
+                        "FLATPAK_USER_DIR",
+                        std::path::PathBuf::from(home).join(".local/share/flatpak"),
+                    );
+                }
                 cmd.env("APPIMAGE_EXTRACT_AND_RUN", "1")
                     .env("GTK_A11Y", "atspi");
                 cmd
@@ -108,12 +115,8 @@ impl DesktopState {
             );
             self.backend.editors().push(child);
             match observed {
-                Ok(result) => result?,
-                Err(_) => {
-                    return Ok(
-                        json!({"state":"dispatched","observation_required":true,"code":"window_not_observed"}),
-                    );
-                }
+                Ok(Ok(pid)) => pid,
+                Ok(Err((_, reason))) | Err((_, reason)) => return Ok(dispatched(reason)),
             }
         } else {
             self.backend.editors().push(child);
@@ -143,6 +146,11 @@ impl DesktopState {
             None => Ok(pid),
         }
     }
+}
+
+// The launcher already ran. Losing control interrupts observation only.
+fn dispatched(reason: &str) -> Value {
+    json!({"state":"dispatched","observation_required":true,"code":reason})
 }
 
 // Use a unique exported Flatpak for explicit Electron flags on either desktop.
@@ -231,4 +239,12 @@ fn private_flatpak_window_and_accessibility_proxy() {
             .registered_peer(app.pid, std::process::id())
             .is_err()
     );
+}
+
+#[test]
+fn interrupted_launch_preserves_dispatch_receipt() {
+    let result = dispatched("stale_checkout");
+    assert_eq!(result["state"], "dispatched");
+    assert_eq!(result["code"], "stale_checkout");
+    assert!(result.get("app").is_none());
 }

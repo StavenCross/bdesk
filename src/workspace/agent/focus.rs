@@ -91,7 +91,7 @@ impl DesktopState {
         // GTK may direct keyboard focus to a child of its managed window.
         let focused = |id, pid| {
             current() == Some(id)
-                && Window::focused(x, pid).is_ok_and(|w| {
+                && Window::workspace_focus(x, pid).is_ok_and(|w| {
                     w.id() == id
                         || x.query_tree(w.id())
                             .ok()

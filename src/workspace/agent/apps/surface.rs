@@ -16,7 +16,7 @@ impl Surface {
         if let Some(window) = Self::current(ws, pid) {
             return (if window.dialog() { "dialog" } else { "focused" }, true);
         }
-        if Window::focused(&ws.x, pid).is_ok() {
+        if Window::workspace_focus(&ws.x, pid).is_ok() {
             return ("unverified", true);
         }
         let Some(list) = ws.root_windows(b"_NET_CLIENT_LIST", 128) else {
@@ -36,7 +36,7 @@ impl Surface {
 
     pub(super) fn current(ws: &Workspace, pid: u32) -> Option<Self> {
         let x = &ws.x;
-        let keyboard = Window::focused(x, pid).ok()?;
+        let keyboard = Window::workspace_focus(x, pid).ok()?;
         let active = ws
             .root_windows(b"_NET_ACTIVE_WINDOW", 1)?
             .value32()?

@@ -145,19 +145,27 @@ impl Desktop {
         Ok(peer)
     }
 }
-fn instance_matches(group: &str, info: &str) -> bool {
+fn instance(info: &str) -> Option<(&str, &str)> {
     let field = |key: &str| {
         info.lines()
             .find_map(|s| s.strip_prefix(key))
             .filter(|v| !v.is_empty())
     };
-    let (Some(name), Some(id)) = (field("name="), field("instance-id=")) else {
+    let id = field("instance-id=")?;
+    id.bytes()
+        .all(|c| c.is_ascii_digit())
+        .then_some((field("name=")?, id))
+}
+fn same_instance(client: &str, proxy: &str) -> bool {
+    instance(client).is_some_and(|key| Some(key) == instance(proxy))
+}
+fn instance_matches(group: &str, info: &str) -> bool {
+    let Some((name, id)) = instance(info) else {
         return false;
     };
-    id.bytes().all(|c| c.is_ascii_digit())
-        && group
-            .trim_end()
-            .ends_with(&format!("/app-flatpak-{name}-{id}.scope"))
+    group
+        .trim_end()
+        .ends_with(&format!("/app-flatpak-{name}-{id}.scope"))
 }
 
 #[test]
@@ -212,6 +220,14 @@ impl Desktop {
                 && std::fs::read_link(format!("/proc/{peer}/exe"))
                     .is_ok_and(|p| p == std::path::Path::new("/usr/bin/xdg-dbus-proxy"))
             {
+                // A launcher may start unrelated helpers in the same session.
+                let info = |pid| {
+                    std::fs::read_to_string(format!("/proc/{pid}/root/.flatpak-info"))
+                        .unwrap_or_default()
+                };
+                if !same_instance(&info(client), &info(peer)) {
+                    continue;
+                }
                 if proxy.is_some() {
                     return Err("ambiguous_app");
                 }
@@ -220,4 +236,13 @@ impl Desktop {
         }
         proxy.ok_or("no_app")
     }
+}
+
+#[test]
+fn sandbox_peer_needs_the_same_instance() {
+    let a = "name=org.example.App\ninstance-id=321\n";
+    assert!(same_instance(a, a));
+    assert!(!same_instance(a, &a.replace("321", "322")));
+    assert!(!same_instance(a, &a.replace("App", "Other")));
+    assert!(!same_instance("", ""));
 }

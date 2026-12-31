@@ -79,6 +79,24 @@ impl Window {
         )
     }
     pub fn focused(x: &RustConnection, pid: u32) -> Check<Self> {
+        let info = std::fs::read_to_string(format!("/proc/{pid}/stat")).map_err(|_| CHANGED)?;
+        let parent = info
+            .rsplit_once(')')
+            .ok_or(CHANGED)?
+            .1
+            .split_whitespace()
+            .nth(1)
+            .ok_or(CHANGED)?
+            .parse::<u32>()
+            .map_err(|_| CHANGED)?;
+        if parent != std::process::id() {
+            return Err(CHANGED);
+        }
+        Self::workspace_focus(x, pid)
+    }
+    // On the isolated X server, a registered launch can have a wrapper
+    // parent. The caller binds that process to the private launch session.
+    pub fn workspace_focus(x: &RustConnection, pid: u32) -> Check<Self> {
         Self::lookup(x, pid, None)
     }
     // The visible client may hold keyboard focus inside a GTK child.
@@ -93,17 +111,6 @@ impl Window {
                 return None;
             }
             Self::owned(x, id, pid)?;
-            let info = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-            let parent = info
-                .rsplit_once(')')?
-                .1
-                .split_whitespace()
-                .nth(1)?
-                .parse::<u32>()
-                .ok()?;
-            if parent != std::process::id() {
-                return None;
-            }
             let id = if let Some(client) = client
                 && client != id
             {
@@ -262,33 +269,4 @@ pub fn keycodes(x: &RustConnection, symbols: &[u32]) -> Check<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn qt_fractional_coordinates() {
-        let window = Window {
-            pid: 1,
-            id: 2,
-            root: 3,
-            left: 3360,
-            top: 719,
-            width: 960,
-            height: 720,
-        };
-        let frame = (2240, 479, 640, 480);
-        let point = (2300, 559);
-        let mapped = window.qt_point(frame, point).unwrap();
-        assert_eq!(mapped, (3450, 839));
-        let motion = window.hover_event(mapped).unwrap();
-        assert_eq!(motion.response_type, MOTION_NOTIFY_EVENT);
-        assert_eq!(motion.event, window.id);
-        assert_eq!((motion.event_x, motion.event_y), (90, 120));
-        assert_eq!((motion.detail, u16::from(motion.state)), (0, 0));
-        assert!(window.hover_event((3359, 839)).is_err());
-        assert!(window.event(BUTTON_PRESS_EVENT, 1, 0, mapped).is_ok());
-        assert!(window.qt_point((2240, 479, 640, 400), point).is_err());
-        assert!(window.qt_point((2200, 479, 640, 480), point).is_err());
-        assert!(window.qt_point(frame, (2880, 559)).is_err());
-        assert!(window.qt_point(frame, (i32::MIN, 559)).is_err());
-    }
-}
+mod tests;

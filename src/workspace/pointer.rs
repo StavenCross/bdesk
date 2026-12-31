@@ -20,7 +20,7 @@ pub struct Point {
 }
 fn target(x: &RustConnection, pid: u32, px: i16, py: i16) -> Option<Point> {
     let root = x.setup().roots[0].root;
-    let mut window = Window::focused(x, pid).ok()?;
+    let mut window = Window::workspace_focus(x, pid).ok()?;
     // Follow the hit all the way down. A client embedded inside the
     // focused window can receive the hover instead of the editor.
     // GTK may replace its keyboard proxy after the first click. Bind the
