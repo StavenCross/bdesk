@@ -93,4 +93,5 @@ Bdesk reads that block when it contains only visible static text and fits
 within 1,024 characters. A remaining object placeholder is **not proof of an
 empty field**. Rich and multi-block content may require manual inspection.
 Nested results omit offsets and caret data. Explicit ranges still use the
+Empty web editors may expose a zero-width no-break space and newline without a visible glyph. A visible block can report that filler even if those two characters do not occupy screen space.
 original provider's offsets. Discovery does not expand drafts.
