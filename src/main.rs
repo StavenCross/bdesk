@@ -83,7 +83,7 @@ bdesk personal app list available | search NAME_OR_ID | launch ID | launch-elect
 bdesk personal select ENTRY START:END | insert ENTRY < input | type ENTRY < input | append ENTRY < input
 bdesk personal new PATH | observe | type REF | append REF | save REF | close REF | reopen
 bdesk personal new-x11 PATH | hover REF BUTTON_NAME | drag REF X,Y:X,Y | click REF X,Y | key REF < letter    Explicit foreground authority only
-bdesk private|personal app plan TARGET < steps.json    1-12 steps as a JSON array. Each needs action. Use controls/wait, type (text), press, focus, read, inspect, append, insert, choose, expand, collapse or private shortcut (keys). Match exact role/name or target previous after a unique query. Optional check after input waits for role/name. On interruption see data.next and retry_from.
+bdesk private|personal app plan TARGET < steps.json    Batch 1-12 actions in one call. Example plan [{{\"action\":\"type\",\"name\":\"Query\",\"text\":\"Blue\"}},{{\"action\":\"press\",\"name\":\"Apply\"}}]. Each needs action. Use controls/wait, type (text), press, focus, read, inspect, append, insert, choose, expand, collapse or private shortcut (keys). Match exact role/name or target previous after a unique query. Optional check after input waits for role/name. On interruption see data.next and retry_from.
 bdesk private|personal app tree|web-tree TARGET [--path 0/1] [--offset OFFSET] [--search TEXT] [--compact] | diagnose|diagnose-web TARGET | inspect REF [--offset N] | invoke REF ACTION
 bdesk private shortcut APP_OR_editor KEYS    One chord such as Ctrl+A or Escape
 bdesk private select ENTRY_REF START:END | insert ENTRY_REF < input | append ENTRY_REF < input

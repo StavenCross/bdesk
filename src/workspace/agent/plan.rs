@@ -167,6 +167,10 @@ impl DesktopState {
             Ok(v) => v,
             Err(e) => return Ok(e),
         };
+        // A refreshed ticket can arrive before the agent has seen the handback.
+        if self.handoff_pending && steps.iter().any(Step::input) {
+            return Ok(interrupted(0, &steps[0], "before_plan", "handoff"));
+        }
         let mut last = Value::Null;
         for (i, step) in steps.iter().enumerate() {
             let mut stage = "resolve";

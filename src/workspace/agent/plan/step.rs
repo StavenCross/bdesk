@@ -73,6 +73,7 @@ impl Step {
             return Err("unexpected_compact");
         }
         if matches!(op, "type" | "insert" | "append") != self.text.is_some()
+            || (matches!(op, "append" | "insert") && self.text.as_deref() == Some(""))
             || self.text.as_ref().is_some_and(|s| s.contains('\0'))
         {
             return Err("invalid_text");

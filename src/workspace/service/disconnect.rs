@@ -138,3 +138,68 @@ fn lost_checkout_ticket_write() {
         "paused"
     );
 }
+
+#[test]
+#[ignore = "requires private runtime and disposable KWrite"]
+fn plan_after_handback_reports_change_before_input() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut server = Server::default();
+    let mut cmd = Request {
+        session: Some(Session::new("codex", "Fixture", "plan").unwrap()),
+        proof: String::new(),
+        op: "checkout".into(),
+        arg: String::new(),
+        body: String::new(),
+    };
+    server.handle(&mut cmd).unwrap();
+    cmd.op = "new".into();
+    cmd.arg = dir.path().join("draft.txt").to_str().unwrap().into();
+    server.handle(&mut cmd).unwrap();
+    // Same boundary as a completed viewer return with its new checkout proof.
+    server.seat.get().unwrap().refresh = true;
+    cmd.op = "plan".into();
+    cmd.arg = "editor".into();
+    cmd.body =
+        r#"[{"action":"type","role":"entry","text":"draft"},{"action":"read","role":"entry"}]"#
+            .into();
+    let stopped = server.handle(&mut cmd).unwrap();
+    assert_eq!(stopped["reason"], "handoff");
+    assert_eq!(stopped["completed"], 0);
+    assert_eq!(stopped["handoff"]["change"], "unknown");
+    cmd.op = "observe".into();
+    assert_eq!(server.handle(&mut cmd).unwrap()["characters"], 0);
+    cmd.op = "plan".into();
+    assert_eq!(server.handle(&mut cmd).unwrap()["last"]["text"], "draft");
+}
+
+#[test]
+#[ignore = "requires private runtime and disposable KWrite"]
+fn lost_interrupted_plan_releases_only_its_checkout() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut server = Server::default();
+    let mut cmd = Request {
+        session: Some(Session::new("codex", "Fixture", "partial").unwrap()),
+        proof: String::new(),
+        op: "checkout".into(),
+        arg: String::new(),
+        body: String::new(),
+    };
+    server.handle(&mut cmd).unwrap();
+    cmd.op = "new".into();
+    cmd.arg = dir.path().join("example.txt").to_str().unwrap().into();
+    server.handle(&mut cmd).unwrap();
+    cmd.op = "plan".into();
+    cmd.arg = "editor".into();
+    cmd.body=r#"[{"action":"type","role":"entry","text":"draft"},{"action":"press","name":"Nonexistent action"},{"action":"type","role":"entry","text":"wrong suffix"}]"#.into();
+    let (mut caller, service) = UnixStream::pair().unwrap();
+    serde_json::to_writer(&mut caller, &cmd).unwrap();
+    caller.write_all(b"\n").unwrap();
+    caller.shutdown(Shutdown::Read).unwrap();
+    assert_eq!(server.respond(service), Err(LOST));
+    cmd.op = "observe".into();
+    assert_eq!(server.handle(&mut cmd), Err(("refused", "stale_checkout")));
+    cmd.op = "checkout".into();
+    server.handle(&mut cmd).unwrap();
+    cmd.op = "observe".into();
+    assert_eq!(server.handle(&mut cmd).unwrap()["characters"], 5);
+}

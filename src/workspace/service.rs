@@ -194,9 +194,10 @@ impl Server {
         }
         let response = crate::reply(self.handle_live(&mut r, || caller_present(&stream)));
         if writeln!(stream, "{response}").is_err() {
-            // Retire only a confirmed grant or validated successful call.
+            // A validated plan can lose its caller after partial input.
             // A lost busy response must never revoke a different checkout.
-            if response["status"] == "verified"
+            if (response["status"] == "verified"
+                || (r.op == "plan" && response["status"] == "interrupted"))
                 && let Some(who) = &r.session
             {
                 let _ = self.release(who, &r.proof);

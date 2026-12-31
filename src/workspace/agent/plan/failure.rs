@@ -13,7 +13,9 @@ pub(super) fn hint(code: &str) -> &'static str {
         "invalid_selector" => {
             "Supply a specific role or exact name. Use controls to discover them."
         }
-        "invalid_text" => "Only type, insert and append take text. Provide a string without NUL.",
+        "invalid_text" => {
+            "Provide text without NUL for type, insert or append only. Only type can clear with empty text."
+        }
         "unexpected_keys" | "invalid_shortcut" => {
             "Use keys only on a shortcut, e.g. Ctrl+F, without selectors."
         }
@@ -32,7 +34,11 @@ pub(super) fn hint(code: &str) -> &'static str {
         "window_changed" | "application_not_focused" | "stale_control" => {
             "Observe the focused window and resolve fresh controls before continuing."
         }
-        "caller_gone" | "stale_checkout" | "handoff" => {
+        "handoff" => "Review changes made during human control before sending another plan.",
+        "selection_active" => {
+            "Inspect the selection. Clear it or use type to replace the entire entry."
+        }
+        "caller_gone" | "stale_checkout" => {
             "Check desktop ownership and inspect changes before continuing."
         }
         "plan_timeout" => "Inspect the current state and send a shorter sequence.",

@@ -37,7 +37,7 @@ window from `app find`. Both MCP catalogs accept the same steps in
   `"target":"previous"` immediately after a unique controls or wait result.
   Partial scans and duplicate matches cannot identify one control.
 - `type` replaces the complete entry, including clearing it with empty text.
-  `append` and `insert` also require `text`.
+  `append` and `insert` require nonempty `text`.
 - Agent Desktop only, `shortcut` takes `keys` like `Ctrl+F` on the focused app.
 - Input steps can include `check` with an exact role and/or name to wait for
   a single enabled match. It may already have existed before input.
@@ -55,6 +55,8 @@ On interruption the CLI exits 2 and MCP sets `isError`. Read `data.failed_step`
 (one-based), `stage`, `reason`, `effect` and `next`. Effects refer only to the
 failing step. Earlier steps stand.
 
+- A pending human handback interrupts an input plan before it starts. Review
+  changes with a fresh observation before sending more input.
 - Validation runs before any input. Fix the indicated step and resend from 1.
 - If step 8 of 12 cannot find a control, seven completed, four later steps
   never started and `retry_from` is 8. Inspect controls, correct the selector

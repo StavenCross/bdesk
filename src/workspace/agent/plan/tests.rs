@@ -68,3 +68,19 @@ fn distinguish_resolution_from_input_and_postcondition_failure() {
         assert_eq!(answer["status"], "interrupted");
     }
 }
+
+#[test]
+fn empty_edits_are_only_valid_for_replace() {
+    let mut steps = vec![json!({"action":"press","name":"Apply"}); 12];
+    for op in ["insert", "append", "type"] {
+        steps[7] = json!({"action":op,"text":"","role":"entry"});
+        let result = parse(&json!(steps).to_string(), true);
+        if op == "type" {
+            assert!(result.is_ok())
+        } else {
+            let invalid = result.err().unwrap();
+            assert_eq!(invalid["failed_step"], 8);
+            assert_eq!(invalid["completed"], 0);
+        }
+    }
+}

@@ -27,7 +27,7 @@ impl Tool {
             fields["arguments"] = json!({"type":"object"});
         }
         if self.app() {
-            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"Use action plan with an app or window target. Steps use action controls/wait (optional compact), press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique controls/wait. Optional check {role,name} waits after input. Only final result returned. On failure follow data.next and retry_from."});
+            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"Steps use action controls/wait (optional compact), press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique controls/wait. Optional check {role,name} waits after input. Only final result returned. On failure follow data.next and retry_from."});
             fields["compact"] = json!({"type":"boolean"});
             for key in ["role", "name", "range", "value", "offset", "path", "search"] {
                 fields[key] = json!({"type":"string","minLength":1});
@@ -36,7 +36,15 @@ impl Tool {
         if let Some((key, max)) = self.optional_argument() {
             fields[key] = json!({"type":"string","minLength":1,"maxLength":max});
         }
-        json!({"name":self.0,"description":self.1,"inputSchema":{"type":"object","properties":fields,
+        let description = if self.app() {
+            format!(
+                "For multiple steps use action plan with target and steps, e.g. [{{\"action\":\"type\",\"name\":\"Query\",\"text\":\"Blue\"}},{{\"action\":\"press\",\"name\":\"Apply\"}}]. {}",
+                self.1
+            )
+        } else {
+            self.1.to_owned()
+        };
+        json!({"name":self.0,"description":description,"inputSchema":{"type":"object","properties":fields,
             "required":self.2,"additionalProperties":false}})
     }
     pub(super) fn run(&self, args: &Value, private_browser: bool) -> Option<Value> {
@@ -193,5 +201,14 @@ impl Tool {
             );
         }
         Self::format_response(self.0, answer)
+    }
+}
+
+#[test]
+fn app_tools_teach_batching_without_a_new_tool() {
+    for name in ["private_app", "personal_app"] {
+        let schema = catalog_tools().find(|t| t.0 == name).unwrap().schema();
+        assert!(schema["description"].as_str().unwrap().contains("plan"));
+        assert_eq!(schema["inputSchema"]["properties"]["steps"]["maxItems"], 12);
     }
 }
