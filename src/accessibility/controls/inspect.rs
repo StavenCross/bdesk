@@ -139,7 +139,7 @@ pub(super) fn press_index(actions: &[(String, String, String)]) -> Result<usize>
     let mut presses = actions.iter().enumerate().filter(|(_, a)| {
         matches!(
             a.0.as_str(),
-            "Press" | "press" | "click" | "Click" | "check" | "uncheck"
+            "Press" | "press" | "click" | "Click" | "Tap" | "check" | "uncheck"
         )
     });
     let (index, _) = presses.next().ok_or("missing_press")?;
@@ -156,6 +156,16 @@ fn accept_only_one_recognized_button_action() {
     assert_eq!(press_index(&[action("Hold")]), Err("missing_press"));
     assert_eq!(
         press_index(&[action("Press"), action("Click")]),
+        Err("ambiguous_action")
+    );
+}
+
+#[test]
+fn flutter_tap_is_distinct_from_focus() {
+    let action = |name: &str| (name.to_owned(), String::new(), String::new());
+    assert_eq!(press_index(&[action("Tap"), action("Focus")]), Ok(0));
+    assert_eq!(
+        press_index(&[action("Tap"), action("Click")]),
         Err("ambiguous_action")
     );
 }

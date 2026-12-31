@@ -11,6 +11,10 @@ pub struct ControlPage {
     pub truncated: bool,
 }
 
+fn bridge_candidate(toolkit: &str, role: u32, state: u32) -> bool {
+    toolkit.eq_ignore_ascii_case("gtk") && role == 20 && state == 0
+}
+
 impl Desktop {
     pub fn controls(&self, pid: u32) -> Result<Vec<Control>> {
         self.controls_on(pid, false)
@@ -65,6 +69,24 @@ impl Desktop {
             }
             let state = flags(&element)?;
             if state & VISIBLE != VISIBLE {
+                // Flutter embeds its semantics in one panel below a stateless
+                // GTK3 filler. Only enqueue that panel for normal visibility checks.
+                if bridge_candidate(&toolkit, r, state)
+                    && self
+                        .toolkit_field(&app, "Version")
+                        .is_ok_and(|v| v.starts_with("3."))
+                    && let [panel] = children(&element)?.as_slice()
+                    && panel.0 == window.0
+                    && role(&self.interface(panel, API)?)? == 39
+                {
+                    todo.push_back((
+                        panel.clone(),
+                        Some(node.clone()),
+                        inside,
+                        in_batch,
+                        parent_enabled,
+                    ));
+                }
                 continue;
             }
             let enabled = parent_enabled && state & enabled_flag != 0;
@@ -159,4 +181,12 @@ impl ControlPage {
             truncated,
         }
     }
+}
+
+#[test]
+fn flutter_bridge_requires_a_stateless_gtk_filler() {
+    assert!(bridge_candidate("gtk", 20, 0));
+    assert!(!bridge_candidate("Qt", 20, 0));
+    assert!(!bridge_candidate("gtk", 20, ENABLED));
+    assert!(!bridge_candidate("gtk", 39, 0));
 }
