@@ -163,3 +163,7 @@ target check provides focused web controls. This shows the last observed
 focus, not a caret position. It never moves the system pointer. Without
 usable primary-display geometry the chip remains. Check
 `bdesk personal status` for `focus_marker` while the marker is shown.
+On mixed-scale XWayland displays, Bdesk compares the primary XRandR output
+with KDE's logical primary before drawing a web focus marker. If the aspect
+ratio, origin, foreground client or control bounds disagree, it skips the
+marker. This conversion affects the overlay only.

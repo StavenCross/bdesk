@@ -208,7 +208,7 @@ impl DesktopState {
             if let Some(c) = focused.next()
                 && focused.next().is_none()
                 && let Ok(bounds) = self.desktop.control_bounds(pid, c)
-                && let Some(output) = seat.focus_output(arg, web)
+                && let Some((output, bounds)) = seat.focus_marker(arg, web, bounds)
             {
                 validate()?;
                 owner.get()?.note_focus(output, bounds);

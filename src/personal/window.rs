@@ -210,6 +210,7 @@ impl Seat {
 }
 
 mod discovery;
+mod marker;
 fn primary_monitor(layout: &Value) -> Check<bdesk::portal::Monitor> {
     let primary = &layout[0];
     if primary["scale"] != 1.0 || primary["rotation"] != 1 {

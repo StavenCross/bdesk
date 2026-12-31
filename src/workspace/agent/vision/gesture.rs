@@ -180,6 +180,8 @@ impl DesktopState {
                         .active(&self.desktop, reference)
                         .map_err(|e| ("refused", e))?
                         && let Ok(bounds) = self.desktop.control_bounds(pid, &control)
+                        && let Some((monitor, bounds)) =
+                            display.focus_marker(reference, true, bounds)
                         && let Ok(mut state) = seat.get()
                     {
                         state.note_focus(monitor, bounds);

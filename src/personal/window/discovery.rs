@@ -3,7 +3,13 @@
 use super::*;
 // Some Electron frames omit AT-SPI ACTIVE. Only accept the same visible
 // web surface if XWayland independently confirms focus, owner and title.
-fn xwayland_focus(pid: u32, title: &str) -> Option<()> {
+pub(super) fn xwayland_focus(
+    pid: u32,
+    title: &str,
+) -> Option<(
+    x11rb::rust_connection::RustConnection,
+    bdesk::directed::Window,
+)> {
     use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
     let (x, _) = x11rb::connect(None).ok()?;
     let win = bdesk::directed::Window::workspace_focus(&x, pid).ok()?;
@@ -18,7 +24,7 @@ fn xwayland_focus(pid: u32, title: &str) -> Option<()> {
         .ok()?
         .reply()
         .ok()?;
-    (prop.bytes_after == 0 && prop.value == title.as_bytes()).then_some(())
+    (prop.bytes_after == 0 && prop.value == title.as_bytes()).then_some((x, win))
 }
 
 fn window_class(info: &Props) -> Option<&str> {
@@ -149,13 +155,6 @@ impl Seat {
             .map_err(|_| "focus_unverified")
     }
 
-    pub fn focus_output(&self, id: &str, web: bool) -> Option<bdesk::portal::Monitor> {
-        if web {
-            let (pid, title) = self.details(id).ok()?;
-            xwayland_focus(pid, &title)?;
-        }
-        primary_monitor(&self.layout).ok()
-    }
     pub fn active(
         &self,
         desktop: &bdesk::accessibility::Desktop,
