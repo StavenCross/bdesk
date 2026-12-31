@@ -14,6 +14,8 @@ Run `bdesk private app search Editor` for up to eight matching names and IDs. Na
 | `browser` | Use the separate Chrome profile controls. |
 | `application_missing`, `launcher_missing` | A required executable was unavailable. |
 
+For registered desktop entries the Agent Desktop waits up to six seconds for a focused window from the launch session. It skips windows identified as splash screens. If only a splash appeared, CLI and MCP return `state: dispatched` with `code: splash_only`. The application may still be loading or may have exited. Check the desktop before trying another launch. Untyped startup windows can still look like ordinary windows.
+
 After `bdesk private app launch ID`, inspect `bdesk private app list owned`. A launch receipt only confirms dispatch or startup. Check for a focused window before input. If an existing instance handled the request elsewhere, inspect the intended desktop separately. Never switch targets automatically.
 
 ## Registered applications on the Agent Desktop

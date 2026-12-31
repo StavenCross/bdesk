@@ -53,6 +53,30 @@ fn normal_type(types: &[u32], normal: u32, hint: Option<u32>) -> bool {
 }
 
 impl Workspace {
+    // Splash screens can advertise NORMAL as a fallback. Check the primary
+    // type only so an actual startup dialog remains available for interaction.
+    pub(super) fn is_splash(&self, id: u32) -> Option<bool> {
+        use x11rb::protocol::xproto::AtomEnum;
+        let atom = |name: &[u8]| Some(self.x.intern_atom(true, name).ok()?.reply().ok()?.atom);
+        let splash = atom(b"_NET_WM_WINDOW_TYPE_SPLASH")?;
+        if splash == 0 {
+            return Some(false);
+        }
+        let kind = self
+            .x
+            .get_property(
+                false,
+                id,
+                atom(b"_NET_WM_WINDOW_TYPE")?,
+                AtomEnum::ATOM,
+                0,
+                1,
+            )
+            .ok()?
+            .reply()
+            .ok()?;
+        Some(kind.value32().and_then(|mut a| a.next()) == Some(splash))
+    }
     fn owner(&self) -> Result<u32> {
         let x = &self.x;
         let selection = x
