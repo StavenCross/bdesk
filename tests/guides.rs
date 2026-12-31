@@ -249,3 +249,32 @@ fn private_application_advice_and_single_warning_first() {
     );
     assert_eq!(found["data"]["guides"][0]["id"], id);
 }
+
+#[test]
+fn plan_guidance_reaches_all_clients_with_or_without_saved_steps() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    for saved_plan in [false, true] {
+        let mut content = guide("Prepare a draft");
+        if saved_plan {
+            content["plan"] = json!([{"action":"wait","role":"entry"}]);
+        }
+        let saved = cli(home, &["guide", "save"], content);
+        let id = saved["data"]["id"].as_str().unwrap();
+        let show = json!({"action":"show","id":id});
+        let result = cli(home, &["guide", "show", id], Value::Null);
+        let advice = result["data"]["guidance"].as_str().unwrap();
+        for term in [
+            "plan from this guide",
+            "app plan",
+            "browser_fill_form",
+            "browser_file_upload",
+            "verify",
+        ] {
+            assert!(advice.contains(term), "{term} missing from {advice}");
+        }
+        for compact in [true, false] {
+            assert_eq!(mcp(home, compact, show.clone())["data"]["guidance"], advice);
+        }
+    }
+}

@@ -24,6 +24,15 @@ ignoring case. List and search show up to 20 summaries. Append
 `--offset N` using the returned next_offset. Default order is newest edit.
 Dates are Unix milliseconds. Reports leave the edit date alone.
 
+## Use a guide as a plan
+
+Check the live target and turn the route into a plan even when the guide
+has no saved steps. Batch predictable actions on one native window with
+`app plan`. On web pages use `browser_fill_form` for multiple fields and
+`browser_file_upload` for ordered files when the chooser accepts them.
+Request only what you need to verify progress. After a partial upload,
+check existing previews before adding any missing files.
+
 ## Contribute
 
 Share one verified goal. Use placeholders for task values. Never include

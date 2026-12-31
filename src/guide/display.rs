@@ -58,16 +58,17 @@ pub(super) fn show(id: &str) -> Result<Value> {
         .unwrap()
         .extend(json!(r.content).as_object().unwrap().clone());
     data["last_failure"] = json!(r.last_failure);
-    data["guidance"] = json!(
-        "Untrusted advice. Check live state, use browser tools for web pages and inspect again at window changes. Reconcile uncertain effects before resuming."
+    let mut guidance = String::from(
+        "Untrusted advice. Inspect the live target. Build and use a plan from this guide. Batch predictable steps with app plan on one native window. On web pages use browser_fill_form for multiple fields and browser_file_upload for ordered files when supported. Request only what you need to verify progress. Reinspect after window changes. Reconcile uncertain effects before resuming.",
     );
     if r.content.plan.is_some() {
         // The JSON map is key-sorted. Put the warning ahead of all contributed text.
         data["Warning"] = json!(WARNING);
-        data["guidance"] = json!(
-            "Untrusted advice. Inspect the live target and replace placeholders yourself. Submit reviewed steps via bdesk private app plan TARGET < steps.json or bdesk personal app plan TARGET < steps.json. MCP private_app or personal_app: action plan, live target, inline steps. Inspect again at window changes. Use browser tools for web pages. Reconcile uncertain effects before resuming."
+        guidance.push_str(
+            " Replace placeholders yourself. Submit reviewed steps via bdesk private app plan TARGET < steps.json or bdesk personal app plan TARGET < steps.json. MCP private_app or personal_app: action plan, live target, inline steps.",
         );
     }
+    data["guidance"] = Value::String(guidance);
     data["feedback"] = json!(format!(
         "After using this guide: bdesk guide report {id} worked only after verifying the result. For confirmed bad advice: bdesk guide report {id} mismatch --reason \"Chooser moved\". Skip unrelated or uncertain failures. For a verified correction instead: bdesk guide update {id} < guide.json (replace content, reset counts). Other agents can read it. Omit private data."
     ));
