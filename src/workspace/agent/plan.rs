@@ -9,7 +9,7 @@ use step::{Step, parse};
 #[cfg(test)]
 mod tests;
 
-fn unique(page: &Value) -> Result<&str> {
+fn unique(page: &Value, input: bool) -> Result<&str> {
     if page["truncated"] == true || page.get("next_offset").is_some() {
         return Err(("refused", "incomplete_scan"));
     }
@@ -19,7 +19,9 @@ fn unique(page: &Value) -> Result<&str> {
     match rows.as_slice() {
         [] => Err(("refused", "control_not_found")),
         [row] => {
-            if row["enabled"] == false || row.get(3).is_some_and(|v| v["enabled"] == false) {
+            if input
+                && (row["enabled"] == false || row.get(3).is_some_and(|v| v["enabled"] == false))
+            {
                 return Err(("refused", "control_disabled"));
             }
             row.get("ref")
@@ -68,7 +70,9 @@ impl Run<'_> {
         self.ready()?;
         let query =
             json!([self.target, role.unwrap_or("*"), name, null, null, compact]).to_string();
-        let page = desktop.app(self.who, self.seat, self.proof, (op, &query, ""), self.live)?;
+        desktop.scan = None;
+        desktop.observation = None;
+        let page = desktop.discover(self.who, op, &query, || self.ready())?;
         let key = desktop
             .scan
             .as_ref()
@@ -99,10 +103,10 @@ impl Run<'_> {
             self.query(desktop, "controls", None, None, false)?;
             self.target
         } else if step.target.is_some() {
-            unique(last)?
+            unique(last, step.input())?
         } else {
             page = self.query(desktop, "controls", role, name, false)?;
-            unique(&page)?
+            unique(&page, step.input())?
         };
         self.ready()?;
         *stage = "action";
@@ -132,12 +136,12 @@ impl Run<'_> {
             *stage = "check";
             let matched = self.query(
                 desktop,
-                "wait",
+                "present",
                 check.role.as_deref(),
                 check.name.as_deref(),
                 false,
             )?;
-            unique(&matched)?;
+            unique(&matched, false)?;
             return Ok(json!({"checked":true}));
         }
         Ok(result)

@@ -27,7 +27,7 @@ impl Tool {
             fields["arguments"] = json!({"type":"object"});
         }
         if self.app() {
-            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"Steps use action controls/wait (optional compact), press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique controls/wait. Optional check {role,name} waits after input. Only final result returned. On failure follow data.next and retry_from."});
+            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"Steps use action controls/wait (optional compact), press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique controls/wait. Optional check {role,name} waits for one visible match after input. Only final result returned. On failure follow data.next and retry_from."});
             fields["compact"] = json!({"type":"boolean"});
             for key in ["role", "name", "range", "value", "offset", "path", "search"] {
                 fields[key] = json!({"type":"string","minLength":1});

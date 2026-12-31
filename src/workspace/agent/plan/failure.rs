@@ -28,7 +28,7 @@ pub(super) fn hint(code: &str) -> &'static str {
             "The scan was partial. Page controls and use a fresh reference outside the plan."
         }
         "control_not_found" | "controls_not_ready" => {
-            "Check controls for the exact role and name, or wait for an enabled match."
+            "Check controls for exact role and name. Wait requires enabled controls. Use check for a visible result."
         }
         "control_disabled" => "Wait for the control to become enabled.",
         "window_changed" | "application_not_focused" | "stale_control" => {

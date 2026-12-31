@@ -37,7 +37,7 @@ fn unique_means_one_complete_match_in_either_format() {
         json!({"controls":[["a","button","Go"]]}),
         json!({"controls":[{"ref":"a"}]}),
     ] {
-        assert_eq!(unique(&page), Ok("a"));
+        assert_eq!(unique(&page, true), Ok("a"));
     }
     for page in [
         json!({"controls":[["a"],["b"]]}),
@@ -45,7 +45,7 @@ fn unique_means_one_complete_match_in_either_format() {
         json!({"controls":[["a","button","Go",{"enabled":false}]]}),
         json!({"controls":[]}),
     ] {
-        assert!(unique(&page).is_err());
+        assert!(unique(&page, true).is_err());
     }
 }
 
@@ -83,4 +83,11 @@ fn empty_edits_are_only_valid_for_replace() {
             assert_eq!(invalid["completed"], 0);
         }
     }
+}
+
+#[test]
+fn visible_headings_can_confirm_a_change_without_accepting_input() {
+    let page = json!({"controls":[{"ref":"heading","enabled":false}]});
+    assert_eq!(unique(&page, false), Ok("heading"));
+    assert_eq!(unique(&page, true), Err(("refused", "control_disabled")));
 }

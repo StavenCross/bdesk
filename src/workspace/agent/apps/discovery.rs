@@ -23,7 +23,7 @@ impl Query {
 }
 
 impl DesktopState {
-    pub(super) fn discover(
+    pub(in crate::workspace::agent) fn discover(
         &mut self,
         who: &Session,
         op: &str,
@@ -40,6 +40,9 @@ impl DesktopState {
             .as_ref()
             .map_or(Some((0, 0)), Query::offset)
             .ok_or(("refused", "invalid_offset"))?;
+        // A result heading may be visible without supporting input. Only wait
+        // requires enabled controls. Plan checks ask whether a match is present.
+        let waiting = matches!(op, "wait" | "present");
         let tree = matches!(op, "tree" | "web-tree");
         let diagnostic = matches!(op, "diagnose" | "diagnose-web");
         let web = matches!(op, "web" | "web-tree" | "diagnose-web");
@@ -111,7 +114,7 @@ impl DesktopState {
                                 reason = unavailable();
                                 return None;
                             }
-                            Err(_) if op == "wait" => return None,
+                            Err(_) if waiting => return None,
                             Err("no_app") => {
                                 return Some(Err(("unavailable", "accessibility_unavailable")));
                             }
@@ -156,7 +159,7 @@ impl DesktopState {
                                 && name.as_ref().is_none_or(|n| n == &c.name)
                         })
                 });
-                if op == "wait" && controls.is_empty() {
+                if waiting && controls.is_empty() {
                     if partial {
                         reason = Some("traversal_limit");
                     }

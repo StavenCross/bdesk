@@ -40,7 +40,8 @@ window from `app find`. Both MCP catalogs accept the same steps in
   `append` and `insert` require nonempty `text`.
 - Agent Desktop only, `shortcut` takes `keys` like `Ctrl+F` on the focused app.
 - Input steps can include `check` with an exact role and/or name to wait for
-  a single enabled match. It may already have existed before input.
+  a single visible match, including a heading that cannot take input.
+  It may already have existed before input. Use a separate `wait` for readiness.
 - Use individual commands for browser tools, tree paths, paging, pointer input,
   new windows or dialogs. No steps are saved or automatically resumed.
 
