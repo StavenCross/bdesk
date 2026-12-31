@@ -45,6 +45,25 @@ impl Desktop {
     pub fn registry_owned_by(&self, pid: u32) -> bool {
         self.bus_pid("org.a11y.atspi.Registry") == Ok(pid)
     }
+    // Gecko can wait for an AT-SPI listener before exposing an application.
+    // Announce demand once without setting desktop preferences or consuming events.
+    pub fn request_provider(&self) -> Result<()> {
+        let registry = Proxy::new(
+            &self.bus,
+            "org.a11y.atspi.Registry",
+            "/org/a11y/atspi/registry",
+            "org.a11y.atspi.Registry",
+        )
+        .map_err(|_| "registry")?;
+        let event = "object:state-changed:focused";
+        registry
+            .call::<_, _, ()>("RegisterEvent", &(event, Vec::<String>::new(), ""))
+            .map_err(|_| "registry")?;
+        registry
+            .call("DeregisterEvent", &(event, ""))
+            .map_err(|_| "registry")
+    }
+
     pub fn check_registry(&self) -> Result<()> {
         self.applications().map(drop)
     }

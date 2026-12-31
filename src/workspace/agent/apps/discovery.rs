@@ -89,6 +89,13 @@ impl DesktopState {
             .ok_or(("refused", "invalid_offset"))?;
         let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
         let mut reason = None;
+        let mut wake = (op == "web").then_some(&self.desktop);
+        let mut unavailable = || {
+            if let Some(desktop) = wake.take() {
+                let _ = desktop.request_provider();
+            }
+            Some("accessibility_unavailable")
+        };
         let (pid, window, controls, partial, more_children) = wait(
             || {
                 if let Err(e) = validate() {
@@ -116,6 +123,10 @@ impl DesktopState {
                     Backend::Personal { seat, .. } => {
                         let (pid, dialog) = match seat.surface(&self.desktop, arg, op == "web") {
                             Ok(pair) => pair,
+                            Err("no_app") if op == "web" => {
+                                reason = unavailable();
+                                return None;
+                            }
                             Err(_) if op == "wait" => return None,
                             Err("no_app") => {
                                 return Some(Err(("unavailable", "accessibility_unavailable")));
@@ -135,7 +146,7 @@ impl DesktopState {
                 let result = window.scan(&self.desktop, pid, start);
                 reason = match &result {
                     Ok(v) if v.controls.is_empty() => Some("no_visible_controls"),
-                    Err("no_app") => Some("accessibility_unavailable"),
+                    Err("no_app") => unavailable(),
                     Err(e) => Some(*e),
                     _ => None,
                 };
@@ -252,22 +263,6 @@ fn filter_rows<T>(
     incomplete && rows.is_empty()
 }
 
-#[test]
-fn filtered_empty_result_keeps_the_scan_limit() {
-    let mut rows: Vec<_> = (0..64).collect();
-    let partial = filter_rows(&mut rows, true, 0, |n| *n == 64);
-    assert!(rows.is_empty() && partial);
-}
-
-#[test]
-fn pages_follow_matching_rows_and_rescan_after_shrink() {
-    let mut rows: Vec<_> = (0..140).collect();
-    assert!(!filter_rows(&mut rows, false, 64, |n| n % 2 == 1));
-    assert_eq!(rows, [129, 131, 133, 135, 137, 139]);
-    assert!(filter_rows(&mut rows, true, 64, |_| true));
-    assert!(rows.is_empty());
-}
-
 // The first number in a compound offset selects a slice of large containers.
 // The second skips matches in that slice, after applying the original filters.
 fn page_offset(value: &str) -> Option<(i32, usize)> {
@@ -276,17 +271,5 @@ fn page_offset(value: &str) -> Option<(i32, usize)> {
     (start >= 0).then_some((start, skip.parse().ok()?))
 }
 
-#[test]
-fn offsets_reject_bad_indices() {
-    assert_eq!(page_offset("64"), Some((0, 64)));
-    assert_eq!(page_offset("128:64"), Some((128, 64)));
-    for bad in ["-1:0", "64:", "x", "64:0:1", "2147483648:0"] {
-        assert_eq!(page_offset(bad), None);
-    }
-}
-
-#[test]
-fn legacy_filter_starts_at_the_first_page() {
-    let q: Query = serde_json::from_str(r#"["target","button",null]"#).unwrap();
-    assert_eq!(q.offset(), Some((0, 0)));
-}
+#[cfg(test)]
+mod tests;

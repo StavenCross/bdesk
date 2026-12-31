@@ -65,3 +65,18 @@ fn empty_clipped_page_retains_incomplete_status_without_continuation() {
     let page = ControlPage::finish(Vec::new(), true, false);
     assert!(page.controls.is_empty() && page.truncated && !page.more_children);
 }
+
+#[test]
+fn gecko_documents_and_action_names() {
+    assert!(scan::web_document(82, "Gecko"));
+    assert!(!scan::web_document(82, "gtk"));
+    assert!(scan::web_document(95, "Chromium"));
+    assert!(!scan::web_document(40, "Gecko"));
+    assert!(!scan::web_document(94, "Gecko"));
+    for key in ["", ";;", "N;Alt+N;Ctrl+N"] {
+        assert!(inspect::needs_action_name(key));
+    }
+    for action in ["Press", "check", "clickAncestor"] {
+        assert!(!inspect::needs_action_name(action));
+    }
+}

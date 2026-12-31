@@ -1,5 +1,10 @@
 //! Inspect the selected control without expanding ordinary discovery.
 use super::*;
+// Some providers put a three-part key binding in the action name slot.
+pub(super) fn needs_action_name(name: &str) -> bool {
+    name.is_empty() || name.split(';').count() == 3
+}
+
 impl Desktop {
     pub(super) fn press_action(&self, action: &Proxy<'_>, role: &str) -> Result<usize> {
         let actions = self.action_list(action)?;
@@ -21,7 +26,7 @@ impl Desktop {
             action.call("GetActions", &()).map_err(|_| "actions")?;
         if actions.len() <= 16 {
             for (index, (name, _, _)) in actions.iter_mut().enumerate() {
-                if name.is_empty() {
+                if needs_action_name(name) {
                     *name = action.call("GetName", &(index as i32,)).unwrap_or_default();
                 }
             }

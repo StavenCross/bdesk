@@ -1,4 +1,4 @@
-# Electron and embedded app controls
+# Browser and embedded app controls
 
 Some Linux applications render their controls inside a web document. Ordinary
 `app controls` skips those documents. Use `app web` to request their visible
@@ -53,3 +53,18 @@ versions expose only part of the document or no accessible controls.
 Both MCP catalogs accept the same actions on `private_app` and `personal_app`.
 Pass `action` and `target`. For `web`, optionally add `role` and `name`.
 Use the browser tools for Chrome.
+
+## Firefox and Zen
+
+Use the ordinary launcher or select an existing window. Start with
+`app web WINDOW_REF` for the visible page, then use `app controls WINDOW_REF`
+for browser buttons and tabs. If the accessibility provider is absent, a
+web query briefly registers and removes a focus listener on the session
+accessibility bus. This can wake other accessibility providers in the same
+session. Bdesk leaves desktop preferences unchanged.
+
+Use the returned references for `app press` and text operations. Query again
+to observe the effect. A first-run dialog may be the only visible document.
+A custom widget or canvas may expose no usable controls. This path uses
+Linux accessibility and offers no Playwright connection or background tab
+selection for Firefox or Zen.

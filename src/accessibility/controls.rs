@@ -112,10 +112,8 @@ impl Desktop {
 
     // GTK4 publishes SENSITIVE instead of ENABLED, including on Libadwaita widgets.
     // Bind the flag to the discovered peer and re-read its value before dispatch.
-    fn enabled_flag(&self, app: &Object) -> u32 {
-        if self
-            .toolkit_field(app, "ToolkitName")
-            .is_ok_and(|name| name.eq_ignore_ascii_case("gtk"))
+    fn enabled_flag(&self, app: &Object, toolkit: &str) -> u32 {
+        if toolkit.eq_ignore_ascii_case("gtk")
             && self
                 .toolkit_field(app, "Version")
                 .is_ok_and(|v| v.starts_with("4."))

@@ -1,5 +1,10 @@
 //! Each page observes the current focused frame. No tree survives the query.
 use super::*;
+// Gecko wraps some browser dialogs in DOCUMENT_FRAME rather than DOCUMENT_WEB.
+// Keep both behind explicit web queries, separate from browser chrome.
+pub(super) fn web_document(role: u32, toolkit: &str) -> bool {
+    role == 95 || (role == 82 && toolkit.eq_ignore_ascii_case("gecko"))
+}
 pub struct ControlPage {
     pub controls: Vec<Control>,
     pub more_children: bool,
@@ -33,7 +38,8 @@ impl Desktop {
         if matches!(role(&self.interface(&window, API)?)?, 2 | 16 | 19) != dialog {
             return Err("surface_changed");
         }
-        let enabled_flag = self.enabled_flag(&app);
+        let toolkit = self.toolkit_field(&app, "ToolkitName").unwrap_or_default();
+        let enabled_flag = self.enabled_flag(&app, &toolkit);
         let mut todo = VecDeque::from([(window.clone(), None, false, false, true)]);
         let mut found: Vec<Control> = Vec::new();
         let mut truncated = false;
@@ -53,7 +59,8 @@ impl Desktop {
             }
             let element = self.interface(&node, API)?;
             let r = role(&element)?;
-            if matches!(r, 40 | 82 | 92..=94 | 96) || (r == 95 && !web) {
+            let document = web_document(r, &toolkit);
+            if matches!(r, 40 | 92..=94 | 96) || (matches!(r, 82 | 95) && !(web && document)) {
                 continue;
             }
             let state = flags(&element)?;
@@ -61,7 +68,7 @@ impl Desktop {
                 continue;
             }
             let enabled = parent_enabled && state & enabled_flag != 0;
-            let inside = inside || r == 95;
+            let inside = inside || document;
             if (child_start == 0 || in_batch)
                 && inside == web
                 && let Some(role) = semantic_role(r, state)
