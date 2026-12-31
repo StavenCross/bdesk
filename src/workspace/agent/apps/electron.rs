@@ -18,7 +18,7 @@ fn embedded_document_actions() {
     std::fs::write(&file, r#"const {app,BrowserWindow}=require("electron");
 app.whenReady().then(()=>{
  global.win=new BrowserWindow({width:520,height:350});
- win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button autofocus onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=checkbox><button style="width:40px;height:30px"></button><input type=password aria-label="Secret">'));
+ win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button autofocus onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=checkbox><button style="width:40px;height:30px"></button><input type=password aria-label="Secret"><div contenteditable="true" role="textbox" aria-label="Compose"><div><span>Spring meadow</span></div></div>'));
 });"#).unwrap();
     let mut command = ws.command(std::env::var_os("BDESK_TEST_ELECTRON").unwrap());
     crate::workspace::agent::electron(&mut command);
@@ -55,6 +55,14 @@ app.whenReady().then(()=>{
             .any(|c| c.name == "Count")
     );
     assert!(!controls.iter().any(|c| c.name == "Secret"));
+    let compose = controls.iter().find(|c| c.name == "Compose").unwrap();
+    let nested = desktop.read_entry(pid, compose, "").unwrap();
+    assert_eq!(nested["text"], "Spring meadow", "{nested}");
+    assert_eq!(nested["source"], "nested");
+    assert_eq!(
+        desktop.read_entry(pid, compose, "0:1").unwrap()["text"],
+        "\u{fffc}"
+    );
     let label = controls.iter().find(|c| c.name == "Ready").unwrap();
     assert_eq!(desktop.read_entry(pid, label, "").unwrap()["text"], "Ready");
     let long = controls

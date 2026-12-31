@@ -13,6 +13,44 @@ fn offsets(input: &str, count: i32) -> Result<(i32, i32)> {
 }
 
 impl Desktop {
+    // Some web editors expose a single object replacement character and
+    // keep the draft on a paragraph below it. Never flatten rich or hidden
+    // subtrees, or use display text as provider offsets for edits.
+    fn plain_block(&self, entry: &Object) -> Option<String> {
+        let children_of_entry = children(&self.interface(entry, API).ok()?).ok()?;
+        let [block] = children_of_entry.as_slice() else {
+            return None;
+        };
+        let visible_role = |node: &Object| {
+            if node.0 != entry.0 {
+                return None;
+            }
+            let item = self.interface(node, API).ok()?;
+            (flags(&item).ok()? & VISIBLE == VISIBLE)
+                .then(|| role(&item).ok())
+                .flatten()
+        };
+        if !matches!(visible_role(block), Some(73 | 85)) {
+            return None;
+        }
+        let leaves = children(&self.interface(block, API).ok()?).ok()?;
+        if !(1..=32).contains(&leaves.len())
+            || !leaves.iter().all(|leaf| visible_role(leaf) == Some(116))
+        {
+            return None;
+        }
+        let count = self.character_count(block).ok()?;
+        if !(0..=1024).contains(&count) {
+            return None;
+        }
+        let text: String = self
+            .interface(block, TEXT)
+            .ok()?
+            .call("GetText", &(0i32, count))
+            .ok()?;
+        (!text.contains('\u{fffc}') && text.chars().count() == count as usize).then_some(text)
+    }
+
     /// Only a targeted read returns field text. Discovery and writes omit it.
     pub fn read_entry(&self, pid: u32, control: &Control, range: &str) -> Result<Value> {
         self.confirmed(pid, control)?;
@@ -53,6 +91,16 @@ impl Desktop {
             return Err("invalid_range");
         }
         let text: String = field.call("GetText", &(start, end)).map_err(|_| "read")?;
+        if control.web
+            && control.role == "entry"
+            && range.is_empty()
+            && count == 1
+            && text == "\u{fffc}"
+            && let Some(plain) = self.plain_block(&control.object)
+        {
+            self.confirmed(pid, control)?;
+            return Ok(json!({"text":plain,"source":"nested","truncated":false}));
+        }
         let mut data =
             json!({"text":text,"range":[start,end],"length":count,"truncated":count>end});
         // Continue in provider offsets, never UTF-8 byte positions.

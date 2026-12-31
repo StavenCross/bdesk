@@ -81,3 +81,14 @@ to observe the effect. A first-run dialog may be the only visible document.
 A custom widget or canvas may expose no usable controls. This path uses
 Linux accessibility and offers no Playwright connection or background tab
 selection for Firefox or Zen.
+
+## Nested editor text
+
+Since 0.11.1 an explicit whole-field `app read` on a web entry can return
+`source: nested`. Some editors expose a single object replacement character
+at the top level and the actual draft in one visible paragraph or section.
+Bdesk reads that block when it contains only visible static text and fits
+within 1,024 characters. A remaining object placeholder is **not proof of an
+empty field**. Rich and multi-block content may require manual inspection.
+Nested results omit offsets and caret data. Explicit ranges still use the
+original provider's offsets. Discovery does not expand drafts.

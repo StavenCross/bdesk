@@ -55,7 +55,7 @@ Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been
 
 **Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
 
-**Doing it yourself?** [Download v0.11.0](https://github.com/StavenCross/bdesk/releases/tag/v0.11.0) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
+**Doing it yourself?** [Download v0.11.1](https://github.com/StavenCross/bdesk/releases/tag/v0.11.1) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
 
 Once connected, try asking for a packing list.
 
@@ -111,8 +111,8 @@ From a new directory in the desktop user’s terminal, download and verify the a
 ```bash
 (
   set -euo pipefail
-  base=https://github.com/StavenCross/bdesk/releases/download/v0.11.0
-  name=bdesk-0.11.0-bazzite-x86_64
+  base=https://github.com/StavenCross/bdesk/releases/download/v0.11.1
+  name=bdesk-0.11.1-bazzite-x86_64
   curl -fLO "$base/$name.tar.gz"
   curl -fLO "$base/$name.tar.gz.sha256"
   sha256sum -c "$name.tar.gz.sha256"
