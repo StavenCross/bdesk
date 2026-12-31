@@ -67,6 +67,7 @@ impl Client {
         // explicit read-only output directory so the provider cannot choose
         // a writable fallback when its working directory is read-only.
         use std::os::unix::fs::PermissionsExt;
+        fs::create_dir(private.path().join("files")).map_err(|_| SETUP)?;
         fs::set_permissions(private.path(), fs::Permissions::from_mode(0o500))
             .map_err(|_| SETUP)?;
         if rustix::fs::access(private.path(), rustix::fs::Access::WRITE_OK).is_ok() {
@@ -268,6 +269,8 @@ impl Drop for Client {
         if self.child.stdin.is_some() {
             let _ = self.shutdown();
         }
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(self._private.path(), fs::Permissions::from_mode(0o700));
     }
 }
 

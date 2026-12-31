@@ -2,6 +2,7 @@
 use super::*;
 
 pub(super) fn interact(task: &mut Task) {
+    transfer(task);
     let names = task.native("tools", &[]).unwrap();
     assert!(
         names["tools"]
@@ -64,4 +65,99 @@ pub(super) fn interact(task: &mut Task) {
             .to_string()
             .contains("Native-blue")
     );
+}
+
+#[test]
+fn transfer_calls_reach_native_provider() {
+    for name in [
+        "browser_file_upload",
+        "browser_drop",
+        "browser_handle_dialog",
+    ] {
+        assert!(native::arguments(name, "{}").is_ok(), "{name}");
+    }
+}
+
+fn transfer(task: &mut Task) {
+    let source = tempfile::tempdir().unwrap();
+    let paths: Vec<_> = ["a/shared.txt", "b/shared.txt", "blue sky ☀.txt"]
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let file = source.path().join(p);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, i.to_string()).unwrap();
+            file
+        })
+        .collect();
+    let setup = r#"() => {
+        const box=document.createElement('div');
+        box.id='fixture';
+        box.innerHTML='<input type=file multiple><button>Attach</button><button>Confirm</button><button>Drop here</button>';
+        document.body.append(box);
+        const [files,attach,ask,drop]=box.children;
+        const read=async list=>document.body.dataset.result=(await Promise.all(Array.from(list,f=>f.text()))).join('');
+        files.onchange=()=>read(files.files);
+        attach.onclick=()=>files.click();
+        ask.onclick=()=>document.body.dataset.result=String(confirm('Continue?'));
+        drop.ondragover=e=>e.preventDefault();
+        drop.ondrop=e=>{e.preventDefault(); read(e.dataTransfer.files)};
+    }"#;
+    let eval = |t: &mut Task, script: &str| {
+        t.provider
+            .call("browser_evaluate", json!({"function":script}))
+            .unwrap()
+    };
+    eval(task, setup);
+    let call = |t: &mut Task, name: &str, a: Value| {
+        t.native("call", &[name.into(), a.to_string()])
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"))
+    };
+    let target = |t: &mut Task, button: &str| {
+        let page = call(t, "browser_snapshot", json!({}));
+        page["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .lines()
+            .find(|s| s.contains(button) && s.contains("[ref="))
+            .unwrap()
+            .split_once("[ref=")
+            .unwrap()
+            .1
+            .split(']')
+            .next()
+            .unwrap()
+            .to_string()
+    };
+    for cancel in [true, false] {
+        let r = target(task, "Attach");
+        call(task, "browser_click", json!({"target":r}));
+        call(
+            task,
+            "browser_file_upload",
+            if cancel {
+                json!({})
+            } else {
+                json!({"paths":paths})
+            },
+        );
+    }
+    let check = |t: &mut Task, value: &str| {
+        let now = Instant::now();
+        while !eval(t, "()=>document.body.dataset.result")
+            .to_string()
+            .contains(value)
+        {
+            assert!(now.elapsed() < Duration::from_secs(3), "missing {value}");
+        }
+    };
+    check(task, "012");
+    let r = target(task, "Confirm");
+    call(task, "browser_click", json!({"target":r}));
+    call(task, "browser_handle_dialog", json!({"accept":true}));
+    check(task, "true");
+    let r = target(task, "Drop here");
+    call(task, "browser_drop", json!({"target":r,"paths":paths}));
+    check(task, "012");
+    eval(task, "()=>document.querySelector('#fixture').remove()");
 }

@@ -1,4 +1,5 @@
 //! Forward page interactions only. Bdesk still owns the connection and selected tab.
+mod files;
 use super::*;
 
 pub(in crate::browser) fn reading(name: &str) -> bool {
@@ -12,6 +13,9 @@ fn supported(name: &str) -> bool {
         || matches!(
             name,
             "browser_click"
+                | "browser_file_upload"
+                | "browser_handle_dialog"
+                | "browser_drop"
                 | "browser_type"
                 | "browser_fill_form"
                 | "browser_press_key"
@@ -56,8 +60,11 @@ impl Task {
             }
             return Ok(tool);
         }
-        let params = arguments(name, &args[1])?;
+        let mut params = arguments(name, &args[1])?;
         self.verify()?;
+        if matches!(name, "browser_file_upload" | "browser_drop") {
+            files::stage(&self.provider, &mut params)?;
+        }
         self.fields.clear();
         let reply = self.provider.call(name, params)?;
         let content = &reply["content"];
