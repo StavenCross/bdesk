@@ -13,6 +13,7 @@ fn client(duplicate: bool) -> Client {
         .unwrap();
     Client {
         guard: None,
+        catalog: None,
         sequence: 0,
         replies,
         _private: tempfile::tempdir().unwrap(),

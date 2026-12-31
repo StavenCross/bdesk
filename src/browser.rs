@@ -24,6 +24,7 @@ const SETUP: (&str, &str) = ("unavailable", "provider_unavailable");
 
 pub(crate) type Guard = Box<dyn Fn() -> Result<()> + Send>;
 struct Client {
+    catalog: Option<Vec<Value>>,
     guard: Option<Guard>,
     child: Child,
     replies: Receiver<Value>,
@@ -162,6 +163,7 @@ impl Client {
             }
         });
         let mut client = Self {
+            catalog: None,
             guard,
             child,
             replies,
@@ -223,19 +225,8 @@ impl Client {
                 && reply["isError"] == true
                 && page::section(&reply, "Error") == Some("Error: No open pages available."))
         {
-            let status = if matches!(
-                name,
-                "browser_navigate"
-                    | "browser_type"
-                    | "browser_click"
-                    | "browser_press_key"
-                    | "browser_fill_form"
-                    | "browser_select_option"
-                    | "browser_drag"
-                    | "browser_hover"
-                    | "browser_navigate_back"
-            ) || (name == "browser_tabs"
-                && matches!(arguments["action"].as_str(), Some("new" | "close")))
+            let status = if !task::native::reading(name)
+                && !(name == "browser_tabs" && arguments["action"] == "list")
             {
                 "unknown"
             } else {

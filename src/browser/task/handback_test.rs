@@ -24,6 +24,7 @@ fn fixture(replaced: bool) -> Private {
     }
     let client = Client {
         guard: None,
+        catalog: None,
         sequence: 0,
         replies,
         _private: tempfile::tempdir().unwrap(),

@@ -3,6 +3,20 @@ use super::*;
 
 pub(super) fn interact(task: &mut Task) {
     transfer(task);
+    let schema = task
+        .native("describe", &["browser_run_code_unsafe".into()])
+        .unwrap();
+    assert!(schema["description"].as_str().unwrap().contains("Unsafe"));
+    let title = task
+        .native(
+            "call",
+            &[
+                "browser_run_code_unsafe".into(),
+                r#"{"code":"async page => page.title()"}"#.into(),
+            ],
+        )
+        .unwrap();
+    assert!(title.to_string().contains("BdeskChoice"));
     let names = task.native("tools", &[]).unwrap();
     assert!(
         names["tools"]
@@ -160,4 +174,16 @@ fn transfer(task: &mut Task) {
     call(task, "browser_drop", json!({"target":r,"paths":paths}));
     check(task, "012");
     eval(task, "()=>document.querySelector('#fixture').remove()");
+}
+
+#[test]
+fn provider_additions_do_not_require_new_commands() {
+    assert!(native::arguments("browser_future_action", "{}").is_ok());
+    assert!(
+        native::arguments(
+            "browser_run_code_unsafe",
+            r#"{"code":"async page => page.title()"}"#
+        )
+        .is_ok()
+    );
 }

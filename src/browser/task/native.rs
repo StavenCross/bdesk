@@ -1,4 +1,4 @@
-//! Forward page interactions only. Bdesk still owns the connection and selected tab.
+//! Discover provider capabilities lazily, including explicit host execution. Bdesk still owns the connection and selected tab.
 mod files;
 use super::*;
 
@@ -9,21 +9,8 @@ pub(in crate::browser) fn reading(name: &str) -> bool {
     )
 }
 fn supported(name: &str) -> bool {
-    reading(name)
-        || matches!(
-            name,
-            "browser_click"
-                | "browser_file_upload"
-                | "browser_handle_dialog"
-                | "browser_drop"
-                | "browser_type"
-                | "browser_fill_form"
-                | "browser_press_key"
-                | "browser_select_option"
-                | "browser_drag"
-                | "browser_hover"
-                | "browser_navigate_back"
-        )
+    name.starts_with("browser_")
+        && !matches!(name, "browser_close" | "browser_tabs" | "browser_navigate")
 }
 
 pub(super) fn arguments(name: &str, body: &str) -> Result<Value> {
@@ -31,7 +18,7 @@ pub(super) fn arguments(name: &str, body: &str) -> Result<Value> {
         return Err(BAD);
     }
     let args: Value = serde_json::from_str(body).map_err(|_| BAD)?;
-    if !args.is_object() || args.get("filename").is_some() {
+    if !args.is_object() || (name != "browser_run_code_unsafe" && args.get("filename").is_some()) {
         return Err(BAD);
     }
     Ok(args)
@@ -40,22 +27,29 @@ pub(super) fn arguments(name: &str, body: &str) -> Result<Value> {
 impl Task {
     pub(super) fn native(&mut self, op: &str, args: &[String]) -> Result<Value> {
         let name = args.first().map_or("", String::as_str);
-        if op != "call" {
-            if let Some(check) = &self.provider.guard {
-                check()?;
-            }
+        if let Some(check) = &self.provider.guard {
+            check()?;
+        }
+        if self.provider.catalog.is_none() {
             let catalog = self.provider.request("tools/list", json!({}))?;
             self.provider.check_after_dispatch()?;
-            let mut tools = catalog["tools"]
-                .as_array()
-                .ok_or(LOST)?
-                .iter()
-                .filter(|t| t["name"].as_str().is_some_and(supported));
-            if op == "tools" {
-                return Ok(json!({"tools":tools.map(|t| &t["name"]).collect::<Vec<_>>()}));
-            }
-            let mut tool = tools.find(|t| t["name"] == name).ok_or(BAD)?.clone();
-            if let Some(props) = tool["inputSchema"]["properties"].as_object_mut() {
+            let mut tools = catalog["tools"].as_array().ok_or(LOST)?.clone();
+            tools.retain(|t| t["name"].as_str().is_some_and(supported));
+            self.provider.catalog = Some(tools);
+        }
+        let tools = self.provider.catalog.as_ref().ok_or(LOST)?;
+        if op == "tools" {
+            return Ok(json!({"tools":tools.iter().map(|t| &t["name"]).collect::<Vec<_>>()}));
+        }
+        let tool = tools
+            .iter()
+            .find(|t| t["name"] == name)
+            .ok_or(("refused", "browser_tool_unavailable"))?;
+        if op == "describe" {
+            let mut tool = tool.clone();
+            if name != "browser_run_code_unsafe"
+                && let Some(props) = tool["inputSchema"]["properties"].as_object_mut()
+            {
                 props.remove("filename");
             }
             return Ok(tool);
@@ -64,6 +58,13 @@ impl Task {
         self.verify()?;
         if matches!(name, "browser_file_upload" | "browser_drop") {
             files::stage(&self.provider, &mut params)?;
+        }
+        if name == "browser_run_code_unsafe"
+            && let Some(source) = params.get("filename")
+        {
+            let mut input = json!({"paths":[source]});
+            files::stage(&self.provider, &mut input)?;
+            params["filename"] = input["paths"][0].take();
         }
         self.fields.clear();
         let reply = self.provider.call(name, params)?;
