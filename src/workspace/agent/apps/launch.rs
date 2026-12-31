@@ -82,9 +82,9 @@ impl DesktopState {
         let registered = matches!(launch, Launch::Desktop(_));
         let mut entry = None;
         let mut cmd = match launch {
-            Launch::Direct(program) => ws.command(program),
+            Launch::Direct(program) => ws.app_command(program)?,
             Launch::Desktop(path) => {
-                let mut cmd = ws.command("/usr/bin/setsid");
+                let mut cmd = ws.app_command("/usr/bin/setsid")?;
                 if electron {
                     let reference = flatpak_ref(&path, arg)?;
                     cmd.args([

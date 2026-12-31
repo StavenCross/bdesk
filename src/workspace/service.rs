@@ -1,5 +1,7 @@
 //! Serialized desktop control over an owner-only local Unix socket.
 //! Same-UID clients are trusted, but different sessions never share checkouts.
+mod links;
+pub(crate) use links::open_web;
 mod checkout;
 pub(super) use checkout::publish_ticket;
 #[cfg(test)]
@@ -191,6 +193,9 @@ impl Server {
         let mut r: Request = serde_json::from_slice(&read_line(&stream)?).map_err(|_| BAD)?;
         if !caller_present(&stream) {
             return Err(LOST);
+        }
+        if r.op == "open-web" {
+            return self.respond_link(&r, stream);
         }
         let response = crate::reply(self.handle_live(&mut r, || caller_present(&stream)));
         if writeln!(stream, "{response}").is_err() {

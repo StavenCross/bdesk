@@ -1,6 +1,7 @@
 //! Verify regular Chrome in the private display without reading browser data.
 mod browser;
 use super::*;
+use std::os::unix::fs::MetadataExt;
 // Chrome may leave a lock behind after losing its display. Only Chrome
 // can resolve it. Never unlink it or adopt a previous process.
 fn available(lock: &Path) -> bool {
@@ -46,49 +47,9 @@ fn private_chrome_rejects_adoption_and_redirection() {
     assert!(private_root(third.path()).is_err());
 }
 
-const UNSAFE: (&str, &str) = ("refused", "private_profile_unverified");
+use super::profiles::{UNSAFE, profile};
 fn private_root(home: &Path) -> Result<std::path::PathBuf> {
-    let name = "native-chrome";
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
-    if !home.is_absolute() {
-        return Err(UNSAFE);
-    }
-    let mut dir = home.to_owned();
-    for part in [".local", "share", bdesk::package::PRIVATE, "profiles", name] {
-        dir.push(part);
-        let created = match fs::DirBuilder::new().mode(0o700).create(&dir) {
-            Ok(()) => true,
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
-            Err(_) => return Err(UNSAFE),
-        };
-        let m = dir.symlink_metadata().map_err(|_| UNSAFE)?;
-        if !m.is_dir() || m.uid() != rustix::process::getuid().as_raw() || m.mode() & 0o022 != 0 {
-            return Err(UNSAFE);
-        }
-        if part == name {
-            if m.mode() & 0o077 != 0 {
-                return Err(UNSAFE);
-            }
-            // A name alone never authorizes adopting an existing Chrome tree.
-            let marker = dir.join(".bdesk-private");
-            if created {
-                fs::OpenOptions::new()
-                    .mode(0o600)
-                    .write(true)
-                    .create_new(true)
-                    .open(&marker)
-                    .map_err(|_| UNSAFE)?;
-            }
-            if !marker.symlink_metadata().is_ok_and(|m| {
-                m.is_file()
-                    && m.len() == 0
-                    && m.nlink() == 1
-                    && m.uid() == rustix::process::getuid().as_raw()
-            }) {
-                return Err(UNSAFE);
-            }
-        }
-    }
+    let dir = profile(home, "native-chrome")?;
     match dir.join("Default").symlink_metadata() {
         Ok(m) if m.is_dir() && m.uid() == rustix::process::getuid().as_raw() => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -174,15 +135,24 @@ impl Workspace {
         task: &mut crate::browser::task::Private,
         before: impl Fn() -> Result<T>,
     ) -> Result<serde_json::Value> {
+        self.open_page(task, before, "about:blank")?;
+        Ok(serde_json::json!({"private_window":true,"sign_in":"unchecked"}))
+    }
+
+    pub(super) fn open_page<T>(
+        &mut self,
+        task: &mut crate::browser::task::Private,
+        before: impl Fn() -> Result<T>,
+        page: &str,
+    ) -> Result<u32> {
         let home = env::var_os("HOME").ok_or(UNSAFE)?;
         let profile = private_root(Path::new(&home))?;
         let old = self.chrome;
-        let launched = self.launch_chrome(&profile, before, "about:blank");
+        let launched = self.launch_chrome(&profile, before, page);
         if self.chrome != old {
             *task = Default::default();
         }
-        launched?;
-        Ok(serde_json::json!({"private_window":true,"sign_in":"unchecked"}))
+        launched
     }
 
     pub(super) fn launch_chrome<T>(
@@ -196,15 +166,20 @@ impl Workspace {
             Self::chrome_process(profile, pid)
                 && bdesk::directed::Window::focused(&ws.x, pid).is_ok()
         };
+        let mut warm = None;
         if let Some(pid) = self.chrome {
             if !self.retired(pid).ok_or(busy)? {
-                let _flight = before()?;
-                return focused(self, pid).then_some(pid).ok_or(busy);
+                if page == "about:blank" {
+                    let _flight = before()?;
+                    return focused(self, pid).then_some(pid).ok_or(busy);
+                }
+                warm = Some(pid);
+            } else {
+                self.chrome = None;
             }
-            self.chrome = None;
         }
         let lock = profile.join("SingletonLock");
-        if !available(&lock) {
+        if warm.is_none() && !available(&lock) {
             return Err(busy);
         }
         let bus = self.secret_bus()?;
@@ -219,12 +194,23 @@ impl Workspace {
             "--no-default-browser-check",
             page,
         ]);
-        let _flight = before()?;
+        let flight = before()?;
+        if let Some(pid) = warm {
+            // Chrome forwards a second launch into its existing profile.
+            if !Self::chrome_process(profile, pid) {
+                return Err(busy);
+            }
+            self.editors.0.push(chrome.spawn().map_err(|_| FAILED)?);
+            return Ok(pid);
+        }
         if !available(&lock) {
             return Err(busy);
         }
         let pid = self.spawn(chrome)?;
         self.chrome = Some(pid);
+        if page != "about:blank" {
+            drop(flight);
+        }
         wait(
             || focused(self, pid).then_some(pid),
             "private_chrome_window",

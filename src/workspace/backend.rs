@@ -111,7 +111,7 @@ impl Backend {
     ) -> Result<u32> {
         self.check()?;
         let mut cmd = match self {
-            Self::Private(ws) => ws.command(KWRITE),
+            Self::Private(ws) => ws.app_command(KWRITE)?,
             Self::Personal { .. } => {
                 let root = super::service::directory(Target::Personal)?.join("editor");
                 let mut cmd = personal_command(KWRITE, true)?;

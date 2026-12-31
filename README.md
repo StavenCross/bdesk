@@ -137,6 +137,16 @@ bdesk view &
 
 Wait for the Agent Desktop. If busy, wait for the current operator. If stopped, ask the owner to press Play. For a tray icon start `bdesk tray` once, then use its right-click menu for optional login startup.
 
+#### Before signing into an Agent Desktop app
+
+Check `bdesk version` first. **From 0.10.0**, apps on the Agent Desktop have a persistent home and ordinary HTTP and HTTPS links default to its own Chrome. The v0.9.0 download above predates this change. On older builds, an app can open an unrelated program for sign-in and settings can disappear when the workspace restarts. Upgrade to a build with this change before relying on either feature.
+
+1. If the app signs in through a browser, install native Google Chrome Stable and `xdg-dbus-proxy`. With the checkout active, run `bdesk private chrome`. Confirm Chrome appears inside the viewer. Opening links alone does not require extension pairing.
+2. If Bdesk reports `login_secret_service_required`, ask the user to unlock their existing login keyring on the Human Desktop. Retry the Chrome check. **Do not create a second wallet.** If another program or a wallet setup wizard appears, cancel the wizard, check which app opened and confirm the installed and running versions with `bdesk health`. Leave the Human Desktop default browser alone.
+3. Open a harmless web link from the intended app and verify it appears inside Agent Desktop Chrome. If it fails, check the viewer before retrying. An app with its own browser preference can override the desktop default.
+4. Let the user sign in through the viewer. Confirm the native app itself shows the expected account. Chrome sync, extension pairing and app sign-in are separate. Never copy a sign-in link, code or token into chat, shell history or logs.
+5. Quit the app normally, reopen it on the Agent Desktop and check whether it retained the account. App data is shared across checkouts. Bdesk does not import an earlier temporary home or the user's Human Desktop profile. See [profile storage and reset](docs/native-controls.md#agent-desktop-app-data).
+
 ### 3. Load the supplied browser extension
 
 Skip this step for desktop-only use. For Chrome on the Agent Desktop, run `bdesk private chrome` and expand the viewer. For Chrome on the Human Desktop, open the regular Default profile separately. Repeat the following in **each profile you intend to control**.

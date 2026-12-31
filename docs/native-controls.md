@@ -21,12 +21,12 @@ After `bdesk private app launch ID`, inspect `bdesk private app list owned`. A l
 ## Registered applications on the Agent Desktop
 
 For Flatpaks, AppImages and other shortcuts, use the installed desktop ID.
-Bdesk runs `gio launch` under `setsid` with the workspace display, temporary
-home and session bus. The launcher can exit before the window appears.
+Bdesk runs `gio launch` under `setsid` with the workspace display, persistent app
+home and temporary session bus. The launcher can exit before the window appears.
 Bdesk matches the active X11 client to the launch session and can use a
 separate Flatpak accessibility proxy with the same app and instance IDs.
 User installs are discovered through the host Flatpak installation directory.
-Application data uses the workspace home. If checkout ends after dispatch,
+If checkout ends after dispatch,
 the receipt reports interrupted observation without returning an app reference.
 
 Use the returned `app` for controls. If no window matches within six seconds,
@@ -35,6 +35,27 @@ hand off to an existing instance. Check the viewer before trying again.
 Programs that leave the session, need an unavailable host service, or
 require a different home may be visible but lack an app reference.
 The Agent Desktop does not inherit Human Desktop browser profiles.
+
+## Agent Desktop app data
+
+From 0.10.0, packaged Agent Desktop apps launched through Bdesk use
+`~/.local/share/bdesk-release/profiles/apps/` as their home. Native settings
+and Flatpak data under `.var/app/` can survive a service restart. The
+`native-chrome/` directory next to it holds the separate browser profile.
+Releasing a checkout leaves both in place. Apps can still expire a login,
+use a different storage location or hand off to another running instance.
+
+The temporary desktop registers HTTP and HTTPS for Agent Desktop Chrome.
+A live operator and unlocked login secret service are required. A successful
+dispatch does not prove the page loaded. Verify the destination in the viewer.
+Custom app protocols and apps that choose their own browser can behave differently.
+
+To start fresh, sign out in the affected app first. To reset **all** app data,
+save any work, close the apps and shut down the Agent Desktop controller.
+Move the entire `apps` directory to a private backup outside the profile tree.
+Launch an app to recreate it. To restore, shut down again and swap the
+directories back, preserving permissions and the hidden marker. Do not move
+individual credentials between profiles. This procedure leaves Chrome alone.
 
 ## Inspect and act
 

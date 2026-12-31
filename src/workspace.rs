@@ -8,6 +8,7 @@ mod draft;
 use display::{DisplayOpener, authorize};
 mod manager;
 mod pointer;
+mod profiles;
 mod seat;
 pub mod service;
 pub mod view;
@@ -176,6 +177,7 @@ impl Workspace {
             bus,
             dir,
         };
+        profiles::install_handler(ws.dir.path()).map_err(|_| FAILED)?;
         let mut daemon = ws.command("/usr/bin/dbus-daemon");
         daemon
             .args(["--session", "--nofork", "--nopidfile"])

@@ -39,6 +39,13 @@ fn main() -> ExitCode {
         return mcp::serve(args.len() == 2);
     }
     let words = args.iter().map(String::as_str).collect::<Vec<_>>();
+    if let ["open-web", url] = words.as_slice() {
+        return if workspace::service::open_web(url).is_ok() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(2)
+        };
+    }
     let result = match words.as_slice() {
         ["plugin", rest @ ..] => plugin::cli(rest),
         ["health"] => Ok(health::report()),
