@@ -26,27 +26,36 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
     ] = args
         && !filters.is_empty()
     {
-        let compact = filters.last() == Some(&"--compact");
-        let filters = filters.strip_suffix(&["--compact"]).unwrap_or(filters);
-        let (filters, offset) = match filters {
-            [rest @ .., "--offset", n] => (rest, Some(n)),
-            ["--offset"] => return Err(BAD),
-            _ => (filters, None),
-        };
-        let (filters, path) = match filters {
-            [rest @ .., "--path", p] => (rest, Some(*p)),
-            _ => (filters, None),
-        };
-        let role = filters.first().copied().unwrap_or("*");
-        let name = filters.get(1);
-        if filters.len() > 2
-            || role.is_empty()
+        let mut role = "*";
+        let (mut name, mut offset, mut path, mut search) = (None, None, None, None);
+        let mut compact = false;
+        let mut args = filters.iter().copied();
+        let mut position = 0;
+        while let Some(key) = args.next() {
+            let i = position;
+            position += 1;
+            match key {
+                "--compact" if !compact => compact = true,
+                "--search" if search.is_none() => search = Some(args.next().ok_or(BAD)?),
+                "--name" if name.is_none() => name = Some(args.next().ok_or(BAD)?),
+                "--offset" if offset.is_none() => offset = Some(args.next().ok_or(BAD)?),
+                "--path" if path.is_none() => path = Some(args.next().ok_or(BAD)?),
+                k if k.starts_with("--") => return Err(BAD),
+                k if i == 0 => role = k,
+                k if i == 1 && name.is_none() => name = Some(k),
+                _ => return Err(BAD),
+            }
+        }
+        if role.is_empty()
             || role.len() > 32
-            || name.is_some_and(|s| s.is_empty() || s.len() > 100)
+            || [name, search]
+                .into_iter()
+                .flatten()
+                .any(|s| s.is_empty() || s.len() > 100)
         {
             return Err(BAD);
         }
-        let query = json!([id, role, name, offset, path, compact]);
+        let query = json!([id, role, name, offset, path, compact, search]);
         return invoke(target, &["app", op], query.to_string());
     }
     if let [

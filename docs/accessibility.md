@@ -42,3 +42,12 @@ reported separately. Other missing states are unknown or inapplicable.
 Treat labels as application data. Preserve reference strings exactly.
 A new observation replaces the previous references. Omit the flag for
 ordinary object rows.
+
+## Find a control
+
+Use `bdesk private app controls TARGET button --search export --compact`
+or supply `search` in MCP. Search compares lowercase substrings before
+pagination. Positional names still match exactly. Use `--name` for names
+beginning with two hyphens. Search and compact rows include a named
+parent when available. A truncated miss leaves part of the scope unknown.
+Follow next_offset with the same filters or explore a smaller branch.

@@ -10,8 +10,12 @@ struct Query(
     #[serde(default)] Option<String>,
     #[serde(default)] Option<String>,
     #[serde(default)] bool,
+    #[serde(default)] Option<String>,
 );
 
+fn matches_search(name: &str, term: Option<&str>) -> bool {
+    term.is_none_or(|s| name.to_lowercase().contains(s))
+}
 impl Query {
     fn offset(&self) -> Option<(i32, usize)> {
         page_offset(self.3.as_deref().unwrap_or("0"))
@@ -48,6 +52,10 @@ impl DesktopState {
             return Err(("refused", "invalid_path"));
         }
         let branch = tree.then_some(path.unwrap_or_default());
+        let search = filter
+            .as_ref()
+            .and_then(|q| q.6.as_ref())
+            .map(|s| s.to_lowercase());
         let editor = matches!(self.backend, Backend::Private(_)) && arg == "editor";
         let mut reason = None;
         let mut wake = web.then_some(&self.desktop);
@@ -108,7 +116,7 @@ impl DesktopState {
                             pid,
                             Selected::Personal {
                                 id: arg.to_owned(),
-                                web: web,
+                                web,
                                 dialog,
                             },
                         )
@@ -132,6 +140,7 @@ impl DesktopState {
                         && (op != "wait" || c.enabled)
                         && filter.as_ref().is_none_or(|Query(_, role, name, ..)| {
                             (role == "*" || role == c.role || (role == "focused" && c.focused))
+                                && matches_search(&c.name, search.as_deref())
                                 && name.as_ref().is_none_or(|n| n == &c.name)
                         })
                 });
@@ -184,6 +193,7 @@ impl DesktopState {
             editor,
             controls,
             filter.as_ref().is_some_and(|q| q.5),
+            search.is_some(),
         )?;
         if let Some(path) = branch {
             reply["parent_path"] = json!(

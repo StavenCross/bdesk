@@ -37,3 +37,9 @@ fn compact_is_opt_in_and_page_bound() {
     let compact: Query = serde_json::from_str(r#"["target","*",null,null,null,true]"#).unwrap();
     assert!(compact.5);
 }
+#[test]
+fn search_matches_inside_unicode_names_before_paging() {
+    let mut rows = vec!["other", "Export Ω", "Again EXPORT ω"];
+    filter_rows(&mut rows, false, 1, |s| matches_search(s, Some("port ω")));
+    assert_eq!(rows, ["Again EXPORT ω"]);
+}

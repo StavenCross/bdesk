@@ -9,7 +9,7 @@ impl DesktopState {
         editor: bool,
         controls: Vec<Control>,
     ) -> Result<Value> {
-        self.publish_view(pid, window, editor, controls, false)
+        self.publish_view(pid, window, editor, controls, false, false)
     }
     pub(super) fn publish_view(
         &mut self,
@@ -18,8 +18,9 @@ impl DesktopState {
         editor: bool,
         controls: Vec<Control>,
         compact: bool,
+        search: bool,
     ) -> Result<Value> {
-        let groups = compact.then(|| self.desktop.groups(&controls));
+        let groups = (compact || search).then(|| self.desktop.groups(&controls));
         // Filter first so exact queries can still address later matches.
         let truncated = controls.len() > 64 || controls.iter().any(|c| c.truncated);
         let mut items = vec![];
@@ -59,7 +60,13 @@ impl DesktopState {
             if control.mixed {
                 row["mixed"] = json!(true);
             }
-            if let Some(groups) = &groups {
+            if let Some(groups) = &groups
+                && let Some(group) = &groups[rows.len()]
+                && group != name
+            {
+                row["group"] = json!(group);
+            }
+            if compact {
                 let state = row.as_object_mut().unwrap();
                 for k in ["ref", "name", "role"] {
                     state.remove(k);
@@ -75,11 +82,6 @@ impl DesktopState {
                         && !matches!(control.role, "checkbox" | "toggle" | "radio"))
                 {
                     state.remove("checked");
-                }
-                if let Some(group) = &groups[rows.len()]
-                    && group != name
-                {
-                    state.insert("group".into(), json!(group));
                 }
                 let mut parts = vec![json!(reference), json!(control.role), json!(name)];
                 if !state.is_empty() {

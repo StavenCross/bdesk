@@ -80,7 +80,7 @@ bdesk personal app list available | search NAME_OR_ID | launch ID | launch-elect
 bdesk personal select ENTRY START:END | insert ENTRY < input | type ENTRY < input | append ENTRY < input
 bdesk personal new PATH | observe | type REF | append REF | save REF | close REF | reopen
 bdesk personal new-x11 PATH | hover REF BUTTON_NAME | drag REF X,Y:X,Y | click REF X,Y | key REF < letter    Explicit foreground authority only
-bdesk private|personal app tree|web-tree TARGET [--path 0/1] [--offset OFFSET] [--compact] | diagnose|diagnose-web TARGET | inspect REF [--offset N] | invoke REF ACTION
+bdesk private|personal app tree|web-tree TARGET [--path 0/1] [--offset OFFSET] [--search TEXT] [--compact] | diagnose|diagnose-web TARGET | inspect REF [--offset N] | invoke REF ACTION
 bdesk private shortcut APP_OR_editor KEYS    One chord such as Ctrl+A or Escape
 bdesk private select ENTRY_REF START:END | insert ENTRY_REF < input | append ENTRY_REF < input
 bdesk private type ENTRY_REF < input    Replace the whole field. Empty input clears it.

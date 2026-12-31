@@ -28,7 +28,7 @@ impl Tool {
         }
         if self.app() {
             fields["compact"] = json!({"type":"boolean"});
-            for key in ["role", "name", "range", "value", "offset", "path"] {
+            for key in ["role", "name", "range", "value", "offset", "path", "search"] {
                 fields[key] = json!({"type":"string","minLength":1});
             }
         }
@@ -51,7 +51,7 @@ impl Tool {
         let detail = self.app() && args["action"] == "inspect" && args.get("offset").is_some();
         let ranged = self.app() && args["action"] == "read" && args.get("range").is_some();
         let extra = if filters {
-            ["role", "name", "offset", "path", "compact"]
+            ["role", "name", "offset", "path", "search", "compact"]
                 .iter()
                 .filter(|k| args.get(**k).is_some())
                 .count()
@@ -119,7 +119,10 @@ impl Tool {
                 };
                 let mut query = vec!["app", values[0], values[1], role];
                 if let Some(name) = args.get("name") {
-                    query.push(name.as_str()?);
+                    query.extend(["--name", name.as_str()?]);
+                }
+                if let Some(search) = args.get("search") {
+                    query.extend(["--search", search.as_str()?]);
                 }
                 if let Some(path) = args.get("path") {
                     query.extend(["--path", path.as_str()?]);
