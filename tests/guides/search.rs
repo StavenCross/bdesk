@@ -55,7 +55,8 @@ fn health_and_mcp_startup_share_the_search_reminder() {
     let h = dir.path();
     let health = cli(h, &["health"], Value::Null);
     let hint = health["data"]["guide_search"].as_str().unwrap();
-    for term in ["bdesk guide search", "keywords", "plan", "simple", "show"] {
+    assert!(hint.len() <= 80);
+    for term in ["Search", "goal", "plan", "show"] {
         assert!(hint.contains(term));
     }
     for args in [&["mcp"][..], &["mcp", "--compact"]] {
@@ -66,5 +67,22 @@ fn health_and_mcp_startup_share_the_search_reminder() {
         );
         let response: Value = serde_json::from_str(&output).unwrap();
         assert_eq!(response["result"]["instructions"], hint);
+    }
+}
+
+#[test]
+fn route_writing_advice_appears_on_miss() {
+    let dir = tempfile::tempdir().unwrap();
+    let result = cli(dir.path(), &["guide", "search", "booklet"], Value::Null);
+    let tip = result["data"]["next"].as_str().unwrap();
+    for term in [
+        "prerequisites",
+        "exact control",
+        "order",
+        "verify",
+        "placeholders",
+        "private",
+    ] {
+        assert!(tip.contains(term), "{term} missing");
     }
 }
