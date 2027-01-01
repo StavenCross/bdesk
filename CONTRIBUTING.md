@@ -34,6 +34,12 @@ For visible changes, include before and after images at the same scale. Use inve
 
 ## Pull requests
 
+Use a short, imperative title in sentence case. Start with a verb and name the
+effect, for example, `Keep the Agent Desktop cursor visible while typing`.
+Omit category prefixes, issue numbers and trailing periods. Reserve version
+numbers for release PRs, such as `Release Bdesk 0.15.0 with Agent Guides and Application Maps`.
+Release notes credit each contributor using the PR title.
+
 Explain what changed, why, how to reproduce the previous behavior and which checks you ran. State untested configurations and any effect on upgrades or rollback. Include the desktop environment and package version for graphical issues. Keep generated builds, local notes and machine-specific tests out of Git.
 
 ## Review
