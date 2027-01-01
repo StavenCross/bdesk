@@ -33,7 +33,9 @@ pub(super) fn handoff(
         };
         let compact = (index == 0).then(|| ok(&["app", "controls", id, "--compact", "entry"], ""));
         let controls = ok(&["app", "controls", id, "entry"], "");
-        assert!(controls.to_string().len() < 2048);
+        // The GTK response also includes Map context. Bound the rows separately.
+        assert!(controls["controls"].to_string().len() < 2048);
+        assert!(controls.to_string().len() < 3072);
         assert!(
             controls["controls"]
                 .as_array()
