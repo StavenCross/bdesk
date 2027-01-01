@@ -275,3 +275,15 @@ fn existing_directory_without_enable_marker_keeps_opt_out() {
     store::learn(&p, APP, &[row("Help")]).unwrap();
     assert!(!store::enabled(&p) && !store::exists(&p, APP));
 }
+
+#[test]
+fn disabled_stays_disabled_after_linked_backup_is_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("maps");
+    store::request(&p, Request::Enable {}).unwrap();
+    let backup = dir.path().join("backup");
+    fs::hard_link(p.join(".enabled"), &backup).unwrap();
+    store::request(&p, Request::Disable {}).unwrap();
+    fs::remove_file(backup).unwrap();
+    assert!(!store::enabled(&p));
+}

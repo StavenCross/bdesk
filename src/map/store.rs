@@ -208,7 +208,7 @@ pub(super) fn request(p: &Path, req: Request) -> Result<Value> {
     match req {
         Request::Enable {} | Request::Disable {} => {
             let enable = matches!(req, Request::Enable {});
-            if enable != on {
+            if !enable || !on {
                 settings::set(p, enable)?;
             }
             Ok(json!({"enabled":enable}))

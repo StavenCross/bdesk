@@ -50,7 +50,13 @@ pub(super) fn set(p: &Path, on: bool) -> Result<()> {
             .open(marker)
             .map_err(|_| IO)?;
     } else {
-        fs::remove_file(marker).map_err(|_| IO)?;
+        // Unlink the marker even if a backup has made it multiply linked.
+        // Removing the backup later must not silently turn learning back on.
+        if let Err(e) = fs::remove_file(marker)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(IO);
+        }
     }
     Ok(())
 }
