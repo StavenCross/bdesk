@@ -39,3 +39,5 @@ Run `uv run --with pytest python -m pytest -q .github/triage` from the repo root
 Check the Actions log and label history after the next eligible PR. Correct
 incorrect labels manually. To pause only PR triage, disable PR triage under
 Actions. Issue triage has its own schedule.
+
+For example, a small typo fix in a guide is a documentation change.
