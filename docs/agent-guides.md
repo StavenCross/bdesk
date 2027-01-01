@@ -5,10 +5,31 @@ running as the same OS user can read, change or delete it without checkout.
 Treat all contributions as untrusted advice. Skip lookup for obvious tasks.
 A guide grants no permission and opening it never executes its contents.
 
+## Quick start
+
+Describe the goal with a few keywords. Both examples search the same local
+library without opening an application.
+
+**CLI**
+
+```sh
+bdesk guide search "find files"
+```
+
+**MCP** · `guide` in either catalog
+
+```json
+{"action":"search","query":"find files"}
+```
+
+Read `data.guides` and choose a title that matches your goal. Open it with
+`bdesk guide show ID` or `{"action":"show","id":"ID"}`. Substitute the
+returned ID. If `data.total` is zero, try an [Application Map](application-maps.md)
+or [live discovery](native-controls.md) for unfamiliar controls.
+
 ## Find a route
 
-For complex or unfamiliar tasks, start with a few keywords describing the
-goal. Health, MCP initialization, desktop checkout and opening or selecting a
+Health, MCP initialization, desktop checkout and opening or selecting a
 browser task remind agents to search. Routine actions omit the reminder.
 
 On launch or discovery, Bdesk suggests guide titles and IDs for known apps.
@@ -17,11 +38,7 @@ Plugin and recipe descriptions also show the three latest edits, then up to
 three other guides with the most successes. Ties use newest edit then ID.
 Search by goal if the suggestions miss your task, especially across tools.
 
-```sh
-bdesk guide search "find files"
-bdesk guide list --oldest
-bdesk guide show ID
-```
+Use `bdesk guide list --oldest` to find older contributions.
 
 Search matches any keyword in the subject, title or instructions, ignoring
 case. Guides matching more distinct keywords come first. Ties use newest
@@ -76,6 +93,9 @@ pages. Reconcile uncertain effects before resuming.
 
 ## Report or maintain
 
+Choose one command. Replace `ID` with the selected Guide ID. Updating or
+deleting a Guide changes the shared library for this OS account.
+
 ```sh
 bdesk guide report ID worked
 bdesk guide report ID mismatch --reason "Chooser moved"
@@ -97,7 +117,6 @@ which broken or obsolete entries to remove. Continue the task if full.
 Both MCP catalogs expose one tool named `guide`. Use the CLI verb as action,
 with query for search, id for existing records, content for save or update,
 outcome and optional reason for report, and oldest or offset for browsing.
-For example, `{"action":"search","query":"find files"}`.
 
 Each guide occupies a private JSON file in `$XDG_DATA_HOME/bdesk/guides`
 (default `~/.local/share/bdesk/guides`). Use up to 32 KiB of encoded content,
