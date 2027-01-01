@@ -69,6 +69,21 @@ bdesk private release
 To stop future runs use `bdesk recipe disable hello-world`. Remove your own
 folder to uninstall it. Updating Bdesk leaves your copy alone.
 
+## MCP
+
+Both catalogs expose `recipe`. Use these arguments for the CLI example
+above, one call at a time. Inspect the description before enabling the
+Recipe with the CLI. Run only after checkout on the Agent Desktop.
+
+```jsonl
+{"action":"list","search":"hello"}
+{"action":"describe","id":"hello-world"}
+{"action":"run","id":"hello-world","desktop":"agent","arguments":{}}
+```
+
+Search is optional. Check the KWrite note before releasing your checkout.
+If the run stops early, [inspect partial effects](#failure-and-recovery).
+
 ## Create your own
 
 1. Complete the task with ordinary CLI calls. Identify what changes on each run.
@@ -144,15 +159,3 @@ Bdesk does not replay commands or undo earlier steps. Stop and takeover apply
 to Bdesk desktop operations. Ordinary external programs are responsible for their
 own effects. Keep children in the foreground and never detach background jobs.
 An interrupted process may leave no step details. Inspect before continuing.
-
-## MCP
-
-Both catalogs expose one tool named recipe. Use these argument objects:
-
-```json
-{"action":"list","search":"hello"}
-{"action":"describe","id":"hello-world"}
-{"action":"run","id":"hello-world","desktop":"agent","arguments":{}}
-```
-
-Search is optional. Use the CLI to enable or disable recipes locally.

@@ -20,11 +20,14 @@ java -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWra
   -cp "/path/to/application.jar:/path/to/java-atk-wrapper.jar" example.Main
 ```
 
+## Verify and recover
+
 For a desktop entry, put the command on one Exec line with absolute paths.
 Use the selected desktop's normal `app launch` or `app find`, then
 `app controls` with the observed app reference. Press a known button and
 query again to verify the result. Restore the original launcher to undo.
 
-A Swing fixture on JetBrains Runtime 25 with Java ATK Wrapper 0.44 exposed
-a button and reflected its changed label after press. Custom IDE controls,
+If the app fails to start, check the JAR and native library paths with the
+original launcher available. Use the [native controls example](native-controls.md#quick-start)
+for CLI and MCP discovery, omitting the tab filter. Custom IDE controls,
 modular launches and executable JAR launchers need their own verification.

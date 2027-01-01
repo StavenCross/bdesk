@@ -23,6 +23,7 @@
 
 ## Checklist
 
-- [ ] I kept this PR focused and updated the relevant documentation.
+- [ ] I kept this PR focused, documented current behavior for every feature change and indexed new guides.
+- [ ] I checked affected CLI and MCP examples, help, skill references, links and installation steps.
 - [ ] I described the checks I ran and any gaps.
 - [ ] I checked the diff and attachments for private data, pairing values and machine-specific files.
