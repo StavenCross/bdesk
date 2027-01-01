@@ -111,10 +111,18 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
     };
     #[cfg(feature = "diagnostics")]
     {
-        let op = params["name"].as_str().unwrap_or(method);
+        // Grouped calls carry the operation separately from the desktop.
+        // Only the fixed category in record() may reach the event stream.
+        let tool = params["name"].as_str().unwrap_or(method);
+        let op = match tool {
+            "private_desktop" | "personal_desktop" | "private_app" | "personal_app" => {
+                params["arguments"]["action"].as_str().unwrap_or(tool)
+            }
+            _ => tool,
+        };
         crate::diagnostics::record(
             "mcp",
-            crate::diagnostics::desktop(op.split('_').next().unwrap_or_default()),
+            crate::diagnostics::desktop(tool.split('_').next().unwrap_or_default()),
             op,
             started,
             &result,

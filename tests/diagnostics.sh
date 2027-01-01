@@ -27,6 +27,11 @@ bash "$dev/install.sh" --accept-local-diagnostics
 )
 if "$bin" 'synthetic-private-marker' >/dev/null; then exit 1; fi
 bash tests/identity.sh "$bin"
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize"}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"private_desktop","arguments":{"action":"status"}}}' |
+    "$bin" mcp --compact | jq -es 'any(.[];.id==2 and has("result"))'
+jq -es 'any(.[];.source=="mcp" and .operation=="status" and .desktop=="private")' "$log"
 jq -es 'any(.[];.kind=="operation") and any(.[];.kind=="error") and any(.[];.source=="mcp")' "$log"
 if grep -F synthetic-private-marker "$log"; then exit 1; fi
 # One real controller with a disposable runtime, never a live checkout.

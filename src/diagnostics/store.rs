@@ -62,7 +62,7 @@ fn existing(dir: &File, name: &str) -> io::Result<Option<File>> {
     match fs::openat(
         dir,
         name,
-        OFlags::WRONLY | OFlags::APPEND | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+        OFlags::RDWR | OFlags::APPEND | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
         Mode::empty(),
     ) {
         Err(rustix::io::Errno::NOENT) => Ok(None),
@@ -86,10 +86,35 @@ fn existing(dir: &File, name: &str) -> io::Result<Option<File>> {
         }
     }
 }
+// The directory is locked. Keep completed lines if a writer exited mid-record.
+fn discard_partial_tail(file: &File) -> io::Result<()> {
+    use std::os::unix::fs::FileExt;
+    let len = file.metadata()?.len();
+    let mut end = len;
+    let mut chunk = [0; 1024];
+    while end > 0 {
+        let start = end.saturating_sub(chunk.len() as u64);
+        let bytes = &mut chunk[..(end - start) as usize];
+        file.read_exact_at(bytes, start)?;
+        if let Some(pos) = bytes.iter().rposition(|&b| b == b'\n') {
+            let complete = start + pos as u64 + 1;
+            if complete < len {
+                file.set_len(complete)?;
+            }
+            return Ok(());
+        }
+        end = start;
+    }
+    file.set_len(0)
+}
+
 fn append(dir: &File, line: &[u8], limit: u64) -> io::Result<()> {
     require(line.len() as u64 <= limit)?;
     existing(dir, OLD)?;
     let mut file = existing(dir, ACTIVE)?;
+    if let Some(f) = &file {
+        discard_partial_tail(f)?;
+    }
     if let Some(f) = &file
         && f.metadata()?.len() + line.len() as u64 > limit
     {
@@ -142,4 +167,26 @@ fn bounded_rotation_refuses_links_and_contention() {
     std::fs::remove_file(root.join(ACTIVE)).unwrap();
     std::os::unix::fs::symlink(root.join(OLD), root.join(ACTIVE)).unwrap();
     assert!(append(&dir, b"x", 4).is_err());
+}
+
+#[test]
+#[ignore = "file-backed local test only"]
+fn interrupted_write_preserves_complete_records() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = directory(home.path()).unwrap();
+    append(&dir, b"{}\n{", 4096).unwrap();
+    let root = home.path().join(".local/state/bdesk/diagnostics");
+    File::options()
+        .append(true)
+        .open(root.join(ACTIVE))
+        .unwrap()
+        .write_all(&[b'x'; 2048])
+        .unwrap();
+    append(&dir, b"[]\n", 128).unwrap();
+    let data = std::fs::read(
+        home.path()
+            .join(".local/state/bdesk/diagnostics/bdesk.jsonl"),
+    )
+    .unwrap();
+    assert_eq!(data, b"{}\n[]\n");
 }
