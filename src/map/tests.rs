@@ -137,24 +137,27 @@ fn paging_search_and_concurrent_writes_preserve_unrelated_items() {
         Err(("unavailable", "map_busy"))
     );
     drop(_lock);
-    std::thread::scope(|scope| {
-        for key in ["File", "View", "View", "Edit"] {
-            let root = &p;
-            scope.spawn(move || {
-                for _ in 0..100 {
-                    if store::learn(root, APP, &[row(key)]).is_ok() {
-                        return;
-                    }
+    // Retry only lock contention, including during fixture setup on busy hosts.
+    let learn = |item: Item| {
+        let start = std::time::Instant::now();
+        loop {
+            match store::learn(&p, APP, std::slice::from_ref(&item)) {
+                Err(("unavailable", "map_busy")) if start.elapsed().as_secs() < 2 => {
                     std::thread::sleep(std::time::Duration::from_millis(1));
                 }
-                panic!("no write succeeded")
-            });
+                result => return result.unwrap(),
+            }
+        }
+    };
+    std::thread::scope(|scope| {
+        for key in ["File", "View", "View", "Edit"] {
+            scope.spawn(move || learn(row(key)));
         }
     });
     assert_eq!(store::read(&p, APP).unwrap().items.len(), 3);
     for language in b'a'..=b'm' {
         first.locale = format!("{}a", language as char);
-        store::learn(&p, APP, &[first.clone()]).unwrap();
+        learn(first.clone());
     }
     let page = |offset| {
         store::request(
