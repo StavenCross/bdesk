@@ -146,6 +146,6 @@ pub fn desktop(op: &str, arg: &str, body: &str, data: &mut Value) {
         .map(str::to_owned)
         .collect();
     if !found.is_empty() {
-        data["map"] = json!({"historical":true,"ids":found,"next":"map info"})
+        data["map"] = json!({"historical":true,"ids":found,"next":"Unfamiliar controls? Use bdesk map info APP_ID before building an app plan. Check missing or stale labels live."})
     }
 }

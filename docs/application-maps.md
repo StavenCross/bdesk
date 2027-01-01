@@ -13,7 +13,7 @@ bdesk map search org.kde.kfind contents
 bdesk map branch org.kde.kfind "tab list"
 ```
 
-Use the catalog ID from app discovery. A nonempty map can add a small `map.ids` hint to successful launches, app searches and lists. Find by title alone cannot identify a map. Prefer a relevant Guide when one is available. Otherwise consult a map for an unfamiliar task and build an ordinary Plan using exact live roles and names. On a simple task go straight to live controls.
+Use the catalog ID from app discovery. A nonempty map can add a small `map.ids` hint to successful launches, app searches and lists. Find by title alone cannot identify a map. For a complex task, follow the planning hint with `bdesk guide show ID` if a title matches your goal. Use `bdesk map info APP_ID` for unfamiliar controls when no Guide fits or a Guide leaves gaps. Neither hint loads the full content. Build an ordinary Plan and resolve missing or stale roles and names live. On a simple task go straight to live controls.
 
 `info` returns one compact historical map. Each group shares surface, direct parent kind, role, locale, day and any observed named ancestors. The controls array contains names, null for unnamed controls, or objects for controls with advertised actions or a shortcut. Identical labels under different observed paths remain distinct. Up to eight named menu, menu-item or tab ancestors are kept when already observed along the same descent. Anonymous layout wrappers add no names. Missing context can leave identical entries indistinguishable. Order is historical, never a verified route.
 
