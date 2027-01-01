@@ -47,6 +47,12 @@ bdesk private app plan "$app" <<'JSON'
 JSON
 ```
 
+For several predictable results in one window, batch up to 20 Plans in
+`{"plans":[[...],[...]]}` (MCP `plans` instead of `steps`). End each on the
+result you want. Read `data.results` in order. Stop at `failed_plan`, keep
+completed results and resume only unfinished work. Use separate calls when
+the next choice depends on the answer.
+
 Use `web` first in Electron and embedded documents. Inspect truncated names.
 Check `data.last`. On failure inspect `failed_step`, `effect`, `next` and
 `retry_from`. Verify uncertain effects before resuming unfinished steps.

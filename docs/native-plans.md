@@ -40,6 +40,40 @@ Expect `data.completed` to be 3. Check the result label in `data.last`.
 If the wait expires, inspect the form before deciding whether another
 submission is safe. See [recovery](#results-and-recovery).
 
+## Return several results on one window
+
+When you know the sequence and need several answers, end each Plan on the
+result you want. For example, after confirming the tab and editor names,
+read two documents in one call.
+
+```sh
+bdesk private app plan "$app" <<'JSON'
+{"plans":[
+  [{"action":"press","role":"tab","name":"A.txt"},{"action":"read","role":"entry","name":"A.txt"}],
+  [{"action":"press","role":"tab","name":"B.txt"},{"action":"read","role":"entry","name":"B.txt"}]
+]}
+JSON
+```
+
+For MCP, use action `plan` with the same target and `plans` instead of
+`steps`. Both desktops support this. Use separate calls if your next choice
+depends on a result. Each of 1–20 Plans follows the existing 1–12 step rules.
+The entire call shares the 65,536-byte input limit, window and 18-second
+deadline for starting steps. Start each embedded Plan with `web`.
+A `previous` selector cannot cross Plans.
+
+Read `data.results` in order. Each entry is that Plan's usual `last` value.
+Application context is attached once when available. Earlier observations
+are historical. Refresh controls before using old references or continuing
+a truncated read.
+
+Validation happens before input. A validation error means nothing ran.
+At runtime, the first interruption stops the batch. `completed_plans` counts
+finished Plans. When still authorized, their results are included.
+`failed_plan` and `failed_step` count from one. Step counts, effects and
+`retry_from` refer to the interrupted Plan only. Verify any uncertain effect
+and submit only unfinished work. Never replay the entire batch after a lost reply.
+
 ## Embedded apps and shortened text
 
 Start with `web` for an embedded document such as Electron.
@@ -97,7 +131,7 @@ reference outside the plan.
 
 ## Results and recovery
 
-Success returns `data.completed`, `elapsed_ms` and only the last result in
+A successful single Plan returns `data.completed`, `elapsed_ms` and only the last result in
 `data.last`. Completion means the operations returned successfully. Verify the
 task outcome yourself. The controller stops starting steps after 18 seconds.
 An in-progress operation can take longer.

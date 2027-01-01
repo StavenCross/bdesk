@@ -142,11 +142,15 @@ impl Step {
 }
 
 pub(super) fn parse(body: &str, private: bool) -> std::result::Result<Vec<Step>, Value> {
+    let rows = serde_json::from_str(body).unwrap_or_default();
+    parse_rows(rows, private)
+}
+
+pub(super) fn parse_rows(rows: Vec<Value>, private: bool) -> std::result::Result<Vec<Step>, Value> {
     let invalid = |index: Option<usize>, code: &str| {
         json!({"status":"interrupted","stage":"validation",
         "completed":0,"failed_step":index,"reason":code,"effect":"none","retry_from":1,"next":hint(code)})
     };
-    let rows: Vec<Value> = serde_json::from_str(body).map_err(|_| invalid(None, "invalid_plan"))?;
     if !(1..=12).contains(&rows.len()) {
         return Err(invalid(None, "invalid_plan"));
     }

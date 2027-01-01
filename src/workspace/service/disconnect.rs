@@ -176,6 +176,28 @@ fn plan_after_handback_reports_change_before_input() {
     assert_eq!(server.handle(&mut cmd).unwrap()["characters"], 0);
     cmd.op = "plan".into();
     assert_eq!(server.handle(&mut cmd).unwrap()["last"]["text"], "draft");
+    use serde_json::json;
+    let read = json!([{"action":"read","role":"entry"}]);
+    let edit = json!([{"action":"type","role":"entry","text":"changed"}]);
+    server.seat.get().unwrap().refresh = true;
+    cmd.body = json!({"plans":[read,edit]}).to_string();
+    let held = server.handle(&mut cmd).unwrap();
+    assert_eq!(held["reason"], "handoff");
+    assert_eq!(held["completed_plans"], 0);
+    cmd.body = json!({"plans":[edit,[{"action":"invalid"}]]}).to_string();
+    let invalid = server.handle(&mut cmd).unwrap();
+    assert_eq!(invalid["failed_plan"], 2);
+    assert_eq!(invalid["completed_plans"], 0);
+    cmd.body = json!({"plans":[read,[{"action":"read","name":"Missing"}],edit]}).to_string();
+    let partial = server.handle(&mut cmd).unwrap();
+    assert_eq!(partial["results"][0]["text"], "draft");
+    assert_eq!(partial["failed_plan"], 2);
+    assert_eq!(partial["failed_step"], 1);
+    cmd.body = json!({"plans":[read,edit,read]}).to_string();
+    let done = server.handle(&mut cmd).unwrap();
+    assert_eq!(done["completed_plans"], 3);
+    assert_eq!(done["results"][0]["text"], "draft");
+    assert_eq!(done["results"][2]["text"], "changed");
 }
 
 #[test]
