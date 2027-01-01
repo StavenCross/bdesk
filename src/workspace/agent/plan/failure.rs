@@ -80,3 +80,17 @@ pub(super) fn interrupted(i: usize, step: &Step, stage: &str, code: &str) -> Val
         "stage":stage,"reason":code,"effect":effect,"next":next,
         "retry_from":(effect=="none").then_some(i+1)})
 }
+
+pub(super) fn may_attach(code: &str) -> bool {
+    matches!(
+        code,
+        "control_not_found"
+            | "controls_not_ready"
+            | "ambiguous_control"
+            | "control_disabled"
+            | "missing_action"
+            | "missing_press"
+            | "incomplete_scan"
+            | "traversal_limit"
+    )
+}

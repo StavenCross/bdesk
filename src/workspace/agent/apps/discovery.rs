@@ -178,8 +178,8 @@ impl DesktopState {
             && !editor
             && window.check(self, who, pid, editor).is_ok()
             && validate().is_ok()
+            && window.learn_page(self, who, pid, &page, &validate).is_ok()
         {
-            window.learn_page(self, who, pid, &page, &validate);
             // Carry only the validated scope to the failure receipt. No actionable rows.
             self.scan = Some(Scan::Controls {
                 pid,
@@ -231,7 +231,7 @@ impl DesktopState {
             _ => {}
         }
         if !web && !editor && matches!(op, "tree" | "controls" | "wait" | "present" | "context") {
-            window.learn_page(self, who, pid, &page, &validate);
+            window.learn_page(self, who, pid, &page, &validate)?;
             validate()?;
         }
         let more = controls.len() > 64;

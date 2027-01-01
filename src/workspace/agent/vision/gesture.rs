@@ -9,15 +9,14 @@ enum Action {
     Drag(Point),
     Scroll(i32),
 }
-#[test]
-fn drag_must_stay_inside_image() {
-    let g = Geometry::new([10, 30, 2000, 1000], false).unwrap();
-    assert_eq!(gesture(g, "drag:0,0:1280,2"), Err(BAD));
-    assert_eq!(
-        gesture(g, "drag:0,0:640,320"),
-        Ok(([10, 30], Action::Drag([1010, 530])))
-    );
-    assert_eq!(gesture(g, "click:-1,0"), Err(BAD));
+// The portal can temporarily own focus during consent. Check the target
+// only for delivery and check authority again after potentially slow reads.
+fn before_input(
+    authority: impl Fn() -> std::result::Result<(), &'static str>,
+    target: impl Fn() -> Result<()>,
+) -> Result<()> {
+    target()?;
+    authority().map_err(|e| ("refused", e))
 }
 
 fn gesture(g: Geometry, command: &str) -> Result<(Point, Action)> {
@@ -106,9 +105,14 @@ impl DesktopState {
         (op, command): (&str, &str),
         live: impl Fn() -> bool,
     ) -> Result<Value> {
-        self.checked_input(who, seat, proof, reference, (op, command), || {
-            ensure_live(&live)
-        })
+        self.checked_input(
+            who,
+            seat,
+            proof,
+            reference,
+            (op, command),
+            (live, || Ok(())),
+        )
     }
 
     pub(in crate::workspace::agent) fn checked_input(
@@ -118,16 +122,10 @@ impl DesktopState {
         proof: &str,
         reference: &str,
         (op, command): (&str, &str),
-        check: impl Fn() -> std::result::Result<(), &'static str>,
+        (live, target): (impl Fn() -> bool, impl Fn() -> Result<()>),
     ) -> Result<Value> {
-        let auth = || {
-            check()?;
-            seat.get()
-                .map_err(|e| e.1)?
-                .control
-                .validate(who, proof, Instant::now())
-        };
-        let validate = || auth().map_err(|e| ("refused", e));
+        let auth = || apps::authorized(seat, who, proof, &live).map_err(|e| e.1);
+        let validate = || before_input(auth, &target);
         let keys = if op == "pointer" {
             command.strip_prefix("shortcut:").map(|v| ("shortcut", v))
         } else {
@@ -247,10 +245,6 @@ impl DesktopState {
         }
         Ok(json!({"dispatched":true,"foreground":true,"observation_required":true}))
     }
-}
-
-fn ensure_live(live: impl Fn() -> bool) -> std::result::Result<(), &'static str> {
-    live().then_some(()).ok_or("caller_gone")
 }
 
 fn retire_on_failure<T>(cached: &mut Option<T>, result: &Result<()>) -> Option<T> {

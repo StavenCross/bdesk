@@ -18,7 +18,7 @@ fn embedded_document_actions() {
     std::fs::write(&file, r#"const {app,BrowserWindow}=require("electron");
 app.whenReady().then(()=>{
  global.win=new BrowserWindow({width:520,height:350});
- win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><div role=list><div role=listitem aria-selected=true aria-label="Project updates" onclick="this.textContent=456;this.ariaLabel=456">Selected</div></div><button autofocus onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=checkbox><button style="width:40px;height:30px"></button><input type=password aria-label="Secret"><div contenteditable="true" role="textbox" aria-label="Compose"><div><span>Spring meadow</span></div></div>'));
+ win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><div role=list><div role=listitem onmousedown="feedback.innerText+=event.button" oncontextmenu="return false" onwheel="feedback.innerText+=Math.sign(event.deltaY)" aria-selected=true aria-label="Project updates" onclick="this.textContent=456;this.ariaLabel=456">Selected</div></div><button autofocus onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=checkbox><button style="width:40px;height:30px"></button><input type=password aria-label="Secret"><div contenteditable="true" role="textbox" aria-label="Compose"><div><span>Spring meadow</span></div></div><h3 id=feedback style="position:fixed;bottom:0;right:0">Events</h3>'));
 });"#).unwrap();
     let mut command = ws.command(std::env::var_os("BDESK_TEST_ELECTRON").unwrap());
     crate::workspace::agent::electron(&mut command);
@@ -194,5 +194,74 @@ app.whenReady().then(()=>{
         state
             .dispatch(&who, &seat, &proof, "app", "inspect", next)
             .is_ok()
+    );
+
+    let checked = state
+        .dispatch(
+            &who,
+            &seat,
+            &proof,
+            "plan",
+            "fixture",
+            &json!([
+                {"action":"web","role":"list item","name":"456"},
+                {"action":"click","target":"previous","check":{"role":"list item","name":"456"}}
+            ])
+            .to_string(),
+        )
+        .unwrap();
+    assert_eq!(checked["last"]["checked"], true, "{checked}");
+    assert_eq!(checked["observation"]["controls"][0]["name"], "456");
+    let mut events = String::from("Events00");
+    for (action, expected) in [
+        ("hover", ""),
+        ("double-click", "00"),
+        ("right-click", "2"),
+        ("scroll-down", "1"),
+        ("scroll-up", "-1"),
+        ("click", "0"),
+    ] {
+        events.push_str(expected);
+        let result = state
+            .dispatch(
+                &who,
+                &seat,
+                &proof,
+                "plan",
+                "fixture",
+                &json!([
+                    {"action":"web","name":"456","role":"list item"},
+                    {"action":action,"role":"list item","name":"456"},
+                    {"action":"wait","role":"heading","name":events}
+                ])
+                .to_string(),
+            )
+            .unwrap();
+        assert_eq!(result["completed"], 3, "{action} {result}");
+        // Repeat through standalone control dispatch and count actual DOM events.
+        let mut call = |op: &str, arg: &str| state.dispatch(&who, &seat, &proof, "app", op, arg);
+        let list = call("web", r#"["fixture","list item","456"]"#).unwrap();
+        let id = list["controls"][0]["ref"].as_str().unwrap();
+        let receipt = call(action, id).unwrap();
+        assert!(receipt["observation"]["controls"].is_array());
+        events.push_str(expected);
+        let query = json!(["fixture", "heading", events]).to_string();
+        wait(
+            || (!call("web", &query).ok()?["controls"].as_array()?.is_empty()).then_some(()),
+            "input event",
+        )
+        .unwrap();
+    }
+    // A late change of accessibility peer invalidates the page before publication.
+    let Backend::Private(ws) = &state.backend else {
+        panic!()
+    };
+    let surface = Surface::current(ws, pid).unwrap();
+    let native = discovery::Selected::Private(surface, false, pid);
+    let mut page = state.desktop.control_page(pid, false, true, 0).unwrap();
+    page.controls.clear();
+    assert_eq!(
+        native.learn_page(&state, &who, pid + 1, &page, || Ok(())),
+        Err(STALE)
     );
 }

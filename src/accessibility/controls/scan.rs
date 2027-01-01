@@ -112,6 +112,7 @@ impl Desktop {
                     && menus.len() < 20
                     && let Some((33 | 35, trail)) = &map_parent
                     && let [heading] = trail.as_slice()
+                    && page::linked(&found, parent.as_ref(), heading)
                 {
                     menus.push((node.clone(), heading.clone()));
                     continue;

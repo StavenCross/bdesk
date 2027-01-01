@@ -1,5 +1,8 @@
 use super::*;
 impl ControlPage {
+    pub fn has_menu_popups(&self) -> bool {
+        !self.menus.is_empty()
+    }
     // Empty pages still need a limit signal even when no control can carry it.
     pub(in crate::accessibility::controls) fn finish(
         mut controls: Vec<Control>,
@@ -51,4 +54,16 @@ impl Desktop {
         }
         labels
     }
+}
+
+pub(super) fn linked(found: &[Control], parent: Option<&Object>, heading: &str) -> bool {
+    found.iter().any(|c| {
+        parent == Some(&c.object)
+            && ancestry::direct_menu(
+                c.role_id(),
+                c.map_parent.as_ref().map(|p| p.0),
+                &c.name,
+                heading,
+            )
+    })
 }

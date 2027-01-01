@@ -24,7 +24,15 @@ fn failed_release_still_releases_modifiers_and_discards_session() {
 #[test]
 fn disconnected_during_consent_cannot_type() {
     let live = std::cell::Cell::new(true);
-    let auth = || ensure_live(|| live.get()).map_err(|e| ("refused", e));
+    let seat = Seat::default();
+    let who = Session::new("codex", "fixture", "gesture").unwrap();
+    let proof = seat
+        .get()
+        .unwrap()
+        .control
+        .checkout(&who, Instant::now())
+        .unwrap();
+    let auth = || apps::authorized(&seat, &who, &proof, &|| live.get());
     assert!(auth().is_ok());
     live.set(false);
     let mut sent = Vec::new();
@@ -73,4 +81,34 @@ fn stalled_clipboard_owner_is_reaped_on_cancellation() {
     let start = Instant::now();
     assert!(clipboard::publish(&mut cmd, "hello", || false).is_err());
     assert!(start.elapsed().as_secs() < 2);
+}
+
+#[test]
+fn response_consent_may_temporarily_take_focus() {
+    let focused = std::cell::Cell::new(false);
+    let authority = || Ok(());
+    let target = || {
+        focused
+            .get()
+            .then_some(())
+            .ok_or(("refused", "stale_control"))
+    };
+    assert_eq!(authority(), Ok(()));
+    assert_eq!(
+        before_input(authority, target),
+        Err(("refused", "stale_control"))
+    );
+    focused.set(true);
+    assert_eq!(before_input(authority, target), Ok(()));
+    assert!(before_input(|| Err("handoff"), target).is_err());
+}
+#[test]
+fn drag_must_stay_inside_image() {
+    let g = Geometry::new([10, 30, 2000, 1000], false).unwrap();
+    assert_eq!(gesture(g, "drag:0,0:1280,2"), Err(BAD));
+    assert_eq!(
+        gesture(g, "drag:0,0:640,320"),
+        Ok(([10, 30], Action::Drag([1010, 530])))
+    );
+    assert_eq!(gesture(g, "click:-1,0"), Err(BAD));
 }

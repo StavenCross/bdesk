@@ -164,9 +164,9 @@ focus, not a caret position. It never moves the system pointer. Without
 usable primary-display geometry the chip remains. Check
 `bdesk personal status` for `focus_marker` while the marker is shown.
 On mixed-scale XWayland displays, Bdesk compares the primary XRandR output
-with KDE's logical primary before drawing a web focus marker. If the aspect
+with KDE's logical primary before mapping an XWayland control. If the aspect
 ratio, origin, foreground client or control bounds disagree, it skips the
-marker. This conversion affects the overlay only.
+marker. Mapped control gestures use the same conversion and must land inside the selected window.
 
 ## Enter text in a focused window
 

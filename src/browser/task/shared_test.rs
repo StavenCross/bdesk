@@ -169,3 +169,12 @@ fn response_changed_or_slow_tab_preserves_dispatch() {
         assert!(receipt.get("next").is_some());
     }
 }
+
+#[test]
+fn response_worker_keeps_large_receipt_and_summary() {
+    let (mut writer, reader) = UnixStream::pair().unwrap();
+    let result = crate::reply(Ok(json!({"content":"a".repeat(11900),
+        "observation":{"headings":vec!["b".repeat(240);10],"links":vec!["c".repeat(240);10]}})));
+    writeln!(writer, "{result}").unwrap();
+    assert_eq!(line(&reader).unwrap(), result);
+}

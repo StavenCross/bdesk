@@ -25,22 +25,21 @@ impl Selected {
         pid: u32,
         page: &bdesk::accessibility::ControlPage,
         validate: impl Fn() -> Result<()>,
-    ) {
+    ) -> Result<()> {
         let Some(id) = self.map_id(state, who) else {
-            return;
+            return Ok(());
         };
-        let hidden = if !self.dialog() && crate::map::initial(&id) {
-            let labels = state.desktop.menu_labels(page);
-            if self.check(state, who, pid, false).is_err() {
-                return;
-            }
-            labels
+        let hidden = if page.has_menu_popups() && !self.dialog() && crate::map::initial(&id) {
+            state.desktop.menu_labels(page)
         } else {
             vec![]
         };
-        if validate().is_ok() {
-            crate::map::observe(|| Some(id), self.dialog(), &page.controls, None, hidden);
-        }
+        // Optional lookahead can fail independently, but losing the target
+        // during that read invalidates both the visible page and learning.
+        self.check(state, who, pid, false)?;
+        validate()?;
+        crate::map::observe(|| Some(id), self.dialog(), &page.controls, None, hidden);
+        Ok(())
     }
 }
 

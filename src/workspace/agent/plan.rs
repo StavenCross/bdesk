@@ -45,6 +45,7 @@ struct Run<'a> {
     live: &'a dyn Fn() -> bool,
     binding: Option<apps::Binding>,
     context: Option<apps::Context>,
+    checked_view: Option<Value>,
     web: bool,
     start: Instant,
 }
@@ -117,6 +118,7 @@ impl Run<'_> {
         last: &Value,
         stage: &mut &'static str,
     ) -> Result<Value> {
+        self.checked_view = None;
         let op = step.action.as_str();
         let role = step.role.as_deref();
         let name = step.name.as_deref();
@@ -211,6 +213,9 @@ impl Run<'_> {
                 None,
             )?;
             unique(&matched, false)?;
+            if self.web {
+                self.checked_view = Some(matched);
+            }
             return Ok(json!({"checked":true}));
         }
         Ok(result)
@@ -239,6 +244,7 @@ impl DesktopState {
             live,
             binding: None,
             context: None,
+            checked_view: None,
             web: steps[0].action == "web",
             start: Instant::now(),
         };
@@ -256,17 +262,8 @@ impl DesktopState {
                     let mut failure = interrupted(i, step, stage, code);
                     failure["elapsed_ms"] = json!(run.start.elapsed().as_millis());
                     failure["remaining"] = json!(steps.len() - i - 1);
-                    if matches!(
-                        code,
-                        "control_not_found"
-                            | "controls_not_ready"
-                            | "ambiguous_control"
-                            | "control_disabled"
-                            | "missing_action"
-                            | "missing_press"
-                            | "incomplete_scan"
-                            | "traversal_limit"
-                    ) && let Some(c) = run.context.take()
+                    if failure::may_attach(code)
+                        && let Some(c) = run.context.take()
                     {
                         c.attach(self, who, seat, &mut failure, "interrupted", || run.ready());
                     }
@@ -284,6 +281,11 @@ impl DesktopState {
                 &steps.last().unwrap().action,
                 || run.ready(),
             );
+        }
+        if let Some(view) = run.checked_view.take()
+            && run.ready().is_ok()
+        {
+            receipt["observation"] = view;
         }
         Ok(receipt)
     }

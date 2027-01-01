@@ -1,5 +1,5 @@
 use super::*;
-pub(super) fn authorized(
+pub(in crate::workspace::agent) fn authorized(
     seat: &Seat,
     who: &Session,
     proof: &str,
@@ -166,14 +166,15 @@ impl Context {
             )
         {
             if validate().is_ok() {
-                if !self.web {
-                    map = state
-                        .context(who, None)
-                        .and_then(|c| crate::map::info(c.id.as_deref()?));
-                }
-                if self.web || map.is_none() || unseen {
+                let updated = state
+                    .context(who, None)
+                    .and_then(|c| crate::map::info(c.id.as_deref()?));
+                // A new command may fall beyond the first page of live controls.
+                // Return the full updated Map when learning added context.
+                if updated.is_none() || (unseen && updated == map) {
                     view = Some(page);
                 }
+                map = updated;
             }
             if view.is_none() {
                 state.scan = None;

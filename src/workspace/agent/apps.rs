@@ -3,7 +3,7 @@
 mod catalog;
 mod context;
 pub(super) use context::Context;
-use context::authorized;
+pub(super) use context::authorized;
 mod discovery;
 #[cfg(test)]
 mod electron;
@@ -236,12 +236,10 @@ impl DesktopState {
                             proof,
                             "desktop",
                             ("pointer", &format!("{op}:{x},{y}")),
-                            || {
-                                confirm().map_err(|e| e.1)?;
-                                (point() == Some([x, y]))
-                                    .then_some(())
-                                    .ok_or("stale_control")
-                            },
+                            (&live, || {
+                                confirm()?;
+                                (point() == Some([x, y])).then_some(()).ok_or(STALE)
+                            }),
                         );
                     }
                     return private()?.point(

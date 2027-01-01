@@ -127,9 +127,13 @@ impl Task {
     }
 }
 fn line(socket: &UnixStream) -> Result<Value> {
+    // A bounded summary can accompany an existing 12 KiB action result.
+    read_message(socket, 32768)
+}
+fn read_message(socket: &UnixStream, limit: u64) -> Result<Value> {
     let mut line = Vec::new();
     BufReader::new(socket)
-        .take(16384)
+        .take(limit)
         .read_until(b'\n', &mut line)
         .map_err(|_| LOST)?;
     if line.last() != Some(&b'\n') {
@@ -182,7 +186,7 @@ fn handle(socket: &mut UnixStream, task: &mut Option<Task>) -> Result<bool> {
         .set_read_timeout(Some(Duration::from_secs(1)))
         .map_err(|_| OFF)?;
     let (op, args): (String, Vec<String>) =
-        serde_json::from_value(line(socket)?).map_err(|_| BAD)?;
+        serde_json::from_value(read_message(socket, 16384)?).map_err(|_| BAD)?;
     if !caller_present(socket) {
         return Err(LOST);
     }
