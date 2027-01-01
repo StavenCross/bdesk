@@ -70,6 +70,17 @@ Release notes credit each contributor using the PR title.
 
 Explain what changed, why, how to reproduce the previous behavior and which checks you ran. State untested configurations and any effect on upgrades or rollback. Include the desktop environment and package version for graphical issues. Keep generated builds, local notes and machine-specific tests out of Git.
 
+## Automated checks
+
+GitHub runs **Bdesk PR checks** when you open or reopen a pull request or
+push new commits to it. The latest run replaces any unfinished run for that
+PR. GitHub may ask a maintainer to approve runs from forks.
+
+The check is required for merges into main. Open the failed job in the PR
+to see the first error. To reproduce it locally, follow the [build setup](docs/build.md)
+and run `just check` and `just extension-check`. These checks have read-only
+repository access. [Release preparation](docs/candidates.md) remains manual.
+
 ## Review
 
 Respond to feedback with a focused change or evidence. Re-run affected checks and describe the result. Contributions to original Bdesk code are made under the [MIT license](LICENSE). Preserve upstream notices.
