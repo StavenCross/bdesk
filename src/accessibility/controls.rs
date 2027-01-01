@@ -99,9 +99,6 @@ mod frame;
 mod scan;
 pub use scan::ControlPage;
 impl Control {
-    pub fn siblings(&self, other: &Control) -> bool {
-        self.parent.is_some() && self.parent == other.parent
-    }
     fn item(&self) -> bool {
         matches!(
             self.role,

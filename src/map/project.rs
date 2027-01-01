@@ -1,4 +1,4 @@
-//! Project only semantic kinds and fixed command families. UI strings never reach serialization.
+//! Store native command names, never field contents, descriptions or arbitrary text nodes.
 use super::*;
 use bdesk::accessibility::Control;
 const ROLES: &[&str] = &[
@@ -9,6 +9,7 @@ const ROLES: &[&str] = &[
     "checkbox",
     "toggle",
     "menu item",
+    "menu",
     "slider",
     "spin button",
     "combo box",
@@ -31,29 +32,34 @@ const PARENTS: &[&str] = &[
     "toolbar",
     "menu",
 ];
-// A single matching word is insufficient. Require the related commands on the same parent.
-const GROUPS: &[(&str, &str, &[&str])] = &[
-    ("menu bar", "menu item", &["File", "Edit", "View"]),
-    ("menu bar", "menu item", &["Tools", "Settings", "Help"]),
-    ("tab list", "tab", &["Contents", "Properties"]),
-    ("container", "radio", &["Normal", "Symbolic"]),
-    ("container", "button", &["Edit", "Apply"]),
-    ("container", "button", &["OK", "Cancel"]),
-    ("container", "button", &["Back", "Next"]),
-    ("container", "button", &["Open", "Cancel"]),
-];
-pub(super) fn allowed(parent: &str, role: &str, name: &str) -> bool {
-    GROUPS
-        .iter()
-        .any(|(p, r, names)| parent == *p && role == *r && names.contains(&name))
+// Some providers reflect the current value in an editor or combo box name.
+// Keep those roles anonymous, even when the name looks like a useful caption.
+pub(super) fn allowed(role: &str, name: &str) -> bool {
+    matches!(
+        role,
+        "menu" | "menu item" | "button" | "tab" | "toggle" | "radio" | "checkbox"
+    ) && !name.trim().is_empty()
+        && name.len() <= 160
+        && !name.chars().any(char::is_control)
+}
+pub(super) fn shortcut(index: usize, inspected: Option<&Value>) -> Option<String> {
+    inspected
+        .filter(|_| index == 0)?
+        .get("shortcut")?
+        .as_str()
+        .map(str::to_owned)
 }
 pub(super) fn valid(i: &Item) -> bool {
     matches!(i.surface.as_str(), "window" | "dialog")
         && PARENTS.contains(&i.parent.as_str())
         && ROLES.contains(&i.role.as_str())
-        && i.label
-            .as_ref()
-            .is_none_or(|s| allowed(&i.parent, &i.role, s))
+        && i.label.as_ref().is_none_or(|s| allowed(&i.role, s))
+        && i.shortcut.as_ref().is_none_or(|s| {
+            i.label.is_some()
+                && s.len() <= 64
+                && !s.trim().is_empty()
+                && !s.chars().any(char::is_control)
+        })
         && locale_code(&i.locale)
         && i.actions.len() <= ACTIONS.len()
         && i.actions.iter().all(|s| ACTIONS.contains(&s.as_str()))
@@ -84,25 +90,10 @@ fn parent(c: &Control) -> Option<&'static str> {
         16 => "dialog",
         23 | 69 => "window",
         63 => "toolbar",
-        33 | 41 => "menu",
+        33 | 35 | 41 => "menu",
         20 | 39 | 22 | 30 | 53 => "container",
         _ => return None,
     })
-}
-fn label(c: &Control, rows: &[Control], parent: &str) -> Option<String> {
-    for &(p, r, names) in GROUPS {
-        if p == parent
-            && r == c.role
-            && let Some(&word) = names.iter().find(|s| **s == c.name)
-            && names.iter().all(|s| {
-                rows.iter()
-                    .any(|v| v.role == r && v.name == *s && v.siblings(c))
-            })
-        {
-            return Some(word.into());
-        }
-    }
-    None
 }
 pub fn observe(
     id: impl FnOnce() -> Option<String>,
@@ -128,9 +119,11 @@ pub fn observe(
         }
         let Some(parent) = parent(c) else { continue };
         let actions = actions(index, inspected);
+        let label = allowed(c.role, &c.name).then(|| c.name.clone());
         let item = Item {
             role: c.role.into(),
-            label: label(c, controls, parent),
+            shortcut: label.as_ref().and_then(|_| shortcut(index, inspected)),
+            label,
             surface: if dialog { "dialog" } else { "window" }.into(),
             parent: parent.into(),
             locale: locale.clone(),

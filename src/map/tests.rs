@@ -11,6 +11,7 @@ fn row(name: &str) -> Item {
         locale: "en".into(),
         day: 1,
         actions: vec![],
+        shortcut: None,
     }
 }
 #[test]
@@ -66,17 +67,50 @@ fn unreadable_data_is_never_replaced() {
     assert!(store::path(&p, "../outside").is_err());
 }
 #[test]
-fn only_static_command_groups_have_labels() {
-    assert!(!project::allowed("tab list", "tab", "Export"));
-    assert!(!project::allowed(
-        "menu bar",
-        "menu item",
-        "Saved draft.odt"
-    ));
-    assert!(!project::allowed("container", "button", "Mira Fiction"));
-    assert!(!project::allowed("container", "button", "Export"));
-    assert!(!project::allowed("container", "entry", "Password"));
-    assert!(project::allowed("menu bar", "menu item", "Edit"));
+fn labels_follow_control_semantics_instead_of_a_dictionary() {
+    for (role, label) in [
+        ("tab", "Export"),
+        ("menu item", "Drucken…"),
+        ("button", "Invented command"),
+        ("toggle", "#ocean"),
+        ("radio", "Deck — Upper"),
+    ] {
+        assert!(project::allowed(role, label));
+    }
+    for role in [
+        "entry",
+        "text",
+        "label",
+        "password",
+        "list item",
+        "table cell",
+        "combo box",
+        "spin button",
+    ] {
+        assert!(!project::allowed(role, "Sensitive value"));
+    }
+    for name in ["", "  ", "first\nsecond", "a\tb", &"x".repeat(161)] {
+        assert!(!project::allowed("button", name));
+    }
+}
+
+#[test]
+fn observed_shortcut_stays_with_its_command_across_plain_reads() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("maps");
+    store::request(&p, Request::Enable {}).unwrap();
+    let mut item = row("Enlarge");
+    item.shortcut = Some("Ctrl++".into());
+    store::learn(&p, APP, &[item.clone()]).unwrap();
+    store::learn(&p, APP, &[row("Enlarge"), row("Other")]).unwrap();
+    let m = store::read(&p, APP).unwrap();
+    assert_eq!(m.items[0], item);
+    assert!(m.items[1].shortcut.is_none());
+    item.label = None;
+    assert!(!project::valid(&item));
+    let details = json!({"shortcut":"Ctrl+N","description":"do not copy"});
+    assert_eq!(project::shortcut(0, Some(&details)), Some("Ctrl+N".into()));
+    assert_eq!(project::shortcut(1, Some(&details)), None);
 }
 
 #[test]

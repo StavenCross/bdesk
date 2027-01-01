@@ -126,6 +126,9 @@ pub(super) fn learn(p: &Path, id: &str, rows: &[Item]) -> Result<()> {
             if next.actions.is_empty() {
                 next.actions.clone_from(&prev.actions)
             }
+            if next.shortcut.is_none() {
+                next.shortcut.clone_from(&prev.shortcut);
+            }
             if prev == &next {
                 continue;
             }

@@ -163,6 +163,14 @@ impl Desktop {
                     .filter(|n| n.len() <= 256 && !n.chars().any(char::is_control))
                     .collect();
                 out["advertised"] = json!(names);
+                // AT-SPI key bindings can include mnemonic;menu sequence;accelerator.
+                // Return only the primary action's accelerator, never a description.
+                if offset == 0
+                    && let Some((_, _, keys)) = list.first()
+                    && let Some(key) = accelerator(keys)
+                {
+                    out["shortcut"] = json!(key);
+                }
                 if offset.saturating_add(16) < list.len() {
                     out["next_action_offset"] = json!((offset + 16).to_string());
                 }
@@ -215,5 +223,19 @@ impl Desktop {
         }
         let accepted: bool = proxy.call("DoAction", &(index,)).map_err(|_| "unknown")?;
         accepted.then_some(()).ok_or("declined")
+    }
+}
+
+// Providers may also return a plain accelerator instead of the three fields.
+fn accelerator(keys: &str) -> Option<&str> {
+    let key = keys.rsplit(';').next()?.trim();
+    (!key.is_empty() && key.len() <= 64 && !key.chars().any(char::is_control)).then_some(key)
+}
+#[test]
+fn only_advertised_accelerators_are_returned() {
+    assert_eq!(accelerator("F;Alt+F;Ctrl+N"), Some("Ctrl+N"));
+    assert_eq!(accelerator("Ctrl++"), Some("Ctrl++"));
+    for value in ["F;Alt+F;", "", "bad\nkey", &"x".repeat(65)] {
+        assert!(accelerator(value).is_none());
     }
 }
