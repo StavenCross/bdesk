@@ -89,7 +89,10 @@ fn compact_catalog_preserves_targets_and_validates_each_action() {
     for tool in tools.as_array().unwrap() {
         let name = tool["name"].as_str().unwrap();
         let schema = &tool["inputSchema"];
-        if let Some(actions) = schema["properties"]["action"]["enum"].as_array() {
+        if name == "map" {
+            assert!(old.as_array().unwrap().contains(tool));
+            assert!(names.insert(name.to_owned()));
+        } else if let Some(actions) = schema["properties"]["action"]["enum"].as_array() {
             assert_eq!(schema["required"], json!(["action"]));
             let prefix = match name {
                 "private_desktop" => "private",

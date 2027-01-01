@@ -65,7 +65,8 @@ impl Desktop {
         let toolkit = self.toolkit_field(&app, "ToolkitName").unwrap_or_default();
         let enabled_flag = self.enabled_flag(&app, &toolkit);
         let mut bridge = None;
-        let mut todo = VecDeque::from([(window.clone(), None, false, false, true)]);
+        let start = Some((0u32, std::sync::Arc::new(Vec::new())));
+        let mut todo = VecDeque::from([(window.clone(), None, false, false, true, start)]);
         let mut found: Vec<Control> = Vec::new();
         let mut truncated = false;
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
@@ -76,7 +77,9 @@ impl Desktop {
             if std::time::Instant::now() > deadline {
                 break;
             }
-            let Some((node, parent, inside, in_batch, parent_enabled)) = todo.pop_front() else {
+            let Some((node, parent, inside, in_batch, parent_enabled, map_parent)) =
+                todo.pop_front()
+            else {
                 break;
             };
             counts[0] += 1;
@@ -90,6 +93,9 @@ impl Desktop {
             let element = self.interface(&node, API)?;
             let r = role(&element)?;
             let document = web_document(r, &toolkit);
+            let mut next_parent = map_parent
+                .as_ref()
+                .and_then(|(_, trail)| map_container(r, web || document, trail));
             if matches!(r, 40 | 92..=94 | 96) || (matches!(r, 82 | 95) && !(web && document)) {
                 counts[1] += 1;
                 continue;
@@ -131,6 +137,7 @@ impl Desktop {
                         inside,
                         in_batch,
                         parent_enabled,
+                        None,
                     ));
                 }
                 continue;
@@ -151,6 +158,7 @@ impl Desktop {
                         inside,
                         false,
                         enabled_flag != SENSITIVE || enabled,
+                        next_parent.clone(),
                     ));
                 } else {
                     listing = true;
@@ -163,6 +171,7 @@ impl Desktop {
                             inside,
                             false,
                             enabled_flag != SENSITIVE || enabled,
+                            next_parent.clone(),
                         )
                     }));
                 }
@@ -180,9 +189,11 @@ impl Desktop {
                     Err(e) => return Err(e),
                 };
                 if listing || ordinary_name(role, web, &name) {
+                    ancestry::observe(&mut next_parent, &name);
                     found.push(Control {
                         object: node.clone(),
                         native_id: r,
+                        map_parent,
                         branch: path.map(|p| {
                             let mut v = p.to_vec();
                             v.push(slot);
@@ -238,6 +249,7 @@ impl Desktop {
                         inside,
                         in_batch,
                         enabled_flag != SENSITIVE || enabled,
+                        next_parent.clone(),
                     )
                 }));
             }

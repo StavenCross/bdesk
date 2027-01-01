@@ -136,13 +136,33 @@ pub fn desktop(op: &str, arg: &str, body: &str, data: &mut Value) {
     match (op, arg) {
         ("checkout", _) => data["guide_search"] = json!(SEARCH),
         ("release", _) => data["guide_tip"] = json!(SAVE),
-        ("app", "launch" | "launch-electron") => attach(data, "application", body),
+        ("app", "launch" | "launch-electron") => {
+            attach(data, "application", body);
+            planning_hint(data);
+        }
         ("app", "search" | "list") => {
             let Ok(mut rows) = store::all() else { return };
             recent(&mut rows);
             discovery(data, &rows);
+            planning_hint(data);
         }
         _ => {}
+    }
+}
+
+// Launch has one summary. Discovery groups summaries by catalog ID.
+// Give one next step per response without repeating titles or loading instructions.
+fn planning_hint(data: &mut Value) {
+    let guides = &data["guides"];
+    let has_matches = |summary: &Value| summary["count"].as_u64().unwrap_or(0) > 0;
+    if has_matches(guides)
+        || guides
+            .as_object()
+            .is_some_and(|rows| rows.values().any(has_matches))
+    {
+        data["planning"] = json!(
+            "Complex task? Before exploring, use bdesk guide show ID for a matching goal. Check live state and batch with app plan."
+        );
     }
 }
 
@@ -201,4 +221,33 @@ fn known_catalog_ids_include_zero_results() {
         data["guides"]["other"],
         json!({"count":0,"recent":[],"worked":[]})
     );
+}
+
+#[test]
+fn planning_hint_only_when_a_guide_matches() {
+    let mut launch = json!({"guides":{"count":1,"recent":[{"title":"Private label"}]}});
+    planning_hint(&mut launch);
+    assert!(
+        launch["planning"]
+            .as_str()
+            .unwrap()
+            .contains("bdesk guide show ID")
+    );
+    assert!(
+        !launch["planning"]
+            .as_str()
+            .unwrap()
+            .contains("Private label")
+    );
+    for mut empty in [
+        json!({}),
+        json!({"guides":{"count":0}}),
+        json!({"guides":{"Files":{"count":0}}}),
+    ] {
+        planning_hint(&mut empty);
+        assert!(empty.get("planning").is_none());
+    }
+    let mut list = json!({"guides":{"Files":{"count":0},"Editor":{"count":2}}});
+    planning_hint(&mut list);
+    assert_eq!(list["planning"], launch["planning"]);
 }

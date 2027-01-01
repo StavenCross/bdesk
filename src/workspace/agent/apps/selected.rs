@@ -2,7 +2,12 @@
 use super::*;
 pub(in crate::workspace::agent) enum Selected {
     Private(Surface, bool, u32),
-    Personal { id: String, dialog: bool, web: bool },
+    Personal {
+        candidate: Option<(u32, String)>,
+        id: String,
+        dialog: bool,
+        web: bool,
+    },
 }
 
 impl Selected {
@@ -60,11 +65,14 @@ impl Selected {
                     .then_some(())
                     .ok_or(STALE)
             }
-            (Self::Personal { id, dialog, web }, Backend::Personal { seat, .. }) => {
-                (seat.surface(&state.desktop, id, *web) == Ok((peer, *dialog)))
-                    .then_some(())
-                    .ok_or(STALE)
-            }
+            (
+                Self::Personal {
+                    id, dialog, web, ..
+                },
+                Backend::Personal { seat, .. },
+            ) => (seat.surface(&state.desktop, id, *web) == Ok((peer, *dialog)))
+                .then_some(())
+                .ok_or(STALE),
             _ => Err(STALE),
         }
     }

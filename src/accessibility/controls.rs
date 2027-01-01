@@ -17,6 +17,7 @@ const ACTIVE: u32 = 1 << 1;
 pub struct Control {
     object: Object,
     native_id: u32,
+    pub map_parent: Option<(u32, std::sync::Arc<Vec<String>>)>,
     pub branch: Option<Vec<i32>>,
     pub native_role: Option<String>,
     pub path_only: bool,
@@ -277,3 +278,6 @@ fn ordinary_name(role: &str, web: bool, name: &str) -> bool {
         && (name.len() <= 100 || (web && role == "label" && name.chars().count() <= 1024))
         && !name.chars().any(char::is_control)
 }
+
+mod ancestry;
+use ancestry::map_container;

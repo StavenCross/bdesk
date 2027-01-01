@@ -25,6 +25,16 @@ fn workspace_entry(contents: &str) -> Option<String> {
 }
 
 impl DesktopState {
+    pub(in crate::workspace::agent) fn app_pid(&self, who: &Session, id: &str) -> Result<u32> {
+        if id == "editor" {
+            return Ok(self.latest(who)?.pid);
+        }
+        self.apps
+            .iter()
+            .find(|a| &a.owner == who && a.id == id)
+            .map(|a| a.pid)
+            .ok_or(GONE)
+    }
     pub(super) fn launch_app(
         &mut self,
         who: &Session,

@@ -21,7 +21,9 @@ fn actions(group: &str) -> impl Iterator<Item = (&'static str, &'static Tool)> {
 
 fn standalone() -> impl Iterator<Item = &'static Tool> {
     catalog_tools().filter(|t| {
-        t.app() || matches!(t.0, "health" | "recipe" | "guide") || t.0.starts_with("plugin_")
+        t.app()
+            || matches!(t.0, "health" | "recipe" | "guide" | "map")
+            || t.0.starts_with("plugin_")
     })
 }
 

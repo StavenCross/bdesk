@@ -109,21 +109,23 @@ impl DesktopState {
                         (peer, Selected::Private(surface, web, pid))
                     }
                     Backend::Personal { seat, .. } => {
-                        let (pid, dialog) = match seat.surface(&self.desktop, arg, web) {
-                            Ok(pair) => pair,
-                            Err("no_app") if web => {
-                                reason = unavailable();
-                                return None;
-                            }
-                            Err(_) if waiting => return None,
-                            Err("no_app") => {
-                                return Some(Err(("unavailable", "accessibility_unavailable")));
-                            }
-                            Err(_) => return Some(Err(("refused", "application_not_focused"))),
-                        };
+                        let ((pid, dialog), candidate) =
+                            match seat.surface_info(&self.desktop, arg, web) {
+                                Ok(pair) => pair,
+                                Err("no_app") if web => {
+                                    reason = unavailable();
+                                    return None;
+                                }
+                                Err(_) if waiting => return None,
+                                Err("no_app") => {
+                                    return Some(Err(("unavailable", "accessibility_unavailable")));
+                                }
+                                Err(_) => return Some(Err(("refused", "application_not_focused"))),
+                            };
                         (
                             pid,
                             Selected::Personal {
+                                candidate,
                                 id: arg.to_owned(),
                                 web,
                                 dialog,
@@ -224,6 +226,9 @@ impl DesktopState {
                 }
             }
             _ => {}
+        }
+        if !web && matches!(op, "tree" | "controls" | "wait") {
+            window.learn(self, who, arg, &controls, None);
         }
         let more = controls.len() > 64;
         let mut reply = self.publish_view(
