@@ -28,3 +28,4 @@ zbus = "5.19.0"
 
 [features]
 packaged = []
+diagnostics = []

@@ -10,6 +10,8 @@ Use the [build prerequisites](build.md) and a clean clone. Populate the caches a
 just check
 just extension-check
 just package production "$out"
+# From the second clean clone of the same revision, using the same output directory
+just package diagnostics "$out"
 just verify-release "$out"
 ```
 
@@ -26,3 +28,9 @@ The verifier checks artifact identity, checksums, inventory, CLI, MCP and instal
 Use a trusted clean checkout of the approved main commit, an authenticated local GitHub CLI and an interactive terminal. Prepare an external notes file with the release title on line one and the [seven release sections](release.md) below it. Use the exact SHA-256 heading and backtick-delimited digest from that template once per archive. Missing, mismatched or repeated entries block drafting. Run `just draft-release RUN_ID NOTES` or `just draft-release local OUT NOTES` for locally built packages. This invokes full verification before writing and compares downloaded draft assets with the qualified files. No runner creates a release.
 
 Inspect partial failures by draft ID before retrying. Never replace assets or move a tag. Before manual publication verify the exact target, asset set and downloaded hashes against the local decision again. Obtain explicit publication approval. Documentation-only releases may reference an existing qualified package.
+
+## Two editions
+
+Build `just package diagnostics "$out"` in a separate clean clone of the same revision alongside the production archive before local verification. Hosted preparation does this in separate jobs. Run the [local diagnostics checks](diagnostics.md) before attesting. Include both edition names and hashes in the notes. Keep normal installation commands production-only. Missing or inconclusive evidence for either edition blocks the draft and publication.
+
+The verifier compares resolved dependency sets, feature selection, notices, binary markers, identity and packaging. Marker scans supplement compile-time review. The installed development edition must produce local synthetic events and the standard installation must remain silent even with development settings present. The files tested locally must match the downloads byte for byte.

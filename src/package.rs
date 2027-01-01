@@ -1,5 +1,13 @@
 //! Packaged binaries resolve their own immutable directory, even via a symlink.
 use std::path::PathBuf;
+#[cfg(feature = "diagnostics")]
+pub const EDITION: &str = "diagnostics";
+#[cfg(not(feature = "diagnostics"))]
+pub const EDITION: &str = "production";
+#[cfg(feature = "diagnostics")]
+pub const LABEL: &str = "Bdesk DEVELOPMENT ONLY — LOGGING AND LOCAL TELEMETRY ENABLED";
+#[cfg(not(feature = "diagnostics"))]
+pub const LABEL: &str = "Bdesk";
 pub const PACKAGED: bool = cfg!(feature = "packaged");
 pub const PRIVATE: &str = if PACKAGED {
     "bdesk-release"
@@ -182,8 +190,39 @@ pub const REVISION: Option<&str> = if PACKAGED {
 } else {
     None
 };
+// An old process can outlive an idle installer switch. Only installed packages
+// follow the selector. Standalone staged verification has no selector.
+pub fn superseded() -> bool {
+    if !PACKAGED {
+        return false;
+    }
+    let (Some(home), Ok(exe)) = (std::env::home_dir(), std::env::current_exe()) else {
+        return false;
+    };
+    let Ok(root) = home.join(".local/share/bdesk").canonicalize() else {
+        return false;
+    };
+    exe.starts_with(root.join("packages"))
+        && root.join("current/bin/bdesk").canonicalize().as_ref().ok() != Some(&exe)
+}
 pub fn endpoint(name: &str) -> String {
-    tag(name, REVISION)
+    let path = tag(name, REVISION);
+    #[cfg(feature = "diagnostics")]
+    return format!(
+        "{name}.d-{}",
+        path.strip_prefix(name).unwrap().trim_start_matches('.')
+    );
+    #[cfg(not(feature = "diagnostics"))]
+    path
+}
+// An operator can still stop a different edition over the shared status socket.
+pub fn service_revision() -> Option<&'static str> {
+    #[cfg(feature = "diagnostics")]
+    if let Some(rev) = REVISION {
+        static ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        return Some(ID.get_or_init(|| format!("d-{rev}")));
+    }
+    REVISION
 }
 fn tag(name: &str, revision: Option<&str>) -> String {
     match revision {

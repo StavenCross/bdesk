@@ -23,7 +23,7 @@ impl Item {
     }
     #[zbus(property)]
     fn title(&self) -> &str {
-        "Bdesk"
+        bdesk::package::LABEL
     }
     #[zbus(property)]
     fn status(&self) -> &str {

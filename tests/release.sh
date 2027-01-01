@@ -26,7 +26,8 @@ name=$(bash packaging/release.sh identity production)
 version=$(cargo metadata --locked --offline --no-deps --format-version 1 | jq -r '.packages[0].version')
 rev=$(git rev-parse HEAD)
 mkdir -p "$tmp/$name"/{bin,licenses}
-echo notice > "$tmp/$name/licenses/INDEX"
+cargo tree --locked --offline --features packaged --edges normal --prefix none --format '{p}' |
+    awk '{sub(/^v/,"",$2);print $1,$2}' | sort -u > "$tmp/$name/licenses/INDEX"
 printf '#!/bin/bash\necho %q\n' "{\"data\":{\"packaged\":true,\"version\":\"$version\",\"revision\":\"$rev\",\"edition\":\"production\"}}" > "$tmp/$name/bin/bdesk"
 chmod +x "$tmp/$name/bin/bdesk"
 (cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)
@@ -41,8 +42,20 @@ bash packaging/verify.sh portable "$tmp" production
 touch "$tmp/extra"
 candidate extra
 if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
-# Legacy binaries omit the edition, but a contrary compiled identity always fails.
-sed -i 's/production/diagnostics/g' "$tmp/$name/bin/bdesk"
+mkdir "$tmp/$name/diagnostics"
+touch "$tmp/$name/diagnostics/fixture"
+(cd "$tmp/$name"; sha256sum bin/bdesk diagnostics/fixture licenses/INDEX > SHA256SUMS)
+candidate
+if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
+rm "$tmp/$name/diagnostics/fixture"
+rmdir "$tmp/$name/diagnostics"
+# Re-sign a contaminated candidate to exercise the binary scan independently.
+printf '\n# bdesk.jsonl\n' >> "$tmp/$name/bin/bdesk"
+(cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)
+candidate
+if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
+# Restore an uncontaminated binary, then change only its reported edition.
+sed -i '/^# bdesk.jsonl/d;s/production/diagnostics/g' "$tmp/$name/bin/bdesk"
 (cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)
 candidate
 if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi

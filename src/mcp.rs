@@ -42,6 +42,8 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
         return Some(error(&Value::Null, -32600, "Invalid request id"));
     }
     let params = &msg["params"];
+    #[cfg(feature = "diagnostics")]
+    let started = crate::diagnostics::begin(None);
     let result = match method {
         "ping" => json!({}),
         "initialize" if *phase == Phase::New => {
@@ -51,7 +53,7 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
                 .filter(|v| matches!(*v, "2024-11-05" | "2025-03-26"))
                 .unwrap_or("2025-06-18");
             json!({"protocolVersion":version,"capabilities":{"tools":{}},
-               "instructions":crate::guide::SEARCH,"serverInfo":{"name":"bdesk","version":env!("CARGO_PKG_VERSION")}})
+               "instructions":crate::guide::SEARCH,"serverInfo":{"name":"bdesk","title":bdesk::package::LABEL,"edition":bdesk::package::EDITION,"version":env!("CARGO_PKG_VERSION")}})
         }
         _ if *phase != Phase::Ready => return Some(error(id, -32002, "Initialize first")),
         "tools/list" if compact => crate::guidance::skill::catalog(compact::catalog()),
@@ -80,6 +82,9 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
             }
             crate::guidance::skill::catalog(tools)
         }
+        "tools/call" if bdesk::package::superseded() => {
+            return Some(error(id, -32002, "Restart Bdesk after changing packages"));
+        }
         "tools/call" => {
             let requested = params["name"].as_str().unwrap_or_default();
             let empty = json!({});
@@ -104,6 +109,25 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
         }
         _ => return Some(error(id, -32601, "Method not found")),
     };
+    #[cfg(feature = "diagnostics")]
+    {
+        // Grouped calls carry the operation separately from the desktop.
+        // Only the fixed category in record() may reach the event stream.
+        let tool = params["name"].as_str().unwrap_or(method);
+        let op = match tool {
+            "private_desktop" | "personal_desktop" | "private_app" | "personal_app" => {
+                params["arguments"]["action"].as_str().unwrap_or(tool)
+            }
+            _ => tool,
+        };
+        crate::diagnostics::record(
+            "mcp",
+            crate::diagnostics::desktop(tool.split('_').next().unwrap_or_default()),
+            op,
+            started,
+            &result,
+        );
+    }
     Some(json!({"jsonrpc":"2.0","id":id,"result":result}))
 }
 pub fn serve(compact: bool) -> ExitCode {

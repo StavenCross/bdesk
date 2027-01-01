@@ -203,6 +203,8 @@ fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
         })))
         .map_err(|_| IO)?;
     let request = Request {
+        #[cfg(feature = "diagnostics")]
+        trace: (!operator).then(crate::diagnostics::trace),
         session,
         proof,
         op: if matches!(op, "handback" | "play") {

@@ -68,7 +68,10 @@ fn tray_registers_without_starting_services_and_recovers_after_watcher_restart()
         .unwrap();
         assert_eq!(proxy.get_property::<String>("IconName").unwrap(), "bdesk");
         assert_eq!(proxy.get_property::<String>("Status").unwrap(), "Active");
-        assert_eq!(proxy.get_property::<String>("Title").unwrap(), "Bdesk");
+        assert_eq!(
+            proxy.get_property::<String>("Title").unwrap(),
+            bdesk::package::LABEL
+        );
         assert_eq!(
             proxy
                 .get_property::<zbus::zvariant::OwnedObjectPath>("Menu")
