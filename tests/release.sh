@@ -41,3 +41,8 @@ bash packaging/verify.sh portable "$tmp" production
 touch "$tmp/extra"
 candidate extra
 if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
+# Legacy binaries omit the edition, but a contrary compiled identity always fails.
+sed -i 's/production/diagnostics/g' "$tmp/$name/bin/bdesk"
+(cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)
+candidate
+if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi

@@ -35,7 +35,7 @@ for edition in "${editions[@]}"; do
     mkdir -m700 "$work/home-$edition"
     sandbox=(env -i PATH=/usr/bin:/bin HOME="$work/home-$edition" XDG_RUNTIME_DIR="$work/home-$edition")
     "${sandbox[@]}" "$bin" version | jq -e --arg rev "$rev" --arg v "$version" \
-        '.data | .packaged==true and .revision==$rev and .version==$v' >/dev/null
+        '.data | (has("edition") == false or .edition=="production") and .packaged==true and .revision==$rev and .version==$v' >/dev/null
     if [[ $mode == full ]]; then
         "${sandbox[@]}" bash tests/identity.sh "$bin"
         "${sandbox[@]}" bash tests/distribution.sh "$root"

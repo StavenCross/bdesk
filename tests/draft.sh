@@ -37,6 +37,20 @@ SH
 chmod +x "$fixture/bin/"*
 { echo 'Bdesk 1.2.3 · Example'; grep '^## ' docs/release.md | tail -7; } > "$fixture/notes"
 touch "$fixture/input/bdesk-1.2.3-bazzite-x86_64".{tar.gz,tar.gz.sha256,json} "$fixture/input/bdesk-other.json"
+# Refuse missing or stale checksums before writing a draft, even with all headings.
+export scenario=valid
+if bash packaging/draft.sh local "$fixture/input" "$fixture/notes"; then exit 1; fi
+for archive in "$fixture/input/"*.tar.gz; do
+    name=${archive##*/}
+    hash=$(sha256sum "$archive" | cut -c1-64)
+    printf '%s  %s\n' "$hash" "$name" > "$archive.sha256"
+    # Literal Markdown backticks are intentional.
+    # shellcheck disable=SC2016
+    printf '\n**SHA-256** for `%s`\n\n`%s`\n' "$name" "$hash" >> "$fixture/notes"
+done
+sed 's/[0-9a-f]\{64\}/0000/' "$fixture/notes" > "$fixture/stale"
+if bash packaging/draft.sh local "$fixture/input" "$fixture/stale"; then exit 1; fi
+test ! -e "$fixture/written"
 export scenario=wrong
 if bash packaging/draft.sh 1 "$fixture/notes"; then exit 1; fi
 for scenario in failed draft tag changed valid; do
