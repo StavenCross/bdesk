@@ -9,6 +9,7 @@ grep -Fq 'github.event.sender.id == 8681685' "$workflow"
 grep -Fq 'github.event.sender.id == 376331455' "$workflow"
 grep -Fq 'pull-requests: write' "$workflow"
 ! grep -Eq 'uses:|contents: write|issues: write' "$workflow" || exit 1
+grep -Fq 'OWNER_TOKEN: ${{ secrets.REVIEWPAT }}' "$workflow"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 sed -n '/^        run: |$/,$p' "$workflow" | tail -n +2 | cut -c11- > "$tmp/run"
