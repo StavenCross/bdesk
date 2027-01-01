@@ -14,7 +14,7 @@ JSON
 
 For MCP send `{"action":"plan","target":"APP_REF","steps":[...]}` to `private_app` or `personal_app`. Use exact names and roles. Agent Desktop shortcuts take `{"action":"shortcut","keys":"Ctrl+F"}`. Only the last result is returned in `data.last`.
 
-From 0.11.0 **start with web** for Electron and other embedded documents. Later steps inherit web discovery. A `name_truncated` flag (compact column four) means the name is a preview. Use a fresh `app inspect REF` or plan a unique case-insensitive search followed by inspection.
+**Start with web** for Electron and other embedded documents. Later steps inherit web discovery. A `name_truncated` flag (compact column four) means the name is a preview. Use a fresh `app inspect REF` or plan a unique case-insensitive search followed by inspection.
 
 ```json
 [{"action":"web","role":"label","search":"Quarterly report"},{"action":"inspect","target":"previous"}]

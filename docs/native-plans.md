@@ -1,8 +1,16 @@
-# Native plans
+# Native Plans
 
 Use one request for predictable actions on an accessible, focused window. Start
-with a checkout and examine controls for the exact names and roles. For example,
-on a form with a Query entry, an Apply button and a result label, run
+with a checkout and examine controls for the exact names and roles. For a
+workflow spanning windows, see [Recipes](recipes.md).
+
+## Quick start
+
+This example replaces the **Query** field and presses **Apply**. Use a
+disposable form with those labels. Set `app` to its live Agent Desktop
+reference from [native discovery](native-controls.md#quick-start).
+
+**CLI**
 
 ```sh
 bdesk private app plan "$app" <<'JSON'
@@ -15,20 +23,26 @@ JSON
 ```
 
 For the Human Desktop use `bdesk personal app plan "$window"` with the focused
-window from `app find`. Both MCP catalogs accept the same steps in
-`private_app` or `personal_app`, for example
+window from `app find`.
+
+**MCP** · Use `private_app` or `personal_app` in either catalog. Replace
+`APP_REFERENCE` with the app or window reference for that desktop.
 
 ```json
 {"action":"plan","target":"APP_REFERENCE","steps":[
-  {"action":"wait","role":"entry","name":"Query"},
-  {"action":"type","target":"previous","text":"Blue Moon"},
-  {"action":"press","name":"Apply","check":{"name":"Found Blue Moon"}}
+  {"action":"type","role":"entry","name":"Query","text":"Blue Moon"},
+  {"action":"press","role":"button","name":"Apply"},
+  {"action":"wait","name":"Found Blue Moon","compact":true}
 ]}
 ```
 
+Expect `data.completed` to be 3. Check the result label in `data.last`.
+If the wait expires, inspect the form before deciding whether another
+submission is safe. See [recovery](#results-and-recovery).
+
 ## Embedded apps and shortened text
 
-From 0.11.0 start with `web` for an embedded document such as Electron.
+Start with `web` for an embedded document such as Electron.
 This first step queries the same surface as `app web`. All subsequent
 selectors, shortcuts, waits and checks stay on that surface. Ordinary plans
 use native controls. Start a separate plan to change surfaces. On a retry
@@ -111,7 +125,8 @@ Paste replaces clipboard contents. See [entry limits](native-controls.md).
 ## Control actions and replies
 
 Use `{"action":"invoke","name":"Word Wrap","value":"Show Menu"}` when the
-control advertises that exact action. Bdesk inspects it in the Plan and
+control advertises that exact action. To discover the name,
+[inspect the control](accessibility.md#inspect-and-invoke-an-action). Bdesk inspects it in the Plan and
 rechecks the list before dispatch. An unavailable action stops the Plan.
 For explicit pointer input use `hover`, `click`, `double-click`, `right-click`,
 `scroll-up` or `scroll-down`. Each accepts an exact selector or

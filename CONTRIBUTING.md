@@ -14,7 +14,35 @@ Fork the project, clone your fork and create a short-lived branch off main. Foll
 - Keep errors short. Include a useful next step when the caller can recover.
 - Use ordinary application behavior. Prefer a general shortcut or accessible action over a recipe for one program.
 - Keep a human takeover authoritative. Never retry an uncertain click or submission automatically.
-- Document changes to public commands, prerequisites and installation in the same PR.
+- Follow the [documentation requirements](#documentation) for every feature change.
+
+## Documentation
+
+Every PR that adds or changes a feature **must update the relevant documentation
+in the same PR**. Include changes to defaults, outputs, errors, permissions,
+installation and recovery. Check both CLI and MCP. Update the README, help and
+[packaged skill](packaging/skills/bdesk/SKILL.md) or its references where affected.
+
+Write for someone using the implementation in this checkout. This applies to
+the [documentation index](docs/README.md) too. Explain what works, what it
+requires and how to verify the result. Put release history in release notes.
+Keep version numbers only where needed to select a build, protocol or compatible
+dependency. Link to the owning guide instead of copying instructions.
+
+Use one topic per page and the [shared terminology](docs/terminology.md).
+Follow this order where it helps the reader. Skip sections that do not apply.
+
+1. Explain the task, when to choose this feature and what must be ready.
+2. Give the smallest useful example. Show equivalent CLI and MCP inputs together
+   where supported. Name the tool, desktop and any values the reader must supply.
+3. Describe the expected response, how to check the actual effect and common
+   workflows. Use fictional examples and put warnings before risky steps.
+4. Explain limits, troubleshooting, recovery and any data retained. Link related
+   tasks and add every new guide to the index.
+
+Run changed examples in a disposable environment. Check both the normal result
+and relevant failure cases. Verify paths and heading links. Report what you
+tested and any untested steps in the PR.
 
 ## Tests
 
@@ -33,6 +61,12 @@ Check for stale references after navigation, unexpected profile switches, repeat
 For visible changes, include before and after images at the same scale. Use invented documents on a disposable desktop. Inspect tabs, labels, bookmarks, paths and image metadata. Do not include private screenshots, diagnostic dumps, wallet prompts or pairing values.
 
 ## Pull requests
+
+Use a short, imperative title in sentence case. Start with a verb and name the
+effect, for example, `Keep the Agent Desktop cursor visible while typing`.
+Omit category prefixes, issue numbers and trailing periods. Reserve version
+numbers for release PRs, such as `Release Bdesk 0.15.0 with Agent Guides and Application Maps`.
+Release notes credit each contributor using the PR title.
 
 Explain what changed, why, how to reproduce the previous behavior and which checks you ran. State untested configurations and any effect on upgrades or rollback. Include the desktop environment and package version for graphical issues. Keep generated builds, local notes and machine-specific tests out of Git.
 

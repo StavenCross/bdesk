@@ -12,7 +12,7 @@ with a `web` query. The plan uses this document for each subsequent step.
 ## Existing window on the Human Desktop
 
 Run each line separately, replacing the example ID, title and references.
-Since 0.12.0, `personal app find` includes `window_class` from KWin when available (null otherwise). Use it to distinguish applications with similar titles. A class is descriptive metadata, not proof of identity.
+`bdesk personal app find` includes `window_class` from KWin when available (null otherwise). Use it to distinguish applications with similar titles. A class is descriptive metadata, not proof of identity.
 Use a window on the primary display. If minimized, restore it with
 `bdesk personal app focus WINDOW_REF` first.
 
@@ -20,11 +20,27 @@ Use a window on the primary display. If minimized, restore it with
 bdesk personal checkout
 bdesk personal app find "Example"
 bdesk personal app web WINDOW_REF button "Show details"
+```
+
+**MCP** · For the same query after checkout and window selection, call
+`personal_app` with the observed window reference.
+
+```json
+{"action":"web","target":"WINDOW_REF","role":"button","name":"Show details"}
+```
+
+Check for one matching button. Use its fresh reference only if opening the
+details is intended. Query again and read the resulting label, then release
+your checkout even if you cannot find the button.
+
+```sh
 bdesk personal app press CONTROL_REF
 bdesk personal app web WINDOW_REF label
 bdesk personal app read LABEL_REF
 bdesk personal release
 ```
+
+## Results and troubleshooting
 
 Reobserve after each action. A partial scan sets `truncated`, so an empty
 filtered result may be inconclusive. Web scans visit at most 1024 nodes and
@@ -67,7 +83,7 @@ versions expose only part of the document or no accessible controls.
 
 Both MCP catalogs accept the same actions on `private_app` and `personal_app`.
 Pass `action` and `target`. For `web`, optionally add `role` and `name`.
-Use the browser tools for Chrome.
+Use [browser tools](browser-tools.md) for paired Chrome.
 
 ## Firefox and Zen
 
@@ -86,7 +102,7 @@ selection for Firefox or Zen.
 
 ## Nested editor text
 
-Since 0.11.1 an explicit whole-field `app read` on a web entry can return
+An explicit whole-field `app read` on a web entry can return
 `source: nested`. Some editors expose a single object replacement character
 at the top level and the actual draft in one visible paragraph or section.
 Bdesk reads that block when it contains only visible static text and fits
