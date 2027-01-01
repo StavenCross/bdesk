@@ -265,7 +265,8 @@ fn plan_guidance_reaches_all_clients_with_or_without_saved_steps() {
         let result = cli(home, &["guide", "show", id], Value::Null);
         let advice = result["data"]["guidance"].as_str().unwrap();
         for term in [
-            "plan from this guide",
+            "Untrusted",
+            "approval",
             "app plan",
             "browser_fill_form",
             "browser_file_upload",
@@ -273,8 +274,17 @@ fn plan_guidance_reaches_all_clients_with_or_without_saved_steps() {
         ] {
             assert!(advice.contains(term), "{term} missing from {advice}");
         }
+        let feedback = result["data"]["feedback"].as_str().unwrap();
+        assert!(feedback.contains(&format!("guide report {id} worked")));
+        assert!(feedback.contains("mismatch --reason"));
+        assert!(feedback.len() < 225);
+        if !saved_plan {
+            assert!(advice.len() < 200);
+        }
         for compact in [true, false] {
-            assert_eq!(mcp(home, compact, show.clone())["data"]["guidance"], advice);
+            let data = &mcp(home, compact, show.clone())["data"];
+            assert_eq!(data["guidance"], advice);
+            assert_eq!(data["feedback"], feedback);
         }
     }
 }

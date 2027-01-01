@@ -11,11 +11,11 @@ For complex or unfamiliar tasks, start with a few keywords describing the
 goal. Health, MCP initialization, desktop checkout and opening or selecting a
 browser task remind agents to search. Routine actions omit the reminder.
 
-On launch or discovery, Bdesk suggests guides for known application IDs.
+On launch or discovery, Bdesk suggests guide titles and IDs for known apps.
+Open a match directly with `bdesk guide show ID`.
 Plugin and recipe descriptions also show the three latest edits, then up to
 three other guides with the most successes. Ties use newest edit then ID.
-Use goal search even when suggestions exist, especially for workflows spanning
-tools or when only a window title is known.
+Search by goal if the suggestions miss your task, especially across tools.
 
 ```sh
 bdesk guide search "find files"
@@ -41,7 +41,11 @@ check existing previews before adding any missing files.
 
 ## Contribute
 
-Share one verified goal. Use placeholders for task values. Never include
+Name one verified goal in the title. Start with prerequisites such as the
+active window or selected tab. Give exact control roles and labels in order.
+Explain what changes after a choice, where to inspect again, and how to verify
+the final result. If you verified only part of a task, name that part.
+Use placeholders for task values. Never include
 private data, credentials, real paths, session references, raw trees or
 screenshots. Bdesk stores what you supply and cannot reliably sanitize prose.
 Use an application catalog ID as returned, a plugin or recipe ID, or just
@@ -52,7 +56,7 @@ bdesk guide save <<'JSON'
 {
   "subject": {"type":"application","id":"org.example.Files"},
   "title": "Find files by name",
-  "instructions": "Open the search panel and check the folder first.",
+  "instructions": "With the target folder open, press the Search button. Wait for the Pattern entry and confirm the folder.",
   "plan": [{"action":"type","role":"entry","name":"Pattern","text":"<pattern>"}],
   "after": "Check the filter, then start the search.",
   "verify": "Compare the results with the requested pattern and folder."
