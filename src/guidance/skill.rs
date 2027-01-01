@@ -36,14 +36,39 @@ pub fn catalog(mut tools: Vec<Value>) -> Value {
     json!({"tools":tools})
 }
 
-pub fn failure(answer: &mut Value, words: &[&str]) {
-    if answer["status"] == "verified" {
-        return;
-    }
+pub fn annotate(answer: &mut Value, words: &[&str]) {
     let topic = match words {
         ["private" | "personal", rest @ ..] => rest,
         rest => rest,
     };
+    // Discovery is a decision point. Never decorate repeated reads, input
+    // steps or a third-party command's response based on its payload.
+    if answer["status"] == "verified" {
+        let file = match topic {
+            ["map", "list" | "info" | "search" | "branch", ..]
+            | ["guide", "list" | "search" | "show", ..] => GUIDES,
+            ["recipe", "list" | "describe", ..] => RECIPES,
+            ["plugin", "list" | "describe", ..] => PLUGINS,
+            [
+                "browser",
+                "open" | "attach" | "windows" | "select" | "new-tab" | "new_tab" | "tools"
+                | "describe",
+                ..,
+            ]
+            | ["chrome"] => BROWSER,
+            [
+                "app",
+                "list" | "find" | "search" | "launch" | "launch-electron",
+                ..,
+            ]
+            | ["checkout"] => DESKTOP,
+            _ => return,
+        };
+        if let Some(data) = answer["data"].as_object_mut() {
+            data.insert("skill".into(), json!(file));
+        }
+        return;
+    }
     answer["skill"] = json!(match topic {
         ["guide" | "map", ..] => GUIDES,
         ["plugin", ..] => PLUGINS,

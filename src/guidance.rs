@@ -14,7 +14,7 @@ pub fn missing_pairing(private: bool) -> &'static str {
 }
 
 pub fn explain(mut answer: Value, words: &[&str]) -> Value {
-    skill::failure(&mut answer, words);
+    skill::annotate(&mut answer, words);
     if answer["status"] == "interrupted" {
         return answer;
     }
