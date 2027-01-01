@@ -44,6 +44,7 @@ struct Run<'a> {
     target: &'a str,
     live: &'a dyn Fn() -> bool,
     binding: Option<apps::Binding>,
+    context: Option<apps::Context>,
     web: bool,
     start: Instant,
 }
@@ -86,7 +87,17 @@ impl Run<'_> {
         .to_string();
         desktop.scan = None;
         desktop.observation = None;
-        let page = desktop.discover(self.who, op, &query, self.web, self.seat, || self.ready())?;
+        let page = desktop.discover(
+            self.who,
+            op,
+            &query,
+            (self.web, self.binding),
+            self.seat,
+            || self.ready(),
+        );
+        if page.is_err() && desktop.scan.is_none() {
+            return page;
+        }
         let key = desktop
             .scan
             .as_ref()
@@ -96,7 +107,8 @@ impl Run<'_> {
             return Err(("refused", "window_changed"));
         }
         self.ready()?;
-        Ok(page)
+        self.context = desktop.context(self.who, None);
+        page
     }
     fn execute(
         &mut self,
@@ -130,6 +142,23 @@ impl Run<'_> {
             unique(&page, step.input())?
         };
         self.ready()?;
+        if !matches!(op, "shortcut" | "keys" | "paste") {
+            self.context = desktop.context(self.who, Some(reference));
+        }
+        if let Some(name) = &step.value {
+            let Some(apps::Scan::Controls { items, .. }) = desktop.scan.as_mut() else {
+                return Err(("refused", "stale_control"));
+            };
+            let (_, control) = items
+                .iter_mut()
+                .find(|(r, _)| r == reference)
+                .ok_or(("refused", "stale_control"))?;
+            desktop
+                .desktop
+                .prepare_invocation(control, name)
+                .map_err(|e| ("refused", e))?;
+            self.ready()?;
+        }
         *stage = "action";
         let result = if matches!(op, "keys" | "paste" | "shortcut") {
             desktop.scan = None;
@@ -163,8 +192,12 @@ impl Run<'_> {
                 self.who,
                 self.seat,
                 self.proof,
-                (op, reference, step.text.as_deref().unwrap_or("")),
-                self.live,
+                (
+                    op,
+                    reference,
+                    step.value.as_deref().or(step.text.as_deref()).unwrap_or(""),
+                ),
+                || (self.live)() && self.start.elapsed().as_secs() < 18,
             )?
         };
         if let Some(check) = &step.check {
@@ -205,6 +238,7 @@ impl DesktopState {
             target,
             live,
             binding: None,
+            context: None,
             web: steps[0].action == "web",
             start: Instant::now(),
         };
@@ -222,12 +256,35 @@ impl DesktopState {
                     let mut failure = interrupted(i, step, stage, code);
                     failure["elapsed_ms"] = json!(run.start.elapsed().as_millis());
                     failure["remaining"] = json!(steps.len() - i - 1);
+                    if matches!(
+                        code,
+                        "control_not_found"
+                            | "controls_not_ready"
+                            | "ambiguous_control"
+                            | "control_disabled"
+                            | "missing_action"
+                            | "missing_press"
+                            | "incomplete_scan"
+                            | "traversal_limit"
+                    ) && let Some(c) = run.context.take()
+                    {
+                        c.attach(self, who, seat, &mut failure, "interrupted", || run.ready());
+                    }
                     return Ok(failure);
                 }
             }
         }
-        Ok(
-            json!({"status":"completed","completed":steps.len(),"elapsed_ms":run.start.elapsed().as_millis(),"last":last}),
-        )
+        let mut receipt = json!({"status":"completed","completed":steps.len(),"elapsed_ms":run.start.elapsed().as_millis(),"last":last});
+        if let Some(c) = run.context.take() {
+            c.attach(
+                self,
+                who,
+                seat,
+                &mut receipt,
+                &steps.last().unwrap().action,
+                || run.ready(),
+            );
+        }
+        Ok(receipt)
     }
 }

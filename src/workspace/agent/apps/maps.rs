@@ -3,19 +3,12 @@ use super::*;
 use discovery::Selected;
 
 impl Selected {
-    pub(super) fn learn(
-        &self,
-        state: &DesktopState,
-        who: &Session,
-        arg: &str,
-        controls: &[Control],
-        details: Option<&Value>,
-    ) {
-        let id = || match self {
+    pub(super) fn map_id(&self, state: &DesktopState, who: &Session) -> Option<String> {
+        match self {
             Self::Private(_, false, pid) => state
                 .apps
                 .iter()
-                .find(|a| a.owner == *who && a.pid == *pid && (a.id == arg || details.is_some()))
+                .find(|a| a.owner == *who && a.pid == *pid)
                 .map(|a| a.name.clone()),
             Self::Personal {
                 candidate: Some((pid, id)),
@@ -23,8 +16,31 @@ impl Selected {
                 ..
             } => verified(*pid, id),
             _ => None,
+        }
+    }
+    pub(super) fn learn_page(
+        &self,
+        state: &DesktopState,
+        who: &Session,
+        pid: u32,
+        page: &bdesk::accessibility::ControlPage,
+        validate: impl Fn() -> Result<()>,
+    ) {
+        let Some(id) = self.map_id(state, who) else {
+            return;
         };
-        crate::map::observe(id, self.dialog(), controls, details);
+        let hidden = if !self.dialog() && crate::map::initial(&id) {
+            let labels = state.desktop.menu_labels(page);
+            if self.check(state, who, pid, false).is_err() {
+                return;
+            }
+            labels
+        } else {
+            vec![]
+        };
+        if validate().is_ok() {
+            crate::map::observe(|| Some(id), self.dialog(), &page.controls, None, hidden);
+        }
     }
 }
 

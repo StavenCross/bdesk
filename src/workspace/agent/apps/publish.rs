@@ -157,26 +157,25 @@ pub(in crate::workspace::agent) enum Binding {
         dialog: bool,
     },
 }
+impl Selected {
+    pub(super) fn binding(&self, peer: u32) -> Binding {
+        match self {
+            Self::Private(s, _, client) => Binding::Private {
+                peer,
+                client: *client,
+                window: s.identity(),
+            },
+            Self::Personal { dialog, .. } => Binding::Personal {
+                peer,
+                dialog: *dialog,
+            },
+        }
+    }
+}
 impl Scan {
     pub(in crate::workspace::agent) fn binding(&self) -> Option<Binding> {
         match self {
-            Self::Controls {
-                pid,
-                window: Selected::Private(s, _, client),
-                ..
-            } => Some(Binding::Private {
-                peer: *pid,
-                client: *client,
-                window: s.identity(),
-            }),
-            Self::Controls {
-                pid,
-                window: Selected::Personal { dialog, .. },
-                ..
-            } => Some(Binding::Personal {
-                peer: *pid,
-                dialog: *dialog,
-            }),
+            Self::Controls { pid, window, .. } => Some(window.binding(*pid)),
             _ => None,
         }
     }

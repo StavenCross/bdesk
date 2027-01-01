@@ -106,8 +106,22 @@ impl DesktopState {
         (op, command): (&str, &str),
         live: impl Fn() -> bool,
     ) -> Result<Value> {
+        self.checked_input(who, seat, proof, reference, (op, command), || {
+            ensure_live(&live)
+        })
+    }
+
+    pub(in crate::workspace::agent) fn checked_input(
+        &self,
+        who: &Session,
+        seat: &Seat,
+        proof: &str,
+        reference: &str,
+        (op, command): (&str, &str),
+        check: impl Fn() -> std::result::Result<(), &'static str>,
+    ) -> Result<Value> {
         let auth = || {
-            ensure_live(&live)?;
+            check()?;
             seat.get()
                 .map_err(|e| e.1)?
                 .control

@@ -52,7 +52,23 @@ fn map_rect(
     Some((logical(x), logical(y), logical(w), logical(h)))
 }
 
+fn center(m: Monitor, (x, y, w, h): Rect) -> Option<[u32; 2]> {
+    let axis = |p: i32, len: i32, origin: i32, size: i32| {
+        let c = p.checked_sub(origin)?.checked_add(len / 2)?;
+        (len > 0 && (0..size).contains(&c)).then_some(c as u32)
+    };
+    Some([
+        axis(x, w, m.position.0, m.size.0)?,
+        axis(y, h, m.position.1, m.size.1)?,
+    ])
+}
+
 impl Seat {
+    pub fn control_point(&self, id: &str, web: bool, bounds: Rect) -> Option<[u32; 2]> {
+        let (monitor, rect) = self.focus_marker(id, web, bounds)?;
+        center(monitor, rect)
+    }
+
     pub fn focus_marker(&self, id: &str, web: bool, bounds: Rect) -> Option<(Monitor, Rect)> {
         let output = primary_monitor(&self.layout).ok()?;
         if !web {
@@ -70,5 +86,23 @@ impl Seat {
         let m = monitors.iter().find(|m| m.primary || monitors.len() == 1)?;
         let screen = (m.x.into(), m.y.into(), m.width.into(), m.height.into());
         Some((output, map_rect(output, screen, win.bounds(), bounds)?))
+    }
+}
+
+#[test]
+fn response_pointer_uses_monitor_relative_center() {
+    let m = Monitor {
+        position: (-50, 100),
+        size: (300, 200),
+    };
+    assert_eq!(center(m, (-40, 120, 20, 30)), Some([20, 35]));
+    for r in [
+        (0, 120, 0, 2),
+        (-60, 120, 4, 2),
+        (250, 120, 2, 2),
+        (0, 300, 2, 2),
+        (i32::MAX, 120, 2, 2),
+    ] {
+        assert_eq!(center(m, r), None);
     }
 }

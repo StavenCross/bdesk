@@ -188,3 +188,13 @@ interpret pasted data themselves. Avoid terminals that execute pasted lines.
 MCP private_app and personal_app accept action keys or paste, target and text.
 Both operations target the foreground window. A focus change during input may
 leave partial text. A dispatch result cannot confirm delivery. Inspect before retrying.
+
+## Point at a control
+
+Both desktops accept `app hover REF`, `app click REF`, `app double-click REF`,
+`app right-click REF`, `app scroll-up REF` and `app scroll-down REF`.
+Use a fresh visible enabled control. Prefer the Agent Desktop and a direct
+accessibility action when one fits. On the Human Desktop these gestures use
+the primary display and the foreground portal. Bdesk checks focus and the
+mapped control center again before input. A covering window or another
+pointer movement can still interfere. Verify the result before continuing.

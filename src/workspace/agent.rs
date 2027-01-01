@@ -119,14 +119,14 @@ impl DesktopState {
             if matches!(arg, "type" | "append" | "insert" | "select" | "shortcut") {
                 return Err(("refused", "invalid_command"));
             }
-            return self.app(client, seat, proof, (arg, body, ""), live);
+            return self.app_reply(client, seat, proof, (arg, body, ""), live);
         }
         if matches!(
             op,
             "insert" | "select" | "shortcut" | "read" | "set-value" | "invoke" | "inspect"
         ) || (matches!(op, "type" | "append") && self.scan.is_some())
         {
-            return self.app(client, seat, proof, (op, arg, body), live);
+            return self.app_reply(client, seat, proof, (op, arg, body), live);
         }
         if matches!(op, "crop" | "point" | "click" | "drag")
             && matches!(self.scan, Some(apps::Scan::Window { .. }))

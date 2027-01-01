@@ -193,6 +193,14 @@ impl Desktop {
         Ok(out)
     }
 
+    // A Plan inspects the exact action page internally. Dispatch checks it again.
+    pub fn prepare_invocation(&self, c: &mut Control, name: &str) -> Result<()> {
+        let list = self.actions(c)?;
+        let offset = unique(&list, name)? as usize / 16 * 16;
+        c.inspected = Some(Inspected { list, offset });
+        Ok(())
+    }
+
     pub fn invoke_action(
         &self,
         pid: u32,

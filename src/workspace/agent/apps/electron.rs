@@ -18,7 +18,7 @@ fn embedded_document_actions() {
     std::fs::write(&file, r#"const {app,BrowserWindow}=require("electron");
 app.whenReady().then(()=>{
  global.win=new BrowserWindow({width:520,height:350});
- win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><button autofocus onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=checkbox><button style="width:40px;height:30px"></button><input type=password aria-label="Secret"><div contenteditable="true" role="textbox" aria-label="Compose"><div><span>Spring meadow</span></div></div>'));
+ win.loadURL("data:text/html,"+encodeURIComponent('<title>Sample</title><div role=list><div role=listitem aria-selected=true aria-label="Project updates" onclick="this.textContent=456;this.ariaLabel=456">Selected</div></div><button autofocus onclick="this.textContent=123">Count</button><span>Ready</span><p>'+ 'Long accessible paragraph '.repeat(8).trim() +'</p><input aria-label="Toggle" type=checkbox><input type=checkbox><button style="width:40px;height:30px"></button><input type=password aria-label="Secret"><div contenteditable="true" role="textbox" aria-label="Compose"><div><span>Spring meadow</span></div></div>'));
 });"#).unwrap();
     let mut command = ws.command(std::env::var_os("BDESK_TEST_ELECTRON").unwrap());
     crate::workspace::agent::electron(&mut command);
@@ -158,4 +158,41 @@ app.whenReady().then(()=>{
     let id = row["ref"].as_str().unwrap();
     assert_eq!(call("press", id).unwrap()["checked"], true);
     assert!(call("press", id).is_err());
+
+    // The row starts selected. Only an actual pointer click opens it.
+    let result = state
+        .dispatch(
+            &who,
+            &seat,
+            &proof,
+            "plan",
+            "fixture",
+            &json!([
+                {"action":"web","role":"list item","search":"Project updates"},
+                {"action":"click","target":"previous"},
+                {"action":"wait","name":"456"}
+            ])
+            .to_string(),
+        )
+        .unwrap();
+    assert_eq!(result["completed"], 3, "{result}");
+    assert!(result.get("map_info").is_none());
+    assert!(result.get("plan_hint").is_some());
+    assert!(result.get("observation").is_none());
+    let id = result["last"]["controls"][0]["ref"].as_str().unwrap();
+    let receipt = state
+        .dispatch(&who, &seat, &proof, "app", "hover", id)
+        .unwrap();
+    let row = receipt["observation"]["controls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "456")
+        .unwrap();
+    let next = row["ref"].as_str().unwrap();
+    assert!(
+        state
+            .dispatch(&who, &seat, &proof, "app", "inspect", next)
+            .is_ok()
+    );
 }
