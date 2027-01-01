@@ -1,0 +1,21 @@
+name: Bdesk pull request checks
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bdesk-pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Bdesk PR checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash packaging/hosted.sh check

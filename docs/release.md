@@ -14,7 +14,7 @@ For every binary release follow the [mandatory candidate gate](candidates.md) be
 
 - [ ] Follow [Create a distributable archive](build.md#create-a-distributable-archive). Check the staged checksums, identity, notices and distribution test in a disposable environment.
 - [ ] Exercise the changed behavior on the packaged build. Check takeover and handback for desktop changes. Use a synthetic profile for browser checks. Verify upgrade and rollback instructions against the last working package.
-- [ ] Confirm the archive name, SHA-256 file, executable version and commit agree. Keep test records and the previous working package locally.
+- [ ] For each edition, confirm the archive name, SHA-256 file, executable version, edition and commit agree. Keep test records and the previous working package locally.
 
 ## Release consistency check
 
@@ -35,54 +35,131 @@ Run these checks on the draft and confirm the published result after release.
 
 ## Publish and check
 
-- [ ] Prepare a draft using the template below. Check the proposed tag target against the tested commit. Attach the archive and checksum together for binary releases.
-- [ ] After approval, publish manually. Verify the public tag, release notes and download links. Download both files into a clean directory and run `sha256sum -c` with the downloaded checksum filename.
+- [ ] Prepare a draft using the template below. Check the proposed tag target against the tested commit. For a binary release, check that the draft includes both archives and their matching checksum files.
+- [ ] After approval, publish manually. Verify the public tag, release notes and download links. Download all four files into a clean directory and run `sha256sum -c` for each checksum file.
 - [ ] If verification fails, stop recommending the affected build. Document the issue, point users to the last verified package and prepare a corrected release under a new version. Keep [maintenance and rollback instructions](build.md#maintenance) accessible.
 
 ## Release notes template
 
-Use all seven headings in order. Replace the prompts with concise, version-specific notes.
-For a small release, say when a category has no changes. Keep installation warnings,
-known limitations and recovery steps visible. Include benchmark results only when
-measurements are available.
+For a binary release, copy the block below into the [local draft notes file](candidates.md#create-an-unpublished-draft).
+The first line supplies the title. Replace `VERSION` throughout with the package version
+without the tag prefix, fill in `SUMMARY` and replace both checksum placeholders with
+the corresponding 64 lowercase hexadecimal digits. Keep the exact checksum labels.
 
-Replace the example with one line per included PR, even for repeat authors.
-If there were no PRs, say so.
+Keep the seven headings in order. Replace bracketed prompts with release-specific
+details and say when a category has no changes. Keep the standard download first
+and the development warning visible above the expandable walkthrough.
+Credit each included PR separately, even for repeat authors. If there were none, say so.
+Include benchmark results only when measured, with versions, units, workload and limitations.
+
+For documentation-only or source-only notes, retain the headings but remove
+inapplicable binary claims, instructions and checksums. Link the actual existing
+installer for documentation updates or say that no installer was published.
 
 ```markdown
+Bdesk VERSION · SUMMARY
+
 ## Features
 
-Highlight the main improvements and give a practical example when useful.
+[Describe the main user-facing change and give one practical example.]
+
+**For contributors**, this release includes a separate diagnostics build. Use it to find slow operations, investigate failures, or check whether a change improves performance. It measures CLI, MCP, desktop controller and viewer activity.
 
 ## What's changed
 
-- List smaller changes to behavior, defaults, documentation or compatibility.
+- [Describe changes to defaults, permissions, pairing or compatibility. Say when none changed.]
 
 ## Bugfixes
 
-- Describe the symptom and what now works. Identify fixes found during development.
+- [Describe the symptom and the corrected behavior, or state that there are no fixes.]
 
 ## Install or upgrade
 
-Link the versioned instructions and name the platform and installer version.
-Point to the archive and checksum or the existing installer for a docs-only release.
-Explain changes to permissions, browser pairing or data handling.
+### Standard build for everyday use
 
-**SHA-256** for `<exact installer archive filename>`
+**For everyday use, download [Bdesk VERSION for Bazzite KDE, x86-64](https://github.com/StavenCross/bdesk/releases/download/vVERSION/bdesk-VERSION-bazzite-x86_64.tar.gz)** and its [SHA-256 file](https://github.com/StavenCross/bdesk/releases/download/vVERSION/bdesk-VERSION-bazzite-x86_64.tar.gz.sha256). This standard build leaves out Bdesk’s diagnostic logging and telemetry code. No setting can turn it on.
 
-`<64 lowercase hexadecimal characters from sha256sum>`
+Follow the [installation instructions for VERSION](https://github.com/StavenCross/bdesk/blob/vVERSION/README.md#install-the-package). Save both files in the same empty directory. Run as your desktop user without sudo. For upgrades or edition changes, follow the idle shutdown steps below first.
+
+~~~sh
+name=bdesk-VERSION-bazzite-x86_64
+sha256sum -c "$name.tar.gz.sha256" &&
+  tar -xzf "$name.tar.gz" &&
+  bash "$name/install.sh"
+~~~
+
+Run `bdesk version` and confirm the edition is `production`. Run `bdesk health` before starting work.
+
+### Before upgrading or changing editions
+
+Finish tasks and release both desktops. Save your work, close Agent Desktop apps, quit the tray and viewer, and close Bdesk MCP clients. Stop the controllers only when idle.
+
+~~~sh
+systemctl --user stop bdesk-v2-private.service bdesk-v2-personal.service
+~~~
+
+### Development edition for contributors
+
+> [!WARNING]
+> **DEVELOPMENT-LOGGING · DEVELOPMENT ONLY · LOCAL LOGGING AND TELEMETRY ENABLED**
+>
+> Skip this download unless you’re developing Bdesk or deliberately reproducing a bug. It runs the same Bdesk version with extra measurement code. It adds no everyday features, can affect timing, and writes activity records that can reveal when and how often you use Bdesk. Installing it switches your active copy until you switch back.
+>
+> **Bdesk keeps these records on your machine.** Bdesk never transmits diagnostic records. Use an unsynced local home, exclude the diagnostics folder from backups and sync, and never upload the files or paste them into an issue or chat.
+
+<details>
+<summary>How to investigate a slow Bdesk operation</summary>
+
+1. **Choose a small test.** For example, if checking desktop status feels slow, repeat the same operation with the same workload. Keep the standard package for recovery.
+2. **Switch deliberately.** Complete the idle shutdown above. From the release assets download the `DEVELOPMENT-LOGGING` archive and its matching `.sha256` file into a clean directory. The installer requires explicit consent.
+
+~~~sh
+name=bdesk-VERSION-DEVELOPMENT-LOGGING-bazzite-x86_64
+sha256sum -c "$name.tar.gz.sha256" &&
+  tar -xzf "$name.tar.gz" &&
+  bash "$name/install.sh" --accept-local-diagnostics
+~~~
+
+3. **Confirm the build.** Run `bdesk version` and `bdesk health`. Expect `diagnostics` and the development warning. Restart any MCP clients you need. If collection is degraded, records may be missing.
+4. **Reproduce and inspect locally.** For the status example, run `bdesk private status` several times. This command shows the last ten matching records on your machine.
+
+~~~sh
+jq -c 'select(.operation == "status") |
+  {trace, source, outcome, duration_us}' \
+  ~/.local/state/bdesk/diagnostics/bdesk.jsonl | tail -n 10
+~~~
+
+5. **Test a fix.** Match client and controller records by `trace`. If both are slow, investigate the controller first. If only the client is slow, look at work outside the controller. Durations are in microseconds and can overlap, so don’t add them. Repeat the same test on the same machine with your [modified packaged build](https://github.com/StavenCross/bdesk/blob/vVERSION/docs/candidates.md#local-reproduction). Switch back using **Recovery** below and confirm the improvement with the standard build.
+
+**What stays on disk.** Records include timestamps, operation categories, outcomes, timings, available sizes and counts, and CPU, memory and rendering samples. They exclude typed text, arguments, URLs, clipboard contents, screenshots and UI trees. Timing alone can reveal activity patterns.
+
+Bdesk keeps up to two 50 MiB files in `~/.local/state/bdesk/diagnostics/`. Files older than seven days expire on subsequent writes. Inactive files can remain longer. [Read the diagnostics guide](https://github.com/StavenCross/bdesk/blob/vVERSION/docs/diagnostics.md) for storage requirements and field definitions.
+
+</details>
+
+### Download checksums
+
+**SHA-256** for `bdesk-VERSION-bazzite-x86_64.tar.gz`
+
+`PRODUCTION_SHA256`
+
+**SHA-256** for `bdesk-VERSION-DEVELOPMENT-LOGGING-bazzite-x86_64.tar.gz`
+
+`DIAGNOSTICS_SHA256`
 
 ## Verification
 
-Summarize recorded checks, environments and limitations. If benchmarked, show
-the versions, actual values, units, workload and setup costs or exclusions.
-Distinguish measured results from checks readers can run themselves.
+[State what was tested on these exact archives, the platform, results and limitations. Include production exclusion, development recording, and switching back. Report only completed checks. Keep diagnostic records and derived measurements private.]
 
 ## Recovery
 
-Link the previous working release and document rollback steps or limitations.
+**To turn off development logging**, repeat the idle shutdown above. From the unpacked **standard** directory for VERSION, run `bash install.sh` without the consent flag. Confirm `bdesk version` reports `production`, run `bdesk health`, then reopen your clients.
+
+Switching back stops new collection and leaves existing files in place. To clear your history after closing all diagnostics processes, delete only `bdesk.jsonl` and `bdesk.jsonl.1` from `~/.local/state/bdesk/diagnostics/`.
+
+[Link the previous working release and explain any version-specific rollback limitations.]
 
 ## Contributors
 
-- [#123](https://github.com/StavenCross/bdesk/pull/123) Exact PR title — Thanks @author for your contribution!
+- [#NUMBER](https://github.com/StavenCross/bdesk/pull/NUMBER) Exact PR title — Thanks @author for your contribution!
 ```

@@ -10,6 +10,7 @@ fn browser_check_never_inherits_a_token_or_launches_without_enrollment() {
     let out = Command::new(env!("CARGO_BIN_EXE_bdesk"))
         .args(["browser", "check"])
         .env("HOME", empty.path())
+        .env("XDG_RUNTIME_DIR", empty.path())
         .env("PLAYWRIGHT_MCP_EXTENSION_TOKEN", "synthetic-do-not-print")
         .env(
             "DBUS_SESSION_BUS_ADDRESS",
