@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Ensure manual CI stays read only and invalid inputs never reach GitHub.
+set -euo pipefail
+workflow=.github/workflows/candidates.yml
+test -s "$workflow"
+for file in packaging/{release,verify,draft,runner,hosted}.sh; do test -s "$file"; bash -n "$file"; done
+grep -qx '  workflow_dispatch:' "$workflow"
+grep -qx '  contents: read' "$workflow"
+! grep -Eq 'push:|pull_request|schedule:|: write|secrets\.|gh release' "$workflow" || exit 1
+test "$(grep -c 'uses:' "$workflow")" = "$(grep -Ec 'uses: actions/(checkout|upload-artifact)@[a-f0-9]{40}$' "$workflow")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export PATH="$tmp:$PATH"
+printf '#!/bin/bash\ntouch "%s/called"\nexit 1\n' "$tmp" > "$tmp/gh"
+chmod +x "$tmp/gh"
+for mode in portable full; do
+    if bash packaging/verify.sh "$mode" "$tmp" production; then exit 1; fi
+done
+if bash packaging/draft.sh local "$tmp" /dev/null; then exit 1; fi
+test ! -e "$tmp/called"
+bash packaging/release.sh identity production
+if bash packaging/release.sh identity unknown; then exit 1; fi
+bash tests/draft.sh
+# Even an internally consistent manifest cannot authorize an extra archive root.
+name=$(bash packaging/release.sh identity production)
+version=$(cargo metadata --locked --offline --no-deps --format-version 1 | jq -r '.packages[0].version')
+rev=$(git rev-parse HEAD)
+mkdir -p "$tmp/$name"/{bin,licenses}
+echo notice > "$tmp/$name/licenses/INDEX"
+printf '#!/bin/bash\necho %q\n' "{\"data\":{\"packaged\":true,\"version\":\"$version\",\"revision\":\"$rev\",\"edition\":\"production\"}}" > "$tmp/$name/bin/bdesk"
+chmod +x "$tmp/$name/bin/bdesk"
+(cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)
+candidate() {
+    (cd "$tmp"; tar czf "$name.tar.gz" "$name" "$@"; sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+     jq -n --arg revision "$rev" --arg version "$version" --arg binary "$(sha256sum "$name/bin/bdesk"|cut -c1-64)" \
+      --arg archive "$(cut -c1-64 "$name.tar.gz.sha256")" \
+      '{revision:$revision,version:$version,edition:"production",binary:$binary,archive:$archive}' > "$name.json")
+}
+candidate
+bash packaging/verify.sh portable "$tmp" production
+touch "$tmp/extra"
+candidate extra
+if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
+# Legacy binaries omit the edition, but a contrary compiled identity always fails.
+sed -i 's/production/diagnostics/g' "$tmp/$name/bin/bdesk"
+(cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)
+candidate
+if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
