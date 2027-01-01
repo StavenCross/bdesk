@@ -5,6 +5,7 @@ workflow=.github/workflows/candidates.yml
 test -s "$workflow"
 # The Linux font backend needs fontconfig.pc even for the default checks.
 grep -Eq "^dnf install .* fontconfig-devel( |$)" packaging/hosted.sh
+grep -Eq "^dnf install .* dejavu-sans-fonts( |$)" packaging/hosted.sh
 for file in packaging/{release,verify,draft,runner,hosted}.sh; do test -s "$file"; bash -n "$file"; done
 grep -qx '  workflow_dispatch:' "$workflow"
 grep -qx '  contents: read' "$workflow"
