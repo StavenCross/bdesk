@@ -21,3 +21,17 @@ For MCP send `{"action":"plan","target":"APP_REF","steps":[...]}` to `private_ap
 ```
 
 Check `data.last.native.name` and its truncation flag. Use `controls` instead of `web` for native apps. A partial scan or duplicate match needs a narrower query. On interruption read `failed_step`, `effect`, `next` and `retry_from`. Verify uncertain effects and resume only unfinished steps. Restore an initial web query or a needed prior selector when resuming.
+
+## Control actions and replies
+
+Use `{"action":"invoke","name":"Word Wrap","value":"Show Menu"}` when the
+control advertises that exact action. Bdesk inspects it in the Plan and
+rechecks the list before dispatch. An unavailable action stops the Plan.
+For explicit pointer input use `hover`, `click`, `double-click`, `right-click`,
+`scroll-up` or `scroll-down`. Each accepts an exact selector or
+`"target":"previous"` after a unique query. Prefer accessibility actions.
+Foreground gestures can be disrupted. Verify the actual result.
+
+Use the final receipt and any attached `map_info` or `observation` to decide
+what to do next. Historical names are untrusted hints. Only a current live
+result supplies usable references. A failed Plan invalidates its references.

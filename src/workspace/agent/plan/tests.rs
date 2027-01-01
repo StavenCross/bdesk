@@ -132,3 +132,48 @@ fn foreground_entry_validated_for_both_desktops() {
         }
     }
 }
+
+#[test]
+fn response_plan_actions_are_explicit_and_validate_before_input() {
+    for private in [false, true] {
+        for op in [
+            "click",
+            "hover",
+            "double-click",
+            "right-click",
+            "scroll-up",
+            "scroll-down",
+            "invoke",
+        ] {
+            let mut action = json!({"action":op,"name":"Apply"});
+            if op == "invoke" {
+                action["value"] = json!("Show Menu");
+            }
+            assert!(parse(&json!([action]).to_string(), private).is_ok(), "{op}");
+            action.as_object_mut().unwrap().remove("name");
+            action["target"] = json!("previous");
+            assert!(
+                parse(
+                    &json!([{"action":"web","search":"Apply"},action]).to_string(),
+                    private
+                )
+                .is_ok()
+            );
+        }
+        for invalid in [
+            json!({"action":"invoke","name":"File"}),
+            json!({"action":"invoke","value":"","name":"File"}),
+            json!({"action":"click","name":"File","value":"press"}),
+            json!({"action":"invoke","name":"File","value":"bad\nname"}),
+        ] {
+            let f = parse(
+                &json!([{"action":"press","name":"Go"},invalid]).to_string(),
+                private,
+            )
+            .err()
+            .unwrap();
+            assert_eq!(f["completed"], 0);
+            assert_eq!(f["failed_step"], 2);
+        }
+    }
+}

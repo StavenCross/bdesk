@@ -1,0 +1,69 @@
+use super::*;
+impl ControlPage {
+    pub fn has_menu_popups(&self) -> bool {
+        !self.menus.is_empty()
+    }
+    // Empty pages still need a limit signal even when no control can carry it.
+    pub(in crate::accessibility::controls) fn finish(
+        mut controls: Vec<Control>,
+        truncated: bool,
+        more_children: bool,
+    ) -> Self {
+        if truncated {
+            for c in &mut controls {
+                c.truncated = true;
+            }
+        }
+        Self {
+            menus: vec![],
+            controls,
+            counts: [0; 5],
+            more_children,
+            next_child: None,
+            truncated,
+        }
+    }
+}
+
+// Only labels cross this boundary. Hidden nodes can never become references.
+impl Desktop {
+    pub fn menu_labels(&self, page: &ControlPage) -> Vec<(String, &'static str, String)> {
+        let mut labels = Vec::new();
+        let until = std::time::Instant::now() + Duration::from_millis(150);
+        for (popup, heading) in &page.menus {
+            if std::time::Instant::now() >= until || page.controls.len() + labels.len() >= 250 {
+                break;
+            }
+            let Ok((rows, _)) = bounded(self, popup, 64) else {
+                continue;
+            };
+            for row in rows {
+                if std::time::Instant::now() >= until || page.controls.len() + labels.len() >= 250 {
+                    return labels;
+                }
+                if row.0 == popup.0
+                    && let Ok(proxy) = self.interface(&row, API)
+                    && let Ok(r @ (33 | 35)) = role(&proxy)
+                    && let Some(kind) = kind(r)
+                    && let Ok(name) = self.control_name(&row, kind)
+                    && !name.is_empty()
+                {
+                    labels.push((heading.clone(), kind, name));
+                }
+            }
+        }
+        labels
+    }
+}
+
+pub(super) fn linked(found: &[Control], parent: Option<&Object>, heading: &str) -> bool {
+    found.iter().any(|c| {
+        parent == Some(&c.object)
+            && ancestry::direct_menu(
+                c.role_id(),
+                c.map_parent.as_ref().map(|p| p.0),
+                &c.name,
+                heading,
+            )
+    })
+}

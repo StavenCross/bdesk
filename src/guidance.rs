@@ -127,7 +127,7 @@ pub fn explain(mut answer: Value, words: &[&str]) -> Value {
     {
         (
             "agent",
-            "No press action was available. Observe controls again. To click the control, use click with the new reference and inspect the result.",
+            "No press action was available. Inspect advertised actions for invoke or explicitly click a fresh control. Verify the result.",
             "blocked",
         )
     } else if code == "pairing_missing" {

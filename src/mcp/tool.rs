@@ -38,7 +38,7 @@ impl Tool {
         }
         if self.app() {
             fields["text"] = json!({"type":"string","description":"For keys (printable US ASCII) or paste (replaces clipboard and sends Ctrl+V once). Focus target first, inspect after dispatch."});
-            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"For embedded documents start with action web. All steps then use web controls. Queries web/controls/wait allow compact and case-insensitive search instead of name. For name_truncated use a unique search then inspect with target previous. Other actions include press, focus, read, inspect, expand, collapse, choose, type/append/insert (text), focused keys/paste (text without selector, paste replaces clipboard), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique web/controls/wait. Optional check {role,name} waits for one visible match after input. Only final result returned. On failure follow data.next and retry_from."});
+            fields["steps"] = json!({"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["action"]},"description":"For embedded documents start with action web. All steps then use web controls. Queries web/controls/wait allow compact and case-insensitive search instead of name. For name_truncated use a unique search then inspect with target previous. Other actions include press, invoke (exact advertised name in value), hover, click, double-click, right-click, scroll-up, scroll-down, focus, read, inspect, expand, collapse, choose, type/append/insert (text), focused keys/paste (text without selector, paste replaces clipboard), or private shortcut (keys). Select by exact role and/or name, or target previous after a unique web/controls/wait. Optional check {role,name} waits for one visible match after input. Only final result returned. On failure follow data.next and retry_from."});
             fields["compact"] = json!({"type":"boolean"});
             for key in ["role", "name", "range", "value", "offset", "path", "search"] {
                 fields[key] = json!({"type":"string","minLength":1});
@@ -251,6 +251,18 @@ fn app_tools_teach_batching_without_a_new_tool() {
             "string"
         );
         assert!(schema["description"].as_str().unwrap().contains("plan"));
-        assert_eq!(schema["inputSchema"]["properties"]["steps"]["maxItems"], 12);
+        let steps = &schema["inputSchema"]["properties"]["steps"];
+        assert_eq!(steps["maxItems"], 12);
+        for op in [
+            "invoke",
+            "hover",
+            "click",
+            "double-click",
+            "right-click",
+            "scroll-up",
+            "scroll-down",
+        ] {
+            assert!(steps["description"].as_str().unwrap().contains(op));
+        }
     }
 }

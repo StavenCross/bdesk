@@ -6,6 +6,7 @@ pub(super) fn web_document(role: u32, toolkit: &str) -> bool {
     role == 95 || (role == 82 && toolkit.eq_ignore_ascii_case("gecko"))
 }
 pub struct ControlPage {
+    menus: Vec<(Object, String)>,
     pub controls: Vec<Control>,
     pub counts: [usize; 5],
     pub more_children: bool,
@@ -67,6 +68,7 @@ impl Desktop {
         let mut bridge = None;
         let start = Some((0u32, std::sync::Arc::new(Vec::new())));
         let mut todo = VecDeque::from([(window.clone(), None, false, false, true, start)]);
+        let mut menus = Vec::new();
         let mut found: Vec<Control> = Vec::new();
         let mut truncated = false;
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
@@ -103,6 +105,18 @@ impl Desktop {
             let (state, mixed) = observed_flags(&element)?;
             if state & VISIBLE != VISIBLE {
                 counts[2] += 1;
+                if !web
+                    && path.is_none()
+                    && child_start == 0
+                    && r == 41
+                    && menus.len() < 20
+                    && let Some((33 | 35, trail)) = &map_parent
+                    && let [heading] = trail.as_slice()
+                    && page::linked(&found, parent.as_ref(), heading)
+                {
+                    menus.push((node.clone(), heading.clone()));
+                    continue;
+                }
                 // Flutter embeds its semantics in one panel below a stateless
                 // GTK3 filler. Only enqueue that panel for normal visibility checks.
                 if !web
@@ -265,6 +279,7 @@ impl Desktop {
         }
         let mut page = ControlPage::finish(found, truncated, more_children);
         page.counts = counts;
+        page.menus = menus;
         // A slow provider can exhaust the read budget in the middle of a slice.
         if listing && (more_children || truncated) {
             if index <= child_start {
@@ -278,20 +293,4 @@ impl Desktop {
     }
 }
 
-impl ControlPage {
-    // Empty pages still need a limit signal even when no control can carry it.
-    pub(super) fn finish(mut controls: Vec<Control>, truncated: bool, more_children: bool) -> Self {
-        if truncated {
-            for c in &mut controls {
-                c.truncated = true;
-            }
-        }
-        Self {
-            controls,
-            counts: [0; 5],
-            more_children,
-            next_child: None,
-            truncated,
-        }
-    }
-}
+mod page;
