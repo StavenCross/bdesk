@@ -84,7 +84,7 @@ impl Panel {
         }
         if crate::health::revision_mismatch(
             &self.current["service_revision"],
-            bdesk::package::REVISION,
+            bdesk::package::service_revision(),
         ) {
             return match owner {
                 Some("stopped") => "Stopped · mismatch",
@@ -136,8 +136,8 @@ fn status_does_not_acknowledge_an_operator_request() {
         .unwrap();
     assert_eq!(panel.status(), "Stopped · mismatch");
     let mut current = foreign("paused");
-    current["data"]["service_revision"] = serde_json::json!(bdesk::package::REVISION);
-    if !bdesk::package::PACKAGED || bdesk::package::REVISION.is_some() {
+    current["data"]["service_revision"] = serde_json::json!(bdesk::package::service_revision());
+    if !bdesk::package::PACKAGED || bdesk::package::service_revision().is_some() {
         send.send((Instant::now(), false, current.clone())).unwrap();
         assert_eq!(panel.status(), "Available");
         current["data"]["loss"] = "disconnect".into();

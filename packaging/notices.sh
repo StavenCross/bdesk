@@ -5,9 +5,9 @@ out=${1:?destination}
 mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-cargo tree --offline --locked --features packaged --edges normal --prefix none --format '{p}' |
+cargo tree --offline --locked --no-default-features --features "${2:-packaged}" --edges normal --prefix none --format '{p}' |
     awk '{print $1,$2}' |sort -u > "$tmp/names"
-cargo metadata --offline --locked --features packaged --format-version=1 --filter-platform x86_64-unknown-linux-gnu |
+cargo metadata --offline --locked --no-default-features --features "${2:-packaged}" --format-version=1 --filter-platform x86_64-unknown-linux-gnu |
     jq -r '.packages[]|[.name, .version, .license, .manifest_path]|@tsv' >"$tmp/list"
 while IFS=$'\t' read -r name ver license manifest; do
     grep -qxF "$name v$ver" "$tmp/names" || continue

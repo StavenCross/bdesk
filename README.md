@@ -108,7 +108,8 @@ Browse [good first issues](https://github.com/StavenCross/bdesk/labels/good%20fi
 
 ## Privacy
 
-**Your work is between you and your agent. You can leave us out of it.** Bdesk runs locally, with no Bdesk account and no telemetry. We don’t receive or store your screenshots, keystrokes, files or browsing activity. Your agent provider and the services you use have their own data practices.
+**Your work is between you and your agent. You can leave us out of it.** The standard production edition runs locally, with no Bdesk account and no telemetry. We don’t receive or store your screenshots, keystrokes, files or browsing activity. Your agent provider and the services you use have their own data practices.
+The separate [development edition](docs/diagnostics.md) records local performance and error data after explicit installation. Bdesk never sends these records anywhere.
 
 The Agent Desktop separates windows and keyboard focus. **It shares your Linux account and files.** Only connect agents you trust. Clipboard text can move between desktops, and a paired browser can use signed-in accounts. Stopping desktop input doesn’t disconnect browser control. Read [Security](SECURITY.md) before pairing.
 

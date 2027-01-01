@@ -5,6 +5,8 @@ use std::net::Shutdown;
 fn request(name: &str) -> (UnixStream, UnixStream) {
     let (mut client, service) = UnixStream::pair().unwrap();
     let r = Request {
+        #[cfg(feature = "diagnostics")]
+        trace: None,
         session: Some(Session::new("codex", "Fixture", name).unwrap()),
         proof: String::new(),
         op: "checkout".into(),
@@ -65,6 +67,8 @@ fn lost_checkout_edit_reply_keeps_unsaved_draft() {
     let file = dir.path().join("draft.txt");
     let mut server = Server::default();
     let mut cmd = Request {
+        #[cfg(feature = "diagnostics")]
+        trace: None,
         session: Some(Session::new("codex", "Fixture", "edit").unwrap()),
         proof: String::new(),
         op: "checkout".into(),
@@ -145,6 +149,8 @@ fn plan_after_handback_reports_change_before_input() {
     let dir = tempfile::tempdir().unwrap();
     let mut server = Server::default();
     let mut cmd = Request {
+        #[cfg(feature = "diagnostics")]
+        trace: None,
         session: Some(Session::new("codex", "Fixture", "plan").unwrap()),
         proof: String::new(),
         op: "checkout".into(),
@@ -178,6 +184,8 @@ fn lost_interrupted_plan_releases_only_its_checkout() {
     let dir = tempfile::tempdir().unwrap();
     let mut server = Server::default();
     let mut cmd = Request {
+        #[cfg(feature = "diagnostics")]
+        trace: None,
         session: Some(Session::new("codex", "Fixture", "partial").unwrap()),
         proof: String::new(),
         op: "checkout".into(),

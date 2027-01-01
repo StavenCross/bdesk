@@ -28,7 +28,7 @@ case "$*" in
     *matching-refs*) if [[ $scenario == tag ]]; then echo refs/tags/v1.2.3; fi ;;
     *releases*) if [[ $scenario == draft ]]; then echo v1.2.3; fi ;;
     'release create '*) [[ " $* " == *" --draft "* ]]; touch "$fixture/written" ;;
-    'release view '*) echo "{\"isDraft\":true,\"targetCommitish\":\"$(git rev-parse HEAD)\",\"assets\":[1,2]}" ;;
+    'release view '*) echo "{\"isDraft\":true,\"targetCommitish\":\"$(git rev-parse HEAD)\",\"assets\":[1,2,3,4]}" ;;
     'release download '*) mkdir "${!#}"; cp "$fixture/input/"*.tar.gz* "${!#}/"
        if [[ $scenario == changed ]]; then echo bad >> "${!#}/bdesk-1.2.3-bazzite-x86_64.tar.gz"; fi ;;
     *) exit 2 ;;
@@ -37,6 +37,7 @@ SH
 chmod +x "$fixture/bin/"*
 { echo 'Bdesk 1.2.3 · Example'; grep '^## ' docs/release.md | tail -7; } > "$fixture/notes"
 touch "$fixture/input/bdesk-1.2.3-bazzite-x86_64".{tar.gz,tar.gz.sha256,json} "$fixture/input/bdesk-other.json"
+touch "$fixture/input/bdesk-1.2.3-DEVELOPMENT-LOGGING-bazzite-x86_64".{tar.gz,tar.gz.sha256,json}
 export scenario=wrong
 if bash packaging/draft.sh 1 "$fixture/notes"; then exit 1; fi
 for scenario in failed draft tag changed valid; do

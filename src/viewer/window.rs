@@ -88,7 +88,13 @@ impl Window {
         )?
         .check()?;
         x.create_gc(gc, id, &CreateGCAux::new())?;
-        let title = if mini { "Bdesk Preview" } else { "Bdesk" };
+        let title = if cfg!(feature = "diagnostics") {
+            bdesk::package::LABEL
+        } else if mini {
+            "Bdesk Preview"
+        } else {
+            "Bdesk"
+        };
         x.change_property8(
             PropMode::REPLACE,
             id,

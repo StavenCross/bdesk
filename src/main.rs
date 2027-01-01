@@ -1,4 +1,6 @@
 mod browser;
+#[cfg(feature = "diagnostics")]
+mod diagnostics;
 mod guidance;
 mod guide;
 mod health;
@@ -76,6 +78,8 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         };
     }
+    #[cfg(feature = "diagnostics")]
+    let started = diagnostics::begin(None);
     let result = match words.as_slice() {
         ["map", rest @ ..] => map::cli(rest),
         ["guide", rest @ ..] => guide::cli(rest),
@@ -87,7 +91,7 @@ fn main() -> ExitCode {
         ["personal", "plugin", rest @ ..] => plugin::cli(rest, Some("human")),
         ["health"] => Ok(health::report()),
         ["version"] => Ok(
-            json!({"version":env!("CARGO_PKG_VERSION"),"packaged":bdesk::package::PACKAGED,"revision":option_env!("BDESK_REVISION")}),
+            json!({"edition":bdesk::package::EDITION,"title":bdesk::package::LABEL,"version":env!("CARGO_PKG_VERSION"),"packaged":bdesk::package::PACKAGED,"revision":option_env!("BDESK_REVISION")}),
         ),
         ["view"] => viewer::run("full"),
         ["view", mode @ ("toggle" | "preview")] => viewer::run(mode),
@@ -157,6 +161,15 @@ bdesk private click WINDOW_REF X,Y | drag WINDOW_REF X,Y:X,Y    Inside the obser
         _ => Err(("refused", "invalid_command")),
     };
     let answer = guidance::explain(envelope(result), &words);
+    #[cfg(feature = "diagnostics")]
+    if words != ["version"] {
+        let (desktop, op) = match words.as_slice() {
+            [d, "app", op, ..] | [d @ ("private" | "personal"), op, ..] => (*d, *op),
+            [op, ..] => ("", *op),
+            _ => ("", ""),
+        };
+        diagnostics::record("cli", diagnostics::desktop(desktop), op, started, &answer);
+    }
     use std::io::Write;
     let mut output = std::io::stdout().lock();
     if writeln!(output, "{answer}").is_err() || output.flush().is_err() {

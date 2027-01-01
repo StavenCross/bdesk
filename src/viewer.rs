@@ -269,6 +269,8 @@ fn show(src: &mut Client, mode: &str, mut owner: Option<Activation>) -> Any<()> 
             } else {
                 33
             };
+            #[cfg(feature = "diagnostics")]
+            crate::diagnostics::sample("viewer", Some((start, ms)));
             thread::sleep(Duration::from_millis(ms).saturating_sub(start.elapsed()));
         }
     }

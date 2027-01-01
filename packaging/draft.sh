@@ -5,7 +5,7 @@ umask 077
 source_id=${1:?run ID or local}
 input=${2:?candidate directory for local or notes file for hosted}
 repo=StavenCross/bdesk
-editions=(production)
+editions=(production diagnostics)
 rev=$(git rev-parse HEAD)
 version=$(cargo metadata --offline --locked --no-deps --format-version 1 | jq -er '.packages[0].version')
 tag=v$version

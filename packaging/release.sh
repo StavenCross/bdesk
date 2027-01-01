@@ -14,7 +14,8 @@ if [[ $1 == extension ]]; then
     exit
 fi
 case ${2:?edition} in
-    production) name=bdesk-$version-bazzite-x86_64; features=packaged ;;
+    production) name=bdesk-$version-bazzite-x86_64; features=packaged; suffix= ;;
+    diagnostics) name=bdesk-$version-DEVELOPMENT-LOGGING-bazzite-x86_64; features=packaged,diagnostics; suffix=-diagnostics ;;
     *) exit 2 ;;
 esac
 if [[ $1 == identity ]]; then echo "$name"; exit; fi
@@ -28,8 +29,8 @@ RUSTFLAGS="--remap-path-prefix=$PWD=/src --remap-path-prefix=$HOME=/build --rema
 unset CARGO_TARGET_DIR
 cargo build --release --locked --offline --no-default-features --features "$features"
 binary=$(sha256sum target/release/bdesk | cut -d' ' -f1)
-cargo run --release --example stage --offline --locked -- "$cache/rpms" "$work"
-bash packaging/archive.sh "$work/$version-${revision:0:12}" "$work"
+cargo run --release --example stage --no-default-features --features "$features" --offline --locked -- "$cache/rpms" "$work"
+bash packaging/archive.sh "$work/$version-${revision:0:12}$suffix" "$work"
 archive=$(sha256sum "$work/$name.tar.gz" | cut -d' ' -f1)
 jq -n --arg revision "$revision" --arg version "$version" --arg edition "$2" \
     --arg binary "$binary" --arg archive "$archive" \

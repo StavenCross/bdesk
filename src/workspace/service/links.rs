@@ -46,6 +46,8 @@ pub(crate) fn open_web(url: &str) -> Result<()> {
         .set_read_timeout(Some(Duration::from_secs(20)))
         .map_err(|_| IO)?;
     let request = Request {
+        #[cfg(feature = "diagnostics")]
+        trace: None,
         session: None,
         proof: sent.to_string(),
         op: "open-web".into(),

@@ -37,7 +37,14 @@ fn activity_preview_preserves_focus() {
                     .get_property(false, *id, AtomEnum::WM_NAME, AtomEnum::STRING, 0, 40)
                     .unwrap()
                     .reply()
-                    .is_ok_and(|r| r.value == b"Bdesk Preview")
+                    .is_ok_and(|r| {
+                        r.value
+                            == if cfg!(feature = "diagnostics") {
+                                bdesk::package::LABEL.as_bytes()
+                            } else {
+                                b"Bdesk Preview"
+                            }
+                    })
             })
     };
     let first = wait(find_preview, "preview").unwrap();

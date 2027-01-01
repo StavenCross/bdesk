@@ -81,3 +81,5 @@ ship alongside other changes in a later release.
 See the [local release checklist and notes template](docs/release.md) when preparing a release. Read the [code of conduct](CODE_OF_CONDUCT.md) before participating.
 
 Use [manual candidate checks](docs/candidates.md) for release builds. Changes to packaging and production exclusion require independent review.
+
+Keep [diagnostic instrumentation](docs/diagnostics.md) behind Rust conditional compilation, including timing and argument construction. Never enable it by default or through the packaged feature. Changes to these boundaries, dependency choices and edition switching require independent review. Treat any production inclusion as a critical release blocker.

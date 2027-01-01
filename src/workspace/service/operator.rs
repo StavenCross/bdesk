@@ -13,7 +13,7 @@ pub(in crate::workspace) fn operator_request(stream: &mut UnixStream, seat: &Sea
         _ => Err(MISMATCH),
     };
     let response = crate::reply(result.map(|mut data| {
-        data["service_revision"] = json!(REVISION);
+        data["service_revision"] = json!(bdesk::package::service_revision());
         data
     }));
     writeln!(stream, "{response}").map_err(|_| LOST)

@@ -7,10 +7,7 @@ pub(super) use checkout::publish_ticket;
 #[cfg(test)]
 mod disconnect;
 use super::{agent::DesktopState, backend::Backend, seat::Seat};
-use bdesk::{
-    checkout::Session,
-    package::{REVISION, endpoint},
-};
+use bdesk::{checkout::Session, package::endpoint};
 const MISMATCH: (&str, &str) = ("refused", "service_revision_mismatch");
 pub use super::backend::Target;
 use rustix::{net::sockopt::socket_peercred, process::getuid};
@@ -36,6 +33,9 @@ type Result<T> = super::Result<T>;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
+    #[cfg(feature = "diagnostics")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trace: Option<u64>,
     session: Option<Session>,
     proof: String,
     op: String,
@@ -202,7 +202,11 @@ impl Server {
         if r.op == "open-web" {
             return self.respond_link(&r, stream);
         }
+        #[cfg(feature = "diagnostics")]
+        let started = crate::diagnostics::begin(r.trace);
         let response = crate::reply(self.handle_live(&mut r, || caller_present(&stream)));
+        #[cfg(feature = "diagnostics")]
+        crate::diagnostics::controller(self.target, &r.op, started, &response);
         if writeln!(stream, "{response}").is_err() {
             if r.op == "browser" && r.arg == "call" {
                 crate::browser::task::discard_artifact(&response);

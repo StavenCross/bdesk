@@ -1,5 +1,5 @@
-# Run the two offline configurations. Never package, install or publish.
-check: default-check packaged-check
+# Run the offline configurations. Never package, install or publish.
+check: default-check packaged-check diagnostics-check
     bash tests/release.sh
 
 # Verify the development configuration.
@@ -12,6 +12,10 @@ default-check:
 packaged-check:
     cargo clippy --locked --offline --all-targets --features packaged -- -D warnings
     cargo test --locked --offline --quiet --features packaged
+
+diagnostics-check:
+    cargo clippy --locked --offline --all-targets --features packaged,diagnostics -- -D warnings
+    cargo test --locked --offline --quiet --features packaged,diagnostics
 
 extension-check:
     bash packaging/release.sh extension

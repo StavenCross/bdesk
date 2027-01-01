@@ -218,7 +218,20 @@ impl Client {
         if let Some(check) = &self.guard {
             check()?;
         }
-        let reply = self.request("tools/call", json!({"name":name,"arguments":arguments}))?;
+        #[cfg(feature = "diagnostics")]
+        let start = Instant::now();
+        let result = self.request("tools/call", json!({"name":name,"arguments":arguments}));
+        #[cfg(feature = "diagnostics")]
+        crate::diagnostics::record(
+            "browser",
+            "none",
+            name,
+            start,
+            result
+                .as_ref()
+                .unwrap_or(&json!({"status":"unknown","code":"connection_lost"})),
+        );
+        let reply = result?;
         self.check_after_dispatch()?;
         // Playwright can silently select another tab after the user closes
         // the current one. Its closure event is delivered only once.

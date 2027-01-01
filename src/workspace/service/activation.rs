@@ -45,7 +45,7 @@ pub(crate) fn connect(target: Target, op: &str, path: &Path) -> Result<UnixStrea
         && !matches!(connection, Some(Ok(_)))
         && let Ok(status) = super::invoke(target, &["status"], String::new())
         && status["status"] == "verified"
-        && status["data"]["service_revision"].as_str() != bdesk::package::REVISION
+        && status["data"]["service_revision"].as_str() != bdesk::package::service_revision()
     {
         return Err(super::MISMATCH);
     }

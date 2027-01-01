@@ -10,6 +10,16 @@ for tool in sha256sum jq flock diff; do command -v "$tool" >/dev/null || fail "M
 sha256sum --quiet --strict -c SHA256SUMS || fail "Extract a fresh verified release."
 version=$(bin/bdesk version | jq -er '.data | select(.packaged) | .version+"-"+.revision[0:12]')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{12}$ ]] || fail "Invalid package identity."
+edition=$(bin/bdesk version | jq -er .data.edition)
+case "$edition" in
+    diagnostics)
+        echo 'DEVELOPMENT ONLY — LOGGING AND LOCAL TELEMETRY ENABLED' >&2
+        echo 'Local files only in ~/.local/state/bdesk/diagnostics. No transmission. Up to 100 MiB, seven days during use.' >&2
+        [[ $# == 1 && $1 == --accept-local-diagnostics ]] || fail "Review storage and run with --accept-local-diagnostics to select this edition."
+        version+=-diagnostics ;;
+    production) [[ $# == 0 ]] || fail "Unexpected production installer argument." ;;
+    *) fail "Unknown edition." ;;
+esac
 bin/node --version >/dev/null
 libraries=$(ldd native/usr/bin/Xvfb)
 if grep -q 'not found' <<<"$libraries"; then

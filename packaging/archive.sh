@@ -7,7 +7,11 @@ out=$(realpath "${2:?existing output directory}")
 rev=$(git rev-parse HEAD)
 id=$("$stage/bin/bdesk" version | jq -er --arg rev "$rev" '.data | select(.packaged and .revision==$rev) | .version')
 [[ -z $(git status --porcelain) ]] || { echo 'Use a clean release checkout.'; exit 1; }
-name=bdesk-$id-bazzite-x86_64
+edition=$("$stage/bin/bdesk" version | jq -er .data.edition)
+name=$(bash packaging/release.sh identity "$edition")
+[[ $name == "bdesk-$id-"* ]]
+features=packaged
+if [[ $edition == diagnostics ]]; then features+=,diagnostics; fi
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 dir=$temp/$name
@@ -17,7 +21,7 @@ mkdir -p "$dir/sources" "$dir/extension/upstream"
 cp packaging/install.sh SECURITY.md "$dir/"
 cp extension/upstream/{NOTICE,LICENSE} "$dir/extension/upstream/"
 magick assets/bdesk.png -strip -resize 256x256 "$dir/icon-256.png"
-bash packaging/notices.sh "$dir/licenses"
+bash packaging/notices.sh "$dir/licenses" "$features"
 while read -r hash path; do
     file=$dir/sources/${path##*/}
     curl --proto '=https' --retry 2 -fsSL "https://kojipkgs.fedoraproject.org/packages/$path" -o "$file"
