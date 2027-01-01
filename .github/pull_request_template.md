@@ -1,3 +1,4 @@
+<!-- Title: Start with a verb and describe the effect in sentence case. See CONTRIBUTING.md#pull-requests. -->
 <!-- See CONTRIBUTING.md. Remove prompts that don't apply. Small fixes can go straight to a PR. -->
 
 ## What and why

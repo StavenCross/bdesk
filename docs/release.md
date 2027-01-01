@@ -15,6 +15,23 @@ Use this checklist for an approved release from a clean checkout on the [build p
 - [ ] Exercise the changed behavior on the packaged build. Check takeover and handback for desktop changes. Use a synthetic profile for browser checks. Verify upgrade and rollback instructions against the last working package.
 - [ ] Confirm the archive name, SHA-256 file, executable version and commit agree. Keep test records and the previous working package locally.
 
+## Release consistency check
+
+Run these checks on the draft and confirm the published result after release.
+
+- [ ] Use `Bdesk MAJOR.MINOR.PATCH · Short summary` for the title. Keep the
+  `v` prefix on the Git tag only. Retain any prerelease suffix in both.
+- [ ] Match the tag to the tested commit. For binaries, compare the version in
+  `Cargo.toml`, `bdesk version`, the README download commands, the build guide
+  and the archive name. Check the installation links at the tagged revision.
+- [ ] Check all seven headings against the template below. Compare the PR credits
+  with the changes since the previous published tag, including squash and rebase
+  merges. Verify each linked PR, current title and author on GitHub.
+- [ ] For each binary archive, compare the filename and full output of
+  `sha256sum ARCHIVE` with the attached `.sha256` file and the notes.
+  For a docs-only release verify the linked installer and label its checksum
+  with its actual version. For source only, state that no installer was published.
+
 ## Publish and check
 
 - [ ] Prepare a draft using the template below. Check the proposed tag target against the tested commit. Attach the archive and checksum together for binary releases.
@@ -28,9 +45,7 @@ For a small release, say when a category has no changes. Keep installation warni
 known limitations and recovery steps visible. Include benchmark results only when
 measurements are available.
 
-Compare the previous published tag with the release commit. Check merged pull requests
-against that range, including squash and rebase merges. Verify each title and author
-on GitHub. Replace the example with one line per included PR, even for repeat authors.
+Replace the example with one line per included PR, even for repeat authors.
 If there were no PRs, say so.
 
 ```markdown
@@ -51,6 +66,10 @@ Highlight the main improvements and give a practical example when useful.
 Link the versioned instructions and name the platform and installer version.
 Point to the archive and checksum or the existing installer for a docs-only release.
 Explain changes to permissions, browser pairing or data handling.
+
+**SHA-256** for `<exact installer archive filename>`
+
+`<64 lowercase hexadecimal characters from sha256sum>`
 
 ## Verification
 
