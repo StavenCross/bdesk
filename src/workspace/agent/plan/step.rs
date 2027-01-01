@@ -159,6 +159,10 @@ pub(super) fn parse_rows(rows: Vec<Value>, private: bool) -> std::result::Result
         .enumerate()
         .map(|(i, row)| {
             let fail = |code| invalid(Some(i + 1), code);
+            // Serde also accepts positional struct arrays. Require named actions.
+            if !row.is_object() || row["check"].is_array() {
+                return Err(fail("invalid_step"));
+            }
             let step: Step = serde_json::from_value(row).map_err(|_| fail("invalid_step"))?;
             if i != 0 && step.action == "web" {
                 return Err(fail("web_first"));

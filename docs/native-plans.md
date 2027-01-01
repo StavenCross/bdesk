@@ -73,6 +73,8 @@ finished Plans. When still authorized, their results are included.
 `failed_plan` and `failed_step` count from one. Step counts, effects and
 `retry_from` refer to the interrupted Plan only. Verify any uncertain effect
 and submit only unfinished work. Never replay the entire batch after a lost reply.
+If control changes after all Plans ran, `stage: delivery` reports the count
+without returning observations. Verify the effects before any further input.
 
 ## Embedded apps and shortened text
 

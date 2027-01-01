@@ -205,3 +205,21 @@ fn batch_validates_all_plans_before_input() {
     );
     assert!(!valid_guide_plan(&full.to_string()));
 }
+
+#[test]
+fn malformed_plan_keeps_its_index() {
+    let result = batch::parse_batch(r#"{"plans":[[{"action":"controls"}],null]}"#, true)
+        .err()
+        .unwrap();
+    assert_eq!(result["failed_plan"], 2);
+    assert!(result["failed_step"].is_null());
+}
+
+#[test]
+fn positional_arrays_cannot_supply_an_input_step() {
+    let positional = json!([
+        "type", "entry", null, null, null, null, "changed", null, null, null
+    ]);
+    let body = json!({"plans":[[positional]]});
+    assert!(batch::parse_batch(&body.to_string(), true).is_err());
+}

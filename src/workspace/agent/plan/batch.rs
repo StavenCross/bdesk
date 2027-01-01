@@ -4,7 +4,7 @@ use super::*;
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Batch {
-    plans: Vec<Vec<Value>>,
+    plans: Vec<Value>,
 }
 
 pub(super) fn parse_batch(body: &str, private: bool) -> std::result::Result<Vec<Vec<Step>>, Value> {
@@ -18,12 +18,14 @@ pub(super) fn parse_batch(body: &str, private: bool) -> std::result::Result<Vec<
         .into_iter()
         .enumerate()
         .map(|(i, rows)| {
-            step::parse_rows(rows, private).map_err(|mut error| {
-                error["failed_plan"] = json!(i + 1);
-                error["completed_plans"] = json!(0);
-                error["results"] = json!([]);
-                error
-            })
+            step::parse_rows(serde_json::from_value(rows).unwrap_or_default(), private).map_err(
+                |mut error| {
+                    error["failed_plan"] = json!(i + 1);
+                    error["completed_plans"] = json!(0);
+                    error["results"] = json!([]);
+                    error
+                },
+            )
         })
         .collect()
 }
@@ -122,9 +124,11 @@ impl DesktopState {
                     if batch {
                         failure["completed_plans"] = json!(results.len());
                         failure["failed_plan"] = json!(results.len() + 1);
-                        if apps::authorized(seat, who, proof, &live).is_ok() {
-                            failure["results"] = Value::Array(results);
-                        }
+                        return Ok(deliver(
+                            failure,
+                            results,
+                            apps::authorized(seat, who, proof, &live),
+                        ));
                     }
                     return Ok(failure);
                 }
@@ -155,9 +159,57 @@ impl DesktopState {
             receipt["observation"] = view;
         }
         if batch {
-            apps::authorized(seat, who, proof, &live)?;
-            receipt["results"] = Value::Array(results);
+            return Ok(deliver(
+                receipt,
+                results,
+                apps::authorized(seat, who, proof, &live),
+            ));
         }
         Ok(receipt)
     }
+}
+
+// A late takeover must withhold observations without implying that no input ran.
+fn deliver(mut receipt: Value, results: Vec<Value>, authority: Result<()>) -> Value {
+    if let Err((_, code)) = authority {
+        if receipt["status"] == "interrupted" {
+            if let Some(data) = receipt.as_object_mut() {
+                data.remove("map_info");
+                data.remove("observation");
+            }
+            return receipt;
+        }
+        return json!({"status":"interrupted","reason":code,"stage":"delivery",
+            "completed_plans":results.len(),"failed_step":null,"failed_plan":null,
+            "retry_from":null,"next":"All Plans ran. Verify their effects before further input. Do not replay."});
+    }
+    receipt["results"] = Value::Array(results);
+    receipt
+}
+
+#[test]
+fn late_stop_preserves_progress_without_returning_contents() {
+    let receipt = json!({"status":"completed","completed_plans":2,"map_info":"private","observation":"private"});
+    let results = vec![json!({"text":"private"}), json!({"checked":true})];
+    let value = crate::reply(Ok(deliver(receipt, results, Err(("refused", "handoff")))));
+    assert_eq!(value["status"], "interrupted");
+    assert_eq!(value["data"]["completed_plans"], 2);
+    assert_eq!(value["data"]["stage"], "delivery");
+    assert!(value["data"]["retry_from"].is_null());
+    assert!(value["data"]["failed_step"].is_null());
+    assert!(!value.to_string().contains("private"));
+}
+
+#[test]
+fn lost_authority_keeps_partial_failure_but_withholds_observations() {
+    let receipt = json!({"status":"interrupted","failed_plan":2,"completed_plans":1,
+        "effect":"possible","map_info":"private","observation":"private"});
+    let withheld = deliver(
+        receipt,
+        vec![json!({"text":"private"})],
+        Err(("refused", "stopped")),
+    );
+    assert_eq!(withheld["effect"], "possible");
+    assert_eq!(withheld["completed_plans"], 1);
+    assert!(!withheld.to_string().contains("private"));
 }
