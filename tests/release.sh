@@ -6,14 +6,16 @@ workflow=.github/workflows/candidates.yml
 pr=.github/workflows/pr-checks.yml
 grep -qx "          fetch-depth: 2" "$pr"
 grep -q "python3 -B .github/ci/route.py" "$pr"
-test "$(grep -Ec 'uses: actions/cache@[a-f0-9]{40}$' "$pr")" = 2
+# A required check must always report and fail closed on any missing route.
+! grep -Eq 'paths(-ignore)?:|continue-on-error:' "$pr" || exit 1
+grep -A1 -Fx '      - run: bash packaging/hosted.sh check' "$pr" |
+    grep -Fx "        if: steps.route.outputs.path != 'docs'" >/dev/null
 test -s "$pr"
 grep -qx '  pull_request:' "$pr"
 grep -qx '  contents: read' "$pr"
 grep -qx '    name: Bdesk PR checks' "$pr"
 grep -qx '          persist-credentials: false' "$pr"
 grep -Eq '^      - uses: actions/checkout@[a-f0-9]{40}$' "$pr"
-grep -qx '      - run: bash packaging/hosted.sh check' "$pr"
 ! grep -Eq 'pull_request_target|: write|secrets\.|prepare|upload-artifact|^ +ref:' "$pr" || exit 1
 test -s "$workflow"
 # The default suite needs the font backend, a supported typeface and both host tools.
