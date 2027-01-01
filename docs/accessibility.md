@@ -1,12 +1,33 @@
 # Explore Linux accessibility
 
-Bdesk uses the application's live AT-SPI provider. Existing controls queries
+Bdesk uses the application's live AT-SPI provider. Native control queries
 give a filtered list. When a widget is missing or unfamiliar, browse one
 level at a time in the checked-out desktop. Use an app reference on the
 Agent Desktop and a window reference on the Human Desktop.
 
+## Quick start
+
+**CLI** · Replace `TARGET` with the live app reference.
+
 ```sh
 bdesk private app tree TARGET
+```
+
+**MCP** · `private_app`
+
+```json
+{"action":"tree","target":"TARGET"}
+```
+
+Look for a row with the expected role and name. Use its path to explore
+children. Use its reference to inspect the control itself.
+
+## Inspect and invoke an action
+
+Run one command at a time. Substitute the path, references and action name
+from your own replies.
+
+```sh
 bdesk private app tree TARGET --path 0/1
 bdesk private app inspect REF
 bdesk private app invoke FRESH_REF 'Action name'
@@ -26,15 +47,18 @@ for more actions. References are single use. Invocation requests the native
 operation once. Observe the effect before continuing. Relationships are
 reported only for peers on the same visible page.
 
-The private_app and personal_app MCP tools use the same action names. Use
+The `private_app` and `personal_app` MCP tools use the same action names. Use
 path and offset as strings and value for the native action name.
-Use diagnose or diagnose-web for aggregate traversal counts. Unmapped
+
+## Troubleshooting
+
+Use `diagnose` or `diagnose-web` for aggregate traversal counts. Unmapped
 includes layout containers. An empty scan does not establish that an
 application requires vision.
 
 ## Smaller replies
 
-Use `--compact` immediately after TARGET for controls, focused, wait, web, tree or web-tree, or set
+Use `--compact` after the target for controls, focused, wait, web, tree or web-tree, or set
 `compact: true` in MCP. Each row contains a reference string, role, name
 and optional attributes. Missing enabled means true and missing focused
 means false. Checked state appears on checkable controls. Mixed is

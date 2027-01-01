@@ -2,6 +2,29 @@
 
 Use the app commands to find a registered launcher and work with controls in a focused application. They require a checkout on the intended desktop, a running controller and a responsive accessibility provider. Keep returned names, values and identifiers private.
 
+## Quick start
+
+In an Agent Desktop checkout, run `bdesk private app list owned` and choose
+the intended window. If you need to start an application, [find its launcher](#find-a-launcher)
+first. Replace `APP_REF` below with the returned app reference.
+
+**CLI**
+
+```sh
+bdesk private app controls APP_REF tab
+```
+
+**MCP** · `private_app`
+
+```json
+{"action":"controls","target":"APP_REF","role":"tab"}
+```
+
+Look for the expected tab label, for example **Contents** in KFind. If the list
+is empty, drop the role filter and check the focused window. For an embedded
+page, use [web discovery](embedded-apps.md). For a missing widget, try the
+[accessibility tree](accessibility.md).
+
 ## Find a launcher
 
 Run `bdesk private app search Editor` for up to eight matching names and IDs. Narrow the query if `more` is true. Use `bdesk private app list available` for the launchable IDs. Search includes registrations outside the private workspace and does not start anything.
@@ -38,7 +61,7 @@ The Agent Desktop does not inherit Human Desktop browser profiles.
 
 ## Agent Desktop app data
 
-From 0.10.0, packaged Agent Desktop apps launched through Bdesk use
+Packaged Agent Desktop apps launched through Bdesk use
 `~/.bdesk-apps/` as their home. Native settings
 and Flatpak data under `.var/app/` can survive a service restart. The
 `~/.local/share/bdesk-release/profiles/native-chrome/` directory holds the separate browser profile.
@@ -61,7 +84,7 @@ individual credentials between profiles. This procedure leaves Chrome alone.
 
 Run `bdesk private app controls APP_REF`, or request an exact role and optional name, for example `bdesk private app controls APP_REF "list item" Sample`. Each response contains up to 64 controls. Reacquire references after every operation. Duplicate names require checking the individual references.
 
-Use the following verbs after `bdesk private app`. On the personal desktop, use `bdesk personal app` and an observed primary window reference from `find`. The compact MCP tools are `private_app` and `personal_app`. Pass the verb as `action`, the reference or query as `target`, and optional `role` and `name` filters for control discovery.
+Use the following verbs after `bdesk private app`. On the Human Desktop, use `bdesk personal app` and an observed primary window reference from `find`. The compact MCP tools are `private_app` and `personal_app`. Pass the verb as `action`, the reference or query as `target`, and optional `role` and `name` filters for control discovery.
 
 | Command | Observation or effect |
 | --- | --- |
@@ -94,7 +117,7 @@ Bdesk scans up to 64 children per large collection at a time. Continuation advan
 
 Use the same native commands for GTK4 apps. For example, find a named switch with `controls APP_REF toggle Power`, inspect it and request `press` with a fresh reference. Check the reported state. GTK4 can advertise an action on a disabled widget. Bdesk uses the AT-SPI sensitive state when the application identifies itself as GTK 4.x and rechecks the widget and its exposed parents before input. Other or unidentified providers keep the standard enabled check. Availability alone does not tell you which actions a widget supports.
 
-### Applications with helper processes
+## Applications with helper processes
 
 On the Agent Desktop, use ordinary `app launch` for a registered desktop
 entry. When the entry requests D-Bus activation, Bdesk gives GIO a temporary
@@ -108,7 +131,7 @@ window. Bdesk can use the sole populated root. Multiple populated roots
 remain ambiguous. A KDE decoration hint may precede the normal X11 window
 type. Modal and transient windows still need separate handling.
 
-### Flutter on Linux
+## Flutter on Linux
 
 Use `app controls` for named buttons and `app press` with a fresh reference.
 The GTK 3 embedding layer can place a single accessible panel under a filler
@@ -119,7 +142,7 @@ a unique Tap action. Query controls again for a named header under the heading
 role. Unnamed buttons and custom drawings may still require keyboard or
 visual input. For Swing see [Java accessibility](java-accessibility.md).
 
-### Unnamed controls and keyboard navigation
+## Unnamed controls and keyboard navigation
 
 A button, checkbox, radio or toggle with an empty accessible name still has
 a role and a reference. Use `app inspect REF` for nearby labels, bounds
@@ -132,7 +155,7 @@ inside an embedded document. The MCP role filter is `focused`. Check the
 returned role and name before sending Enter or Space. A toolkit can omit
 focus or report it on a container outside the query.
 
-### Reading long documents
+## Reading long documents
 
 Use `app read REF` on an entry or text control. When more text remains,
 refresh the same control and pass the returned `next_range` as the last
