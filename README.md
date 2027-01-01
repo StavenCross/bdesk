@@ -65,7 +65,7 @@ See [version support and upgrades](SUPPORT.md) before choosing a build.
 
 ## Install
 
-**New in 0.14.2** — The Agent Desktop [cursor](docs/accessibility.md#cursor-movement) follows pointer actions and focused fields in both viewer sizes.
+**New in 0.15.0** — Agents can save a working route as an [Agent Guide](docs/agent-guides.md) and look up previously seen controls in [Application Maps](docs/application-maps.md). Map learning is on by default. Labels can include private names. Run `bdesk map disable` to stop learning and `bdesk map clear-all` to remove saved maps.
 
 **Browser access since 0.14.1** — Agents can [upload files, handle dialogs and use Playwright](docs/browser-tools.md) from the same browser task. Before installing or upgrading, review which clients you trust. **Browser CLI and MCP access now includes local code execution** through `browser_run_code_unsafe`, enabled by default.
 
@@ -73,7 +73,7 @@ Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been
 
 **Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
 
-**Doing it yourself?** [Download v0.14.2](https://github.com/StavenCross/bdesk/releases/tag/v0.14.2) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
+**Doing it yourself?** [Download v0.15.0](https://github.com/StavenCross/bdesk/releases/tag/v0.15.0) and follow the [terminal steps](#install-the-package). The installer runs under your account and includes the desktop software, Playwright and the Chrome extension. Chrome is optional.
 
 Once connected, try asking for a packing list.
 
@@ -154,8 +154,8 @@ From a new directory in the desktop user’s terminal, download and verify the a
 ```bash
 (
   set -euo pipefail
-  base=https://github.com/StavenCross/bdesk/releases/download/v0.14.2
-  name=bdesk-0.14.2-bazzite-x86_64
+  base=https://github.com/StavenCross/bdesk/releases/download/v0.15.0
+  name=bdesk-0.15.0-bazzite-x86_64
   curl -fLO "$base/$name.tar.gz"
   curl -fLO "$base/$name.tar.gz.sha256"
   sha256sum -c "$name.tar.gz.sha256"
