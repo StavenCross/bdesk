@@ -5,9 +5,9 @@ import re
 import subprocess
 from urllib.parse import unquote
 
-# Release notes, notices and packaged skill Markdown are build inputs.
+# Release notes, SECURITY.md, notices and packaged skill Markdown are build inputs.
 PROSE = set("""
-README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md SUPPORT.md
+README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SUPPORT.md
 docs/README.md docs/accessibility.md docs/agent-guides.md docs/application-maps.md
 docs/browser-tools.md docs/embedded-apps.md docs/java-accessibility.md
 docs/native-controls.md docs/native-plans.md docs/plugins.md docs/recipes.md
@@ -48,8 +48,18 @@ def check_links(path):
     # Inline links, images and reference definitions. Skip fenced examples.
     text = path.read_text(encoding="utf-8")
     text = re.sub(r"(?ms)^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$", "", text)
-    for match in re.finditer(r'(?:\]\(\s*|^ {0,3}\[[^\]\n]+\]:\s*)(<[^>\n]+>|[^\s)]+)', text, re.M):
-        url = match[1].strip("<>")
+    text = re.sub(r"(`+)[^`\n]+\1", "", text)
+    for match in re.finditer(r"(?:\]\(\s*|^ {0,3}\[[^\]\n]+\]:\s*)(<[^>\n]+>|\S+)", text, re.M):
+        url = match[1]
+        if url.startswith("<"):
+            url = url[1:-1]
+        elif match[0].startswith("]("):
+            depth = 0
+            for index, char in enumerate(url):
+                if char == ")" and not depth:
+                    url = url[:index]
+                    break
+                depth += (char == "(") - (char == ")")
         if re.match(r"[a-zA-Z][\w+.-]*:|//", url):
             continue
         name = unquote(re.split(r"[?#]", url)[0])

@@ -99,11 +99,26 @@ class Check(unittest.TestCase):
         self.run_check("full")
 
     def test_exclusions(self):
-        for name in ["Cargo.lock", "docs/release.md", "docs/build.md", "docs/candidates.md",
+        for name in ["SECURITY.md", "Cargo.lock", "docs/release.md", "docs/build.md", "docs/candidates.md",
                      "docs/diagnostics.md", "THIRD_PARTY_NOTICES.md", ".github/workflows/pr.yml",
-                     "docs/new.md", "README.md\nSUPPORT.md", "skills/bdesk/SKILL.md"]:
+                     "docs/new.md", "README.md\nSUPPORT.md", "packaging/skills/bdesk/SKILL.md"]:
             with self.subTest(name=name):
                 Path(name).parent.mkdir(parents=True, exist_ok=True)
                 Path(name).touch()
                 self.assertFalse(route.prose(self.base, self.commit()))
                 self.git("reset", "--hard", self.base)
+
+    def test_example_and_parentheses(self):
+        Path("Example_(test).md").touch()
+        self.base = self.commit()
+        self.env["BASE_SHA"] = self.base
+        Path("README.md").write_text("`[sample](missing.md)` [guide](Example_(test).md)\n")
+        self.run_check("docs")
+
+    def test_broken_reference(self):
+        Path("README.md").write_text("[guide][ref]\n\n[ref]: missing.md\n")
+        self.run_check("failure")
+
+    def test_text_in_fence(self):
+        Path("README.md").write_text("~~~md\n[missing](absent.md)\n~~~\n")
+        self.run_check("docs")

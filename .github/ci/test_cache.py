@@ -3,7 +3,7 @@ import tempfile
 import unittest
 import hashlib
 
-from downloads import valid_cargo
+from downloads import prepare, valid_cargo
 
 
 class Cache(unittest.TestCase):
@@ -18,3 +18,18 @@ class Cache(unittest.TestCase):
             self.assertFalse(valid_cargo(root, [dict(entry, version="2")]))
             archive.write_bytes(b"invalid")
             self.assertFalse(valid_cargo(root, [entry]))
+
+    def test_bad_restore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "npm"
+            root.write_bytes(b"bad")
+            prepare(root, True)
+            self.assertTrue(root.is_dir())
+
+    def test_miss_or_partial_restore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "npm"
+            prepare(root, False)
+            (root / "part").touch()
+            prepare(root, False)
+            self.assertEqual(list(root.iterdir()), [])

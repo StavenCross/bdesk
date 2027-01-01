@@ -16,7 +16,8 @@ def valid_cargo(root, packages):
 
 
 def prepare(root, hit):
-    if root.exists():
+    if root.exists() or root.is_symlink():
+        hit = hit and root.is_dir() and not root.is_symlink()
         try:
             if hit and root.name == "cargo":
                 hit = valid_cargo(root, tomllib.loads(Path("Cargo.lock").read_text())["package"])
