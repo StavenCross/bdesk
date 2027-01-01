@@ -1,6 +1,7 @@
 # Manual Bdesk release checklist
 
 Use this checklist for an approved release from a clean checkout on the [build platform](build.md). It keeps the tested source, published files and installation instructions together. A merged pull request does not authorize publication.
+For every binary release follow the [mandatory candidate gate](candidates.md) before drafting and publishing. Use the local draft command for the steps below.
 
 ## Before packaging
 

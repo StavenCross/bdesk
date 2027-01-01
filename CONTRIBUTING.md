@@ -79,3 +79,5 @@ account names, local paths, real conversations and browser profiles. A merge can
 ship alongside other changes in a later release.
 
 See the [local release checklist and notes template](docs/release.md) when preparing a release. Read the [code of conduct](CODE_OF_CONDUCT.md) before participating.
+
+Use [manual candidate checks](docs/candidates.md) for release builds. Changes to packaging and production exclusion require independent review.
