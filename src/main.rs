@@ -2,6 +2,7 @@ mod browser;
 mod guidance;
 mod guide;
 mod health;
+mod map;
 mod mcp;
 mod personal;
 mod plugin;
@@ -76,6 +77,7 @@ fn main() -> ExitCode {
         };
     }
     let result = match words.as_slice() {
+        ["map", rest @ ..] => map::cli(rest),
         ["guide", rest @ ..] => guide::cli(rest),
         ["recipe", rest @ ..] => plugin::recipe::cli(rest, None),
         ["private", "recipe", rest @ ..] => plugin::recipe::cli(rest, Some("agent")),
@@ -108,6 +110,10 @@ fn main() -> ExitCode {
         ["browser", "serve", binding] => browser::task::serve(Some(binding)),
         ["browser", args @ ..] => browser::task::cli(args, browser::task::invoke),
         ["--help"] => {
+            println!(
+                "bdesk map list | info ID | search ID QUERY | branch ID PARENT [--offset N]\nbdesk map clear ID | clear-all | enable | disable\n{}",
+                map::HELP
+            );
             println!(
                 "bdesk guide list [--oldest] | search QUERY [--offset N] | show ID | delete ID\nbdesk guide save | update ID < guide.json\nbdesk guide report ID worked | report ID mismatch --reason TEXT\n{}",
                 guide::HELP

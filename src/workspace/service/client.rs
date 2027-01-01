@@ -226,6 +226,7 @@ fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
         value["data"]["generation"] = json!(stamp);
     }
     if value["status"] == "verified" {
+        crate::map::desktop(op, arg, &request.body, &mut value["data"]);
         crate::guide::desktop(op, arg, &request.body, &mut value["data"]);
     }
     Ok(value)

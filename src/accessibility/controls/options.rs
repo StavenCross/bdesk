@@ -65,6 +65,7 @@ impl Desktop {
             out.push(Control {
                 object: node.clone(),
                 native_id: 0,
+                map_parent: None,
                 branch: None,
                 native_role: None,
                 inspected: None,

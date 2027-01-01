@@ -17,6 +17,7 @@ const ACTIVE: u32 = 1 << 1;
 pub struct Control {
     object: Object,
     native_id: u32,
+    pub map_parent: Option<u32>,
     pub branch: Option<Vec<i32>>,
     pub native_role: Option<String>,
     pub path_only: bool,
@@ -98,6 +99,9 @@ mod frame;
 mod scan;
 pub use scan::ControlPage;
 impl Control {
+    pub fn siblings(&self, other: &Control) -> bool {
+        self.parent.is_some() && self.parent == other.parent
+    }
     fn item(&self) -> bool {
         matches!(
             self.role,
@@ -276,4 +280,15 @@ fn ordinary_name(role: &str, web: bool, name: &str) -> bool {
     (anonymous || !name.is_empty())
         && (name.len() <= 100 || (web && role == "label" && name.chars().count() <= 1024))
         && !name.chars().any(char::is_control)
+}
+
+// Propagate only known structural parents. Lists, documents, custom containers,
+// text, embedded providers and sensitive descendants cannot reopen this path.
+fn map_container(role: u32, document: bool) -> Option<u32> {
+    (!document
+        && matches!(
+            role,
+            16 | 20 | 22 | 23 | 30 | 33 | 34 | 35 | 38 | 39 | 41 | 53 | 63 | 69
+        ))
+    .then_some(role)
 }

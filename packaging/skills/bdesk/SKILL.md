@@ -20,6 +20,15 @@ Verify before reporting worked. Report confirmed mismatches or contribute
 a verified correction. Other agents can read submissions. Use placeholders
 and omit personal data. See docs/agent-guides.md.
 
+## Application Maps
+
+For unfamiliar native tasks with a map hint, try bdesk map info APP_ID or
+bdesk map search APP_ID TERM before composing your Plan. Use bdesk map branch
+APP_ID "menu bar" for direct children by parent kind. Treat hints as historical.
+Use live controls for missing or ambiguous labels. Check failed effects before
+resuming. Skip obvious lookups. Enable learning only at the user's request.
+See docs/application-maps.md.
+
 ## Reuse local recipes
 
 For repeated workflows first try bdesk recipe list [SEARCH] and bdesk recipe

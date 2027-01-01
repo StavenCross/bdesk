@@ -31,11 +31,13 @@ fn window_class(info: &Props) -> Option<&str> {
     info.get("resourceClass")
         .and_then(|v| <&str>::try_from(v).ok())
 }
+type SurfaceInfo = ((u32, bool), Option<(u32, String)>);
 struct WindowInfo {
     pid: u32,
     caption: String,
     minimized: bool,
     class: Option<String>,
+    desktop_id: Option<String>,
 }
 impl Seat {
     pub(super) fn details(&self, id: &str) -> Check<(u32, String)> {
@@ -84,6 +86,10 @@ impl Seat {
             caption: caption.to_owned(),
             minimized,
             class: window_class(&info).map(str::to_owned),
+            desktop_id: info
+                .get("desktopFile")
+                .and_then(|v| <&str>::try_from(v).ok())
+                .map(str::to_owned),
         })
     }
 
@@ -195,7 +201,24 @@ impl Seat {
         id: &str,
         web: bool,
     ) -> Check<(u32, bool)> {
-        let (pid, caption) = self.details(id)?;
+        self.surface_info(desktop, id, web).map(|(pair, _)| pair)
+    }
+    pub fn surface_info(
+        &self,
+        desktop: &bdesk::accessibility::Desktop,
+        id: &str,
+        web: bool,
+    ) -> Check<SurfaceInfo> {
+        let WindowInfo {
+            pid,
+            caption,
+            minimized,
+            desktop_id,
+            class,
+        } = self.primary_window(id)?;
+        if minimized {
+            return Err("unsafe_window");
+        }
         let peer = desktop.surface_peer(pid)?;
         let (name, dialog) = desktop.active_surface(peer, web)?;
         // KWin collapses spaces that Qt exposes around the modified marker.
@@ -206,7 +229,7 @@ impl Seat {
         {
             return Err("application_not_focused");
         }
-        Ok((peer, dialog))
+        Ok(((peer, dialog), desktop_id.or(class).map(|name| (pid, name))))
     }
 }
 

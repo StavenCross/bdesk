@@ -1,5 +1,6 @@
 use super::Tool;
 pub(super) const TOOLS: &[Tool] = &[
+    Tool("map", crate::map::HELP, &["action"]),
     Tool("guide", crate::guide::HELP, &["action"]),
     Tool(
         "recipe",

@@ -5,6 +5,7 @@ mod discovery;
 #[cfg(test)]
 mod electron;
 mod launch;
+mod maps;
 mod publish;
 mod selected;
 pub(super) mod shortcut;
@@ -30,16 +31,6 @@ pub(super) struct App {
 }
 pub(super) use publish::{Binding, Scan};
 impl DesktopState {
-    pub(super) fn app_pid(&self, who: &Session, id: &str) -> Result<u32> {
-        if id == "editor" {
-            return Ok(self.latest(who)?.pid);
-        }
-        self.apps
-            .iter()
-            .find(|a| &a.owner == who && a.id == id)
-            .map(|a| a.pid)
-            .ok_or(GONE)
-    }
     pub(super) fn app(
         &mut self,
         who: &Session,
@@ -168,6 +159,7 @@ impl DesktopState {
                         .describe(&mut controls[0], &mut actions, offset, pid, window.dialog())
                         .map_err(|e| ("refused", e))?;
                     check()?;
+                    window.learn(self, who, "", &controls, Some(&details));
                     let bounds = self.desktop.control_bounds(pid, &target).ok();
                     let mut reply = self.publish_controls(pid, window, editor, controls)?;
                     if let Some(rect) = bounds {

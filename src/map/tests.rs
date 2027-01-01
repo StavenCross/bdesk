@@ -1,0 +1,167 @@
+use super::*;
+use std::fs;
+use std::os::unix::fs::{PermissionsExt, symlink};
+const APP: &str = "org.example.Draw";
+fn row(name: &str) -> Item {
+    Item {
+        surface: "window".into(),
+        parent: "menu bar".into(),
+        role: "menu item".into(),
+        label: Some(name.into()),
+        locale: "en".into(),
+        day: 1,
+        actions: vec![],
+    }
+}
+#[test]
+fn merge_partial_pages_and_restart_without_retaining_ui_content() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("maps");
+    store::request(&p, Request::Enable {}).unwrap();
+    store::learn(&p, APP, &[row("File"), row("View")]).unwrap();
+    let mut moved = row("View");
+    moved.surface = "dialog".into();
+    store::learn(&p, APP, &[row("View"), moved]).unwrap();
+    let data = store::read(&p, APP).unwrap();
+    assert_eq!(data.items.len(), 3);
+    assert_eq!(
+        fs::metadata(&p).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    let path = store::path(&p, APP).unwrap();
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let before = fs::read(&path).unwrap();
+    store::request(&p, Request::Disable {}).unwrap();
+    store::learn(&p, APP, &[row("Edit")]).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(
+        store::request(
+            &p,
+            Request::Info {
+                id: APP.into(),
+                offset: 0
+            }
+        )
+        .is_err()
+    );
+    store::request(&p, Request::ClearAll {}).unwrap();
+    assert!(!path.exists());
+}
+#[test]
+fn unreadable_data_is_never_replaced() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("maps");
+    store::request(&p, Request::Enable {}).unwrap();
+    let file = store::path(&p, APP).unwrap();
+    fs::write(&file, "broken").unwrap();
+    assert!(store::learn(&p, APP, &[row("View")]).is_err());
+    assert_eq!(fs::read(&file).unwrap(), b"broken");
+    fs::remove_file(&file).unwrap();
+    symlink(tmp.path().join("outside"), &file).unwrap();
+    assert!(store::learn(&p, APP, &[row("View")]).is_err());
+    assert!(!tmp.path().join("outside").exists());
+    assert!(store::path(&p, "../outside").is_err());
+}
+#[test]
+fn only_static_command_groups_have_labels() {
+    assert!(!project::allowed("tab list", "tab", "Export"));
+    assert!(!project::allowed(
+        "menu bar",
+        "menu item",
+        "Saved draft.odt"
+    ));
+    assert!(!project::allowed("container", "button", "Mira Fiction"));
+    assert!(!project::allowed("container", "button", "Export"));
+    assert!(!project::allowed("container", "entry", "Password"));
+    assert!(project::allowed("menu bar", "menu item", "Edit"));
+}
+
+#[test]
+fn paging_search_and_concurrent_writes_preserve_unrelated_items() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("maps");
+    store::request(&p, Request::Enable {}).unwrap();
+    let mut first = row("View");
+    first.locale = "fr".into();
+    let _lock = fs::File::open(&p).unwrap();
+    _lock.try_lock().unwrap();
+    assert_eq!(
+        store::learn(&p, APP, &[first.clone()]),
+        Err(("unavailable", "map_busy"))
+    );
+    drop(_lock);
+    std::thread::scope(|scope| {
+        for key in ["File", "View", "View", "Edit"] {
+            let root = &p;
+            scope.spawn(move || {
+                for _ in 0..100 {
+                    if store::learn(root, APP, &[row(key)]).is_ok() {
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                panic!("no write succeeded")
+            });
+        }
+    });
+    assert_eq!(store::read(&p, APP).unwrap().items.len(), 3);
+    for language in b'a'..=b'm' {
+        first.locale = format!("{}a", language as char);
+        store::learn(&p, APP, &[first.clone()]).unwrap();
+    }
+    let page = |offset| {
+        store::request(
+            &p,
+            Request::Branch {
+                id: APP.into(),
+                query: "MENU BAR".into(),
+                offset,
+            },
+        )
+        .unwrap()
+    };
+    let n = page(0)["next_offset"].as_u64().unwrap() as usize;
+    assert!(n <= 12 && page(0).to_string().len() <= 2048);
+    assert_eq!(page(n)["items"].as_array().unwrap().len() + n, 16);
+    let hit = store::request(
+        &p,
+        Request::Search {
+            id: APP.into(),
+            query: "edi".into(),
+            offset: 0,
+        },
+    )
+    .unwrap();
+    assert_eq!(hit["items"].as_array().unwrap().len(), 1);
+    assert_eq!(hit["items"][0]["label"], "Edit");
+    assert!(hit["items"][0].get("ref").is_none());
+}
+#[test]
+fn reject_oversize_and_unknown_schema_without_replacing_them() {
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("maps");
+    store::request(&p, Request::Enable {}).unwrap();
+    let f = store::path(&p, APP).unwrap();
+    for content in [
+        vec![b' '; 1024 * 1024 + 1],
+        br#"{"version":2,"items":[],"full":false}"#.to_vec(),
+    ] {
+        let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+        gz.write_all(&content).unwrap();
+        let blob = gz.finish().unwrap();
+        fs::write(&f, &blob).unwrap();
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(store::learn(&p, APP, &[row("Edit")]).is_err());
+        assert_eq!(fs::read(&f).unwrap(), blob);
+    }
+    fs::write(p.join("notes.json.gz"), "other").unwrap();
+    symlink(&f, p.join("link.bdesk-map.json.gz")).unwrap();
+    let result = store::request(&p, Request::ClearAll {}).unwrap();
+    assert_eq!(result["failed"], 1);
+    assert!(p.join("notes.json.gz").exists());
+}
