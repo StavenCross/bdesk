@@ -25,7 +25,7 @@ fn workspace_entry(contents: &str) -> Option<String> {
 }
 
 impl DesktopState {
-    pub(super) fn app_pid(&self, who: &Session, id: &str) -> Result<u32> {
+    pub(in crate::workspace::agent) fn app_pid(&self, who: &Session, id: &str) -> Result<u32> {
         if id == "editor" {
             return Ok(self.latest(who)?.pid);
         }
