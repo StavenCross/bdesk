@@ -39,6 +39,13 @@ assets=()
 for edition in "${editions[@]}"; do
     name=$(bash packaging/release.sh identity "$edition")
     if [[ $source_id == local ]]; then cp "$input/$name".{json,tar.gz,tar.gz.sha256} "$out/"; fi
+    # Bind each digest to its own archive in the release notes template.
+    hash=$(sha256sum "$out/$name.tar.gz" | cut -c1-64)
+    awk -v name="$name.tar.gz" -v hash="$hash" '
+        $0 == "**SHA-256** for `" name "`" { count++; pending=1; next }
+        pending && NF { if ($0 != "`" hash "`") exit 1; pending=0 }
+        END { if (pending || count != 1) exit 1 }
+    ' "$tmp/body" || { echo "Missing or incorrect checksum in notes for $name.tar.gz" >&2; exit 1; }
     assets+=("$out/$name.tar.gz" "$out/$name.tar.gz.sha256")
 done
 sha256sum "${assets[@]}" > "$tmp/expected"

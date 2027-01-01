@@ -54,3 +54,8 @@ printf '\n# bdesk.jsonl\n' >> "$tmp/$name/bin/bdesk"
 (cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)
 candidate
 if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
+# Restore an uncontaminated binary, then change only its reported edition.
+sed -i '/^# bdesk.jsonl/d;s/production/diagnostics/g' "$tmp/$name/bin/bdesk"
+(cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)
+candidate
+if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
