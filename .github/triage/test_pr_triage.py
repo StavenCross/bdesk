@@ -153,3 +153,28 @@ def test_event(monkeypatch, action):
     assert len(calls) == 1 and calls[0]["model"] == "gpt-6-luna"
     assert calls[0]["reasoning"] == {"effort": "low"}
     assert json.loads(calls[0]["input"])["issues"] == [[2, "viewer failure"]]
+
+
+def test_pr_label_permissions():
+    text = (Path(__file__).parents[1] / "workflows" / "pr-triage.yml").read_text()
+    permissions = text.split("\npermissions:\n")[1].split("\njobs:")[0]
+    assert {line.strip() for line in permissions.strip().splitlines()} == {
+        "contents: read",
+        "issues: read",
+        "pull-requests: write",
+    }
+
+
+def test_http_status_without_response_body(monkeypatch):
+    import subprocess
+
+    response = subprocess.CompletedProcess(
+        [], 1, "private body", "gh: private (HTTP 403)\n"
+    )
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: response)
+    with pytest.raises(RuntimeError) as error:
+        p.gh("repos/example/project/issues/1/labels", {"labels": ["bug"]})
+    assert (
+        str(error.value)
+        == "GitHub request failed: repos/example/project/issues/1/labels (HTTP 403)"
+    )
