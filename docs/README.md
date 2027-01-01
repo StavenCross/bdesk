@@ -61,5 +61,6 @@ you hold. To see an example of how to inspect results, try [native controls](nat
 - [Get support](../SUPPORT.md) or [report a security concern](../SECURITY.md)
 
 ## Develop Bdesk
+[Check release candidates](candidates.md)
 
 [Build and test](build.md) · [Contribute](../CONTRIBUTING.md) · [Prepare a release](release.md)
