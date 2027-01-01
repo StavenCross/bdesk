@@ -177,6 +177,10 @@ def classify(issue, choices):
             }
         },
     }
+    return respond(payload)
+
+
+def respond(payload):
     req = urllib.request.Request(
         "https://api.openai.com/v1/responses",
         json.dumps(payload).encode(),
@@ -187,17 +191,12 @@ def classify(issue, choices):
     )
     with urllib.request.urlopen(req, timeout=75) as res:
         response = json.load(res)
-    if response["status"] != "completed":
-        raise RuntimeError("Incomplete classification")
-    return json.loads(
-        next(
-            c["text"]
-            for o in response["output"]
-            if o["type"] == "message"
-            for c in o["content"]
-            if c["type"] == "output_text"
-        )
-    )
+    if response["status"] == "completed":
+        for item in response["output"]:
+            for part in item.get("content", []):
+                if part["type"] == "output_text":
+                    return json.loads(part["text"])
+    raise ValueError("Missing or incomplete structured response")
 
 
 def apply(issue, answer):

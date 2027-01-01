@@ -1,0 +1,32 @@
+name: PR triage
+on:
+  pull_request_target:
+    types: [opened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  label:
+    if: github.repository == 'StavenCross/bdesk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pr-triage-${{ github.event.number }}
+      cancel-in-progress: false
+    steps:
+      # Always use trusted main, even for a stacked or forked pull request.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: .github/triage
+      - name: Classify public PR metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.BDESK_ISSUE_TRIAGE_OPENAI_KEY }}
+          PR_NUMBER: ${{ github.event.number }}
+          PR_ACTION: ${{ github.event.action }}
+        run: python3 -Es .github/triage/pr_triage.py
