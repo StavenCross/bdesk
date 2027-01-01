@@ -7,6 +7,9 @@ With no plugins installed the catalog is empty.
 
 ## Try the example
 
+Review the [permissions](#install-and-trust) before enabling any Plugin.
+The example runs a local word counter with your user permissions.
+
 Use a build that lists `plugin` in `bdesk --help`. From the Bdesk source root, run
 the following in Bash. This example uses a disposable configuration and data directory.
 It needs a Rust toolchain and the usual [build dependencies](build.md).
@@ -31,6 +34,22 @@ cargo build --locked --example text_metrics
 
 Expect three words and ten Unicode scalar values. No desktop checkout is needed for this example.
 
+## MCP and CLI
+
+To try the count from MCP, start the server inside the example subshell
+after enabling the Plugin and before disabling it. A server outside that
+environment may see a different catalog.
+
+Both standard and compact MCP advertise the same three tools. Enabling and
+disabling are CLI operations. Matching an app ID neither starts an app nor
+selects a window. Always identify your intended target before acting.
+
+| CLI | MCP | Example arguments |
+| --- | --- | --- |
+| bdesk plugin list [APP_ID] | plugin_list | `{}` or `{"app":"org.example.Editor"}` |
+| bdesk plugin describe ID | plugin_describe | `{"plugin":"text_metrics"}` |
+| bdesk plugin ID COMMAND | plugin_call | `{"plugin":"text_metrics","command":"count","arguments":{"text":"Blue sky ☀"}}` |
+
 ## Install and trust
 
 Install a reviewed plugin folder as
@@ -51,6 +70,13 @@ detect changes to files at the same version. Disable before upgrading or removin
 the directory. `bdesk plugin disable ID` prevents new calls even if the manifest
 is broken. It cannot interrupt an invocation in progress. No automatic updates.
 
+## Troubleshooting
+
+If the Plugin is missing, check the directory name against the manifest ID
+and run `bdesk plugin list` with the same data directory as the MCP server.
+If a command fails, inspect `bdesk plugin describe ID` and check the
+executable and argument names. Check for partial effects before retrying.
+
 ## Write a plugin
 
 See the [manifest](../examples/text_metrics/plugin.json) and
@@ -70,7 +96,7 @@ Use 1–64 ASCII characters for IDs, command names, argument names and each file
 segment separated by a dot. Start with a lowercase letter, followed by lowercase
 letters, digits, underscores or hyphens. A command has a nonempty `description`
 and an `arguments` map. Types are string, integer, number, boolean, array and object.
-Fields are required by default. Since 0.12.0, append `?` to an argument type (for example `"label":"string?"`) to allow omission. An explicit null or an unknown field is rejected. Older hosts reject manifests that use this syntax. Use an empty map for a zero-argument command.
+Fields are required by default. Append `?` to an argument type (for example `"label":"string?"`) to allow omission. An explicit null or an unknown field is rejected. Use an empty map for a zero-argument command.
 Validate nested structures and domain values inside the plugin.
 
 ## Call protocol
@@ -106,24 +132,12 @@ path of the calling binary. PATH is /usr/bin:/bin. For desktop operations, call
 Never synthesize session identity or invoke plugin commands recursively.
 Use the system keyring for any plugin-specific secrets.
 
-## MCP and CLI
-
-Both standard and compact MCP advertise the same three tools. Enabling and
-disabling are CLI operations. Matching an app ID neither starts an app nor
-selects a window. Always identify your intended target before acting.
-
-| CLI | MCP | Example arguments |
-| --- | --- | --- |
-| bdesk plugin list [APP_ID] | plugin_list | `{}` or `{"app":"org.example.Editor"}` |
-| bdesk plugin describe ID | plugin_describe | `{"plugin":"text_metrics"}` |
-| bdesk plugin ID COMMAND | plugin_call | `{"plugin":"text_metrics","command":"count","arguments":{"text":"Blue sky ☀"}}` |
-
-## Desktop plugins in 0.12.0
+## Desktop plugins
 
 Set top-level `"desktop":true` in plugin.json to require a checkout. Run
 `bdesk private plugin ID COMMAND` (also the unqualified default) or
 `bdesk personal plugin ID COMMAND`. MCP plugin_call accepts `desktop` equal to
-`agent` or `human` alongside arguments. Legacy utilities omit both settings.
+`agent` or `human` alongside arguments. Utilities that need no desktop omit both settings.
 Bdesk supplies BDESK_DESKTOP and the selected display and D-Bus environment.
 Use supported application libraries or AT-SPI directly for reads. For input use
 BDESK_BIN with private or personal matching that selection. Check that desktop's
@@ -139,8 +153,7 @@ JSON data. Keep user content and credentials out of diagnostics.
 
 ## Installing a local archive
 
-Review the source and verify the publisher before installing. Starting with
-0.12.0 the local CLI accepts a flat gzip-compressed tar file. From a plugin
+Review the source and verify the publisher before installing. The local CLI accepts a flat gzip-compressed tar file. From a plugin
 build directory with an executable called run, for example, use
 
 ```bash

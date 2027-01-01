@@ -14,7 +14,7 @@ That’s the part of computer use that still feels half-baked on Linux. The prom
 
 Bdesk gives your agent a second desktop on the same Linux machine. It can browse, type and switch between apps over there while you keep working over here.
 
-[Website](https://bdesk.pages.dev/) · [Get Bdesk](#install) · [See it in action](#screenshots) · [Agent install instructions](#agent-install-instructions) · [Contribute](CONTRIBUTING.md)
+[Website](https://bdesk.pages.dev/) · [Get Bdesk](#install) · [Documentation](docs/README.md) · [See it in action](#screenshots) · [Agent install instructions](#agent-install-instructions) · [Contribute](CONTRIBUTING.md)
 
 ![The Agent Desktop with a hiking guide open in Chrome and a packing list taking shape in KWrite](assets/demos/hero.png)
 
@@ -65,9 +65,9 @@ See [version support and upgrades](SUPPORT.md) before choosing a build.
 
 ## Install
 
-**New in 0.15.0** — Agents can save a working route as an [Agent Guide](docs/agent-guides.md) and look up previously seen controls in [Application Maps](docs/application-maps.md). Map learning is on by default. Labels can include private names. Run `bdesk map disable` to stop learning and `bdesk map clear-all` to remove saved maps.
+**Local learning** — Agents can save a working route as an [Agent Guide](docs/agent-guides.md) and look up previously seen controls in [Application Maps](docs/application-maps.md). Map learning is on by default. Labels can include private names. Run `bdesk map disable` to stop learning and `bdesk map clear-all` to remove saved maps.
 
-**Browser access since 0.14.1** — Agents can [upload files, handle dialogs and use Playwright](docs/browser-tools.md) from the same browser task. Before installing or upgrading, review which clients you trust. **Browser CLI and MCP access now includes local code execution** through `browser_run_code_unsafe`, enabled by default.
+**Browser access** — Agents can [upload files, handle dialogs and use Playwright](docs/browser-tools.md) from the same browser task. Before installing or upgrading, review which clients you trust. **Browser CLI and MCP access includes local code execution** through `browser_run_code_unsafe`, enabled by default.
 
 Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been tested. Bring your own AI agent with terminal or MCP support.
 
@@ -124,7 +124,7 @@ The Agent Desktop separates windows and keyboard focus. **It shares your Linux a
 
 Set up Bdesk as the logged-in desktop user. Default to the **Agent Desktop** (`private` in commands). Use the **Human Desktop** (`personal`) when requested. Browser commands for the Human Desktop omit the prefix.
 
-Review [browser tool access](docs/browser-tools.md) before connecting any client. This version enables host code execution on fresh installs and upgrades. Save work in all Agent Desktop windows and tabs and coordinate with other agents before a controller restart. An idle checkout may still have an unsaved form.
+Review [browser tool access](docs/browser-tools.md) before connecting any client. Browser clients can run host code with your user permissions. Save work in all Agent Desktop windows and tabs and coordinate with other agents before a controller restart. An idle checkout may still have an unsaved form.
 
 ### Requirements
 
@@ -182,7 +182,7 @@ Wait for the Agent Desktop. If busy, wait for the current operator. If stopped, 
 
 #### Before signing into an Agent Desktop app
 
-Check `bdesk version` first. **From 0.10.0**, apps on the Agent Desktop have a persistent home and ordinary HTTP and HTTPS links default to its own Chrome. On older builds, an app can open an unrelated program for sign-in and settings can disappear when the workspace restarts. Upgrade to a build with this change before relying on either feature.
+Agent Desktop apps have a persistent home. Ordinary HTTP and HTTPS links open in Agent Desktop Chrome by default. Check the destination in the viewer before signing in. See [app data and reset instructions](docs/native-controls.md#agent-desktop-app-data).
 
 1. If the app signs in through a browser, install native Google Chrome Stable and `xdg-dbus-proxy`. With the checkout active, run `bdesk private chrome`. Confirm Chrome appears inside the viewer. Opening links alone does not require extension pairing.
 2. If Bdesk reports `login_secret_service_required`, ask the user to unlock their existing login keyring on the Human Desktop. Retry the Chrome check. **Do not create a second wallet.** If another program or a wallet setup wizard appears, cancel the wizard, check which app opened and confirm the installed and running versions with `bdesk health`. Leave the Human Desktop default browser alone.
@@ -226,20 +226,22 @@ Run `bdesk private app list available` and the [note example](#usage) under the 
 
 ### 6. Connect the MCP client
 
-Use the **absolute path** printed by `command -v bdesk` in the client's stdio MCP configuration. A typical client entry looks like this.
+Use the **absolute path** printed by `command -v bdesk` in the client's stdio MCP configuration. Replace `/absolute/path/to/bdesk` in this example with that path.
 
 ```json
 {
   "mcpServers": {
     "bdesk": {
-      "command": "bdesk",
+      "command": "/absolute/path/to/bdesk",
       "args": ["mcp", "--compact"]
     }
   }
 }
 ```
 
-Pass a unique BDESK_SESSION_ID from the launcher for each independent conversation if the client does not already supply session identity. Never hard-code one shared ID. Restart the client, list tools, and call `health`. Confirm the session is available. To install the optional [usage skill](packaging/skills/bdesk/SKILL.md), link the entire `~/.local/share/bdesk/current/skills/bdesk` directory into your client's skills folder. Keep the six references beside `SKILL.md`. CLI help, MCP tool descriptions and error replies point to these files. Successful lookups, app discovery, checkout and browser attachment return a relative path in `data.skill`. Read it when useful. Routine input and observation stay compact.
+Pass a unique BDESK_SESSION_ID from the launcher for each independent conversation if the client does not already supply session identity. Never hard-code one shared ID. Restart the client, list tools, and call `health`. Confirm the session is available. To install the optional [usage skill](packaging/skills/bdesk/SKILL.md), link the entire `~/.local/share/bdesk/current/skills/bdesk` directory into your client's skills folder. Keep any bundled `references/` directory beside `SKILL.md`.
+
+When a reply includes `data.skill`, resolve that path relative to the installed skill directory. CLI help, MCP tool descriptions and errors can point to the same files. If your package includes only `SKILL.md`, use that file and the [documentation index](docs/README.md).
 
 ### Usage
 
