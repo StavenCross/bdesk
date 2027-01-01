@@ -5,3 +5,4 @@ pub mod graphics;
 pub mod indicator;
 pub mod package;
 pub mod portal;
+pub mod skill;

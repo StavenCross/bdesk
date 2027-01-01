@@ -100,9 +100,13 @@ impl Recipe {
 
 fn list(search: &str) -> Result<Value> {
     let c = catalog()?;
+    let empty = || {
+        json!({"recipes":[],"skill":bdesk::skill::RECIPES,
+        "next":"For a repeatable workflow, test a small batch before saving a local Recipe."})
+    };
     let entries = match fs::read_dir(&c.root) {
         Ok(d) => d,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(json!({"recipes":[]})),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(empty()),
         Err(_) => return Err(IO),
     };
     let mut rows = BTreeMap::new();
@@ -124,6 +128,9 @@ fn list(search: &str) -> Result<Value> {
             _ => continue,
         };
         rows.insert(id.to_owned(), row);
+    }
+    if rows.is_empty() {
+        return Ok(empty());
     }
     Ok(json!({"recipes":rows.into_values().collect::<Vec<_>>()}))
 }

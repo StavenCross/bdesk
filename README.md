@@ -239,7 +239,7 @@ Use the **absolute path** printed by `command -v bdesk` in the client's stdio MC
 }
 ```
 
-Pass a unique BDESK_SESSION_ID from the launcher for each independent conversation if the client does not already supply session identity. Never hard-code one shared ID. Restart the client, list tools, and call `health`. Confirm the session is available. The optional [usage skill](packaging/skills/bdesk/SKILL.md) can be linked from the installed current/skills/bdesk directory into the client's local skills folder.
+Pass a unique BDESK_SESSION_ID from the launcher for each independent conversation if the client does not already supply session identity. Never hard-code one shared ID. Restart the client, list tools, and call `health`. Confirm the session is available. To install the optional [usage skill](packaging/skills/bdesk/SKILL.md), link the entire `~/.local/share/bdesk/current/skills/bdesk` directory into your client's skills folder. Keep the six references beside `SKILL.md`. CLI help, MCP tool descriptions and error replies point to these files.
 
 ### Usage
 

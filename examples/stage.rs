@@ -257,9 +257,11 @@ fn resources(root: &Path) -> Result<()> {
         fs::copy(&path, root.join(&path))?;
     }
     let skill = "skills/bdesk";
-    fs::create_dir_all(root.join(skill))?;
-    let file = Path::new(skill).join("SKILL.md");
-    fs::copy(Path::new("packaging").join(&file), root.join(&file))?;
+    fs::create_dir_all(root.join(skill).join("references"))?;
+    for name in bdesk::skill::FILES {
+        let file = Path::new(skill).join(name);
+        fs::copy(Path::new("packaging").join(&file), root.join(&file))?;
+    }
     fs::copy("packaging/bdesk.desktop", root.join("bdesk.desktop"))?;
     fs::copy(
         "packaging/bdesk-tray.desktop",
@@ -283,6 +285,11 @@ fn staged_usage_skill_is_covered_by_the_release_manifest() {
             .lines()
             .any(|line| line.ends_with(&format!("  {skill}")))
     );
+    let core = fs::read_to_string(root.join(skill)).unwrap();
+    for name in &bdesk::skill::FILES[1..] {
+        assert!(core.contains(&format!("]({name})")));
+        assert!(before.contains(&format!("  skills/bdesk/{name}\n")));
+    }
     let path = root.join(skill);
     assert_eq!(
         fs::read(&path).unwrap(),

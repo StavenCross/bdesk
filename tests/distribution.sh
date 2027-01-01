@@ -23,6 +23,9 @@ bash "$source_dir/install.sh"
 root="$HOME/.local/share/bdesk/current"
 test -f "$HOME/.local/share/bdesk/extension/manifest.json"
 test -f "$root/skills/bdesk/SKILL.md"
+for topic in desktop browser plans guides-and-maps recipes plugins; do
+    test -s "$root/skills/bdesk/references/$topic.md"
+done
 "$root/bin/node" -e 'console.log(process.version)'
 "$bin" private check | jq -e '.status=="verified"'
 # Simulate the previous source install with no reachable service sockets.
