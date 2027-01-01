@@ -177,6 +177,16 @@ fn separates_actions_and_limits_failure_details() {
         assert_eq!(category(action), action);
     }
     assert_eq!(category("private_untrusted"), "other");
+    assert_eq!(
+        operation(
+            "controller",
+            "private",
+            "press",
+            Instant::now(),
+            &json!({"status":"refused","code":"control_disabled"})
+        )["outcome"],
+        "control_disabled"
+    );
     let reply = json!({"status":"interrupted","code":"control_not_found","data":{
         "completed":2,"failed_step":3,"action":"read","stage":"resolve","effect":"none","reason":"control_not_found","next":"secret"}});
     let event = operation("controller", "private", "plan", Instant::now(), &reply);
