@@ -122,24 +122,12 @@ pub fn observe(
         / 86400;
     let locale = locale();
     let mut items = vec![];
-    for c in controls.iter().take(64) {
+    for (index, c) in controls.iter().take(64).enumerate() {
         if !ROLES.contains(&c.role) {
             continue;
         }
         let Some(parent) = parent(c) else { continue };
-        let actions = inspected
-            .and_then(|v| v["advertised"].as_array())
-            .map(|a| {
-                ACTIONS
-                    .iter()
-                    .filter(|s| {
-                        a.iter()
-                            .any(|v| v.as_str().is_some_and(|v| v.eq_ignore_ascii_case(s)))
-                    })
-                    .map(|s| s.to_string())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let actions = actions(index, inspected);
         let item = Item {
             role: c.role.into(),
             label: label(c, controls, parent),
@@ -154,4 +142,23 @@ pub fn observe(
         }
     }
     let _ = store::learn(&p, &id, &items);
+}
+
+// Inspect returns the target first and nearby controls after it. Filtering
+// must not transfer the target's capabilities to an eligible neighbor.
+pub(super) fn actions(index: usize, inspected: Option<&Value>) -> Vec<String> {
+    inspected
+        .filter(|_| index == 0)
+        .and_then(|v| v["advertised"].as_array())
+        .map(|a| {
+            ACTIONS
+                .iter()
+                .filter(|s| {
+                    a.iter()
+                        .any(|v| v.as_str().is_some_and(|v| v.eq_ignore_ascii_case(s)))
+                })
+                .map(|s| s.to_string())
+                .collect()
+        })
+        .unwrap_or_default()
 }

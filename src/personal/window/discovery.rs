@@ -31,6 +31,11 @@ fn window_class(info: &Props) -> Option<&str> {
     info.get("resourceClass")
         .and_then(|v| <&str>::try_from(v).ok())
 }
+fn map_id(info: &Props) -> Option<String> {
+    info.get("desktopFile")
+        .and_then(|v| <&str>::try_from(v).ok())
+        .map(str::to_owned)
+}
 type SurfaceInfo = ((u32, bool), Option<(u32, String)>);
 struct WindowInfo {
     pid: u32,
@@ -86,10 +91,7 @@ impl Seat {
             caption: caption.to_owned(),
             minimized,
             class: window_class(&info).map(str::to_owned),
-            desktop_id: info
-                .get("desktopFile")
-                .and_then(|v| <&str>::try_from(v).ok())
-                .map(str::to_owned),
+            desktop_id: map_id(&info),
         })
     }
 
@@ -214,7 +216,7 @@ impl Seat {
             caption,
             minimized,
             desktop_id,
-            class,
+            ..
         } = self.primary_window(id)?;
         if minimized {
             return Err("unsafe_window");
@@ -229,7 +231,7 @@ impl Seat {
         {
             return Err("application_not_focused");
         }
-        Ok(((peer, dialog), desktop_id.or(class).map(|name| (pid, name))))
+        Ok(((peer, dialog), desktop_id.map(|name| (pid, name))))
     }
 }
 
@@ -280,3 +282,6 @@ fn native_frame_does_not_gain_keyboard_focus_from_visibility() {
 fn require_document(found: bool) -> Check<()> {
     found.then_some(()).ok_or("active_window_required")
 }
+
+#[cfg(test)]
+mod identity_test;

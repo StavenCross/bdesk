@@ -4,10 +4,11 @@ use flate2::{Compression, read::MultiGzDecoder, write::GzEncoder};
 use std::{
     fs::{self, File},
     io::{Read, Write},
-    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     path::Path,
 };
 const LIMIT: usize = 1024 * 1024;
+const PENDING: &str = ".bdesk-map.pending";
 const SUFFIX: &str = ".bdesk-map.json.gz";
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -149,36 +150,55 @@ pub(super) fn learn(p: &Path, id: &str, rows: &[Item]) -> Result<()> {
     if !dirty {
         return Ok(());
     }
-    let mut tmp = tempfile::NamedTempFile::new_in(p).map_err(|_| IO)?;
-    tmp.as_file()
-        .set_permissions(fs::Permissions::from_mode(0o600))
+    // One reserved staging name per app under the directory lock. A process
+    // exit can leave this file behind, so both clear paths include it.
+    let pending = p.join(format!("{id}{PENDING}"));
+    if regular(&pending) {
+        fs::remove_file(&pending).map_err(|_| IO)?;
+    }
+    let mut tmp = File::options()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(&pending)
         .map_err(|_| IO)?;
     let mut enc = GzEncoder::new(&mut tmp, Compression::fast());
     enc.write_all(&serde_json::to_vec(&m).map_err(|_| IO)?)
         .map_err(|_| IO)?;
     enc.finish().map_err(|_| IO)?;
-    tmp.persist(path(p, id)?).map_err(|_| IO)?;
+    fs::rename(pending, path(p, id)?).map_err(|_| IO)?;
     Ok(())
 }
-fn ids(p: &Path) -> Result<Vec<String>> {
-    let mut out = Vec::new();
+fn ids(p: &Path, include_pending: bool) -> Result<Vec<String>> {
+    let mut out = std::collections::BTreeSet::new();
     for entry in fs::read_dir(p).map_err(|_| IO)? {
         let file = entry.map_err(|_| IO)?.file_name();
-        if let Some(id) = file.to_str().and_then(|n| n.strip_suffix(SUFFIX))
-            && path(p, id).is_ok()
+        if let Some(id) = file.to_str().and_then(|n| {
+            n.strip_suffix(SUFFIX)
+                .or_else(|| n.strip_suffix(PENDING).filter(|_| include_pending))
+        }) && path(p, id).is_ok()
         {
-            out.push(id.to_string())
+            out.insert(id.to_string());
         }
     }
-    out.sort();
-    Ok(out)
+    Ok(out.into_iter().collect())
 }
 fn clear(p: &Path, id: &str) -> Result<()> {
-    let f = path(p, id)?;
-    if !regular(&f) {
-        return Err(IO);
+    let mut removed = false;
+    let mut failed = false;
+    for f in [path(p, id)?, p.join(format!("{id}{PENDING}"))] {
+        if f.symlink_metadata()
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+        {
+            continue;
+        }
+        if regular(&f) && fs::remove_file(f).is_ok() {
+            removed = true
+        } else {
+            failed = true
+        }
     }
-    fs::remove_file(f).map_err(|_| IO)
+    (removed && !failed).then_some(()).ok_or(IO)
 }
 fn page(mut data: Value, offset: usize, rows: impl Iterator<Item = Value>) -> Value {
     data["items"] = json!([]);
@@ -216,12 +236,12 @@ pub(super) fn request(p: &Path, req: Request) -> Result<Value> {
             Ok(json!({"cleared":1}))
         }
         Request::ClearAll {} => {
-            let all = ids(p)?;
+            let all = ids(p, true)?;
             let failed = all.iter().filter(|id| clear(p, id).is_err()).count();
             Ok(json!({"cleared":all.len()-failed,"failed":failed}))
         }
         Request::List { offset } => {
-            let all = if on { ids(p)? } else { vec![] };
+            let all = if on { ids(p, false)? } else { vec![] };
             let rows = all.iter().map(|id| {
                 if let Ok(m) = read(p, id) {
                     let bytes = path(p, id)

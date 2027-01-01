@@ -165,3 +165,27 @@ fn reject_oversize_and_unknown_schema_without_replacing_them() {
     assert_eq!(result["failed"], 1);
     assert!(p.join("notes.json.gz").exists());
 }
+#[test]
+fn clear_includes_abandoned_staging_files_only() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("maps");
+    store::request(&p, Request::Enable {}).unwrap();
+    store::learn(&p, APP, &[row("View")]).unwrap();
+    store::request(&p, Request::Disable {}).unwrap();
+    let staged = p.join("org.example.Draw.bdesk-map.pending");
+    fs::rename(store::path(&p, APP).unwrap(), &staged).unwrap();
+    let other = p.join("other.pending");
+    fs::write(&other, "other").unwrap();
+    let link = p.join("org.example.Link.bdesk-map.pending");
+    symlink(&other, &link).unwrap();
+    let data = store::request(&p, Request::ClearAll {}).unwrap();
+    assert_eq!(data["failed"], 1);
+    assert!(!staged.exists());
+    assert!(link.is_symlink() && other.exists());
+}
+#[test]
+fn inspection_never_assigns_actions_to_neighbors() {
+    let details = json!({"advertised":["Show Menu","SYNTHETIC_SECRET"]});
+    assert_eq!(project::actions(0, Some(&details)), ["show menu"]);
+    assert!(project::actions(1, Some(&details)).is_empty());
+}
