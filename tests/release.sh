@@ -3,9 +3,10 @@
 set -euo pipefail
 workflow=.github/workflows/candidates.yml
 test -s "$workflow"
-# The Linux font backend needs fontconfig.pc even for the default checks.
-grep -Eq "^dnf install .* fontconfig-devel( |$)" packaging/hosted.sh
-grep -Eq "^dnf install .* dejavu-sans-fonts( |$)" packaging/hosted.sh
+# The default suite needs the font backend, a supported typeface and both host tools.
+for package in fontconfig-devel dejavu-sans-fonts libsecret kwrite; do
+    grep -Eq "^dnf install .* ${package}( |$)" packaging/hosted.sh
+done
 for file in packaging/{release,verify,draft,runner,hosted}.sh; do test -s "$file"; bash -n "$file"; done
 grep -qx '  workflow_dispatch:' "$workflow"
 grep -qx '  contents: read' "$workflow"
