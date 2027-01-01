@@ -26,6 +26,7 @@ pub(crate) type Guard = Box<dyn Fn() -> Result<()> + Send>;
 struct Client {
     catalog: Option<Vec<Value>>,
     guard: Option<Guard>,
+    read_deadline: Option<Instant>,
     child: Child,
     replies: Receiver<Value>,
     sequence: u64,
@@ -167,6 +168,7 @@ impl Client {
         let mut client = Self {
             catalog: None,
             guard,
+            read_deadline: None,
             child,
             replies,
             sequence: 0,
@@ -181,9 +183,15 @@ impl Client {
         writeln!(pipe, "{msg}").map_err(|_| LOST)
     }
     fn request(&mut self, method: &str, params: Value) -> Result<Value> {
+        let deadline = self
+            .read_deadline
+            .unwrap_or_else(|| Instant::now() + Duration::from_secs(40));
+        if Instant::now() >= deadline {
+            return Err(("unavailable", "observation_timeout"));
+        }
         self.sequence += 1;
         self.send(json!({"jsonrpc":"2.0","id":self.sequence,"method":method,"params":params}))?;
-        let deadline = Instant::now() + Duration::from_secs(40);
+
         loop {
             let reply = self
                 .replies
@@ -222,15 +230,7 @@ impl Client {
         let start = Instant::now();
         let result = self.request("tools/call", json!({"name":name,"arguments":arguments}));
         #[cfg(feature = "diagnostics")]
-        crate::diagnostics::record(
-            "browser",
-            "none",
-            name,
-            start,
-            result
-                .as_ref()
-                .unwrap_or(&json!({"status":"unknown","code":"connection_lost"})),
-        );
+        crate::diagnostics::browser(name, start, &result);
         let reply = result?;
         self.check_after_dispatch()?;
         // Playwright can silently select another tab after the user closes

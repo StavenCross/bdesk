@@ -19,8 +19,8 @@ separate. If busy, wait. Respect Stop and human takeover.
 Read only the relevant file beside this skill. Skip lookups for simple tasks.
 
 - **Complex goal** — check launch hints or `bdesk guide search "GOAL"` and
-  `bdesk guide show ID`. For unfamiliar native controls or gaps in a Guide use
-  `bdesk map info APP_ID`. [Guides and Maps](references/guides-and-maps.md)
+  `bdesk guide show ID`. Use attached `data.map_info` or live `data.observation` first.
+  For gaps use `bdesk map info APP_ID`. [Guides and Maps](references/guides-and-maps.md)
   show how to reuse and save a workflow. Check historical labels live.
 - **Repeated task or queue** — try `bdesk recipe list` and `bdesk recipe describe ID`.
   [Recipes](references/recipes.md) can process records locally with exact rules.

@@ -132,3 +132,24 @@ impl Surface {
         draft.document(&state.bus)
     }
 }
+
+impl DesktopState {
+    pub(super) fn owned_apps(
+        &self,
+        who: &Session,
+        ws: &Workspace,
+        validate: impl Fn() -> Result<()>,
+    ) -> Result<Value> {
+        let apps = self
+            .apps
+            .iter()
+            .filter(|a| &a.owner == who)
+            .map(|a| {
+                let (state, focused) = Surface::status(ws, a.pid);
+                json!({"app":a.id,"name":a.name,"focused":focused,"state":state})
+            })
+            .collect::<Vec<_>>();
+        validate()?;
+        Ok(json!({"apps":apps}))
+    }
+}

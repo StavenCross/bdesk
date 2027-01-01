@@ -1,6 +1,9 @@
 //! Share control references between private children and existing personal windows.
 //! Each control targets one observed frame under the current checkout.
 mod catalog;
+mod context;
+pub(super) use context::Context;
+pub(super) use context::authorized;
 mod discovery;
 #[cfg(test)]
 mod electron;
@@ -43,19 +46,7 @@ impl DesktopState {
             Backend::Private(ws) => Ok(ws),
             _ => Err(("refused", "private_only")),
         };
-        let validate = || {
-            if !live() {
-                return Err(("refused", "caller_gone"));
-            }
-            let mut state = seat.get()?;
-            if state.refresh {
-                return Err(("refused", "handoff"));
-            }
-            state
-                .control
-                .validate(who, proof, Instant::now())
-                .map_err(|e| ("refused", e))
-        };
+        let validate = || authorized(seat, who, proof, &live);
         validate()?;
         if op == "find" {
             let Backend::Personal { seat, .. } = &self.backend else {
@@ -88,22 +79,9 @@ impl DesktopState {
                 validate()?;
                 Ok(json!({"ids":ids}))
             }
-            "list" if arg == "owned" => {
-                let ws = private()?;
-                let apps = self
-                    .apps
-                    .iter()
-                    .filter(|a| &a.owner == who)
-                    .map(|a| {
-                        let (state, focused) = Surface::status(ws, a.pid);
-                        json!({"app":a.id,"name":a.name,"focused":focused,"state":state})
-                    })
-                    .collect::<Vec<_>>();
-                validate()?;
-                Ok(json!({"apps":apps}))
-            }
+            "list" if arg == "owned" => self.owned_apps(who, private()?, validate),
             "controls" | "focused" | "wait" | "web" | "tree" | "web-tree" | "diagnose"
-            | "diagnose-web" => self.discover(who, op, arg, web, seat, validate),
+            | "diagnose-web" => self.discover(who, op, arg, (web, None), seat, validate),
             "options" | "inspect" | "invoke" | "focus" | "hover" | "click" | "double-click"
             | "right-click" | "scroll-up" | "scroll-down" | "press" | "type" | "read"
             | "select" | "insert" | "append" | "choose" | "expand" | "collapse" | "set-value" => {
@@ -159,7 +137,13 @@ impl DesktopState {
                         .describe(&mut controls[0], &mut actions, offset, pid, window.dialog())
                         .map_err(|e| ("refused", e))?;
                     check()?;
-                    window.learn(self, who, "", &controls, Some(&details));
+                    crate::map::observe(
+                        || window.map_id(self, who),
+                        window.dialog(),
+                        &controls,
+                        Some(&details),
+                        vec![],
+                    );
                     let bounds = self.desktop.control_bounds(pid, &target).ok();
                     let mut reply = self.publish_controls(pid, window, editor, controls)?;
                     if let Some(rect) = bounds {
@@ -239,6 +223,25 @@ impl DesktopState {
                         }
                         check()
                     };
+                    if let (
+                        Backend::Personal { seat: display, .. },
+                        discovery::Selected::Personal { id, web, .. },
+                    ) = (&self.backend, &window)
+                    {
+                        let point = || display.control_point(id, *web, bounds);
+                        let [x, y] = point().ok_or(("refused", "no_control_geometry"))?;
+                        return self.checked_input(
+                            who,
+                            seat,
+                            proof,
+                            "desktop",
+                            ("pointer", &format!("{op}:{x},{y}")),
+                            (&live, || {
+                                confirm()?;
+                                (point() == Some([x, y])).then_some(()).ok_or(STALE)
+                            }),
+                        );
+                    }
                     return private()?.point(
                         window.client_pid(pid),
                         bounds,

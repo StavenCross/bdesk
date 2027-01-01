@@ -146,6 +146,38 @@ pub fn desktop(op: &str, arg: &str, body: &str, data: &mut Value) {
         .map(str::to_owned)
         .collect();
     if !found.is_empty() {
+        if data.get("map_info").is_some() {
+            data["map"] = json!({"historical":true,"ids":found});
+            return;
+        }
         data["map"] = json!({"historical":true,"ids":found,"next":"Unfamiliar controls? Use bdesk map info APP_ID before building an app plan. Check missing or stale labels live."})
     }
+}
+
+// Attach exactly the same historical projection that an explicit info query returns.
+pub fn info(id: &str) -> Option<Value> {
+    let p = root().ok()?;
+    if !store::enabled(&p) {
+        return None;
+    }
+    let data = run(&json!({"action":"info","id":id})).ok()?;
+    (store::enabled(&p)
+        && (data.get("overview").is_some()
+            || data["items"].as_array()?.iter().any(|group| {
+                group["controls"]
+                    .as_array()
+                    .is_some_and(|rows| rows.iter().any(|row| !row.is_null()))
+            })))
+    .then_some(data)
+}
+
+pub fn initial(id: &str) -> bool {
+    root().is_ok_and(|p| {
+        store::enabled(&p)
+            && store::read(&p, id).is_ok_and(|m| {
+                !m.items
+                    .iter()
+                    .any(|i| i.parent == "menu" && !i.ancestors.is_empty())
+            })
+    })
 }

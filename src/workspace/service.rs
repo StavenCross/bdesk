@@ -90,18 +90,8 @@ pub(crate) fn caller_present(socket: &UnixStream) -> bool {
     let mut fds = [PollFd::new(socket, PollFlags::empty())];
     matches!(poll(&mut fds, Some(&Timespec::default())), Ok(0))
 }
-fn read_line(socket: &UnixStream) -> Result<Vec<u8>> {
-    let mut line = Vec::new();
-    BufReader::new(socket)
-        .take(1024 * 1024)
-        .read_until(b'\n', &mut line)
-        .map_err(|_| LOST)?;
-    if line.last() != Some(&b'\n') {
-        return Err(LOST);
-    }
-    Ok(line)
-}
-
+mod line;
+use line::read_line;
 mod activation;
 pub(crate) use activation::connect;
 mod client;
@@ -204,14 +194,21 @@ impl Server {
         }
         #[cfg(feature = "diagnostics")]
         let started = crate::diagnostics::begin(r.trace);
-        let response = crate::reply(self.handle_live(&mut r, || caller_present(&stream)));
+        let mut response = crate::reply(self.handle_live(&mut r, || caller_present(&stream)));
+        if r.op == "app"
+            && r.arg == "wait"
+            && matches!(
+                response["code"].as_str(),
+                Some("controls_not_ready" | "traversal_limit")
+            )
+            && let (Some(desktop), Some(who)) = (&mut self.desktop, &r.session)
+        {
+            desktop.wait_context(who, &self.seat, &r.proof, &mut response, || {
+                caller_present(&stream)
+            });
+        }
         #[cfg(feature = "diagnostics")]
-        crate::diagnostics::controller(
-            self.target,
-            if r.op == "app" { &r.arg } else { &r.op },
-            started,
-            &response,
-        );
+        crate::diagnostics::controller(self.target, &r.op, &r.arg, started, &response);
         if writeln!(stream, "{response}").is_err() {
             if r.op == "browser" && r.arg == "call" {
                 crate::browser::task::discard_artifact(&response);

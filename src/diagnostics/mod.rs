@@ -169,7 +169,18 @@ fn unrecognized_content_is_never_returned() {
     assert_eq!(category("private_secret_marker"), "other");
     assert_eq!(category("browser_secret_marker"), "browser");
 }
-pub fn controller(target: crate::Target, op: &str, start: Instant, reply: &Value) {
+pub fn browser(name: &str, start: Instant, result: &crate::Result<Value>) {
+    record(
+        "browser",
+        "none",
+        name,
+        start,
+        result
+            .as_ref()
+            .unwrap_or(&json!({"status":"unknown","code":"connection_lost"})),
+    );
+}
+pub fn controller(target: crate::Target, op: &str, arg: &str, start: Instant, reply: &Value) {
     record(
         "controller",
         if target == crate::Target::Private {
@@ -177,7 +188,7 @@ pub fn controller(target: crate::Target, op: &str, start: Instant, reply: &Value
         } else {
             "personal"
         },
-        op,
+        if op == "app" { arg } else { op },
         start,
         reply,
     );
