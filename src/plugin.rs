@@ -162,9 +162,11 @@ pub fn list(app: Option<&str>) -> Result<Value> {
 pub fn describe(id: &str) -> Result<Value> {
     let c = Catalog::open()?;
     let s = c.load(id)?;
-    Ok(
+    Ok(crate::guide::describe(
+        "plugin",
+        id,
         json!({"id":id,"api":s.api,"version":s.version,"apps":s.apps,"enabled":c.enabled(&s),"desktop":s.desktop,"timeout_seconds":s.timeout_seconds.unwrap_or(15),"commands":s.commands}),
-    )
+    ))
 }
 pub fn call(
     id: &str,

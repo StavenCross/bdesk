@@ -7,6 +7,7 @@ mod focus;
 mod launch;
 mod observe;
 mod plan;
+pub(crate) use plan::valid_guide_plan;
 mod region;
 mod vision;
 use super::{

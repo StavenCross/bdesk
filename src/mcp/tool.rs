@@ -27,6 +27,9 @@ impl Tool {
         if matches!(self.0, "browser_call" | "plugin_call") {
             fields["arguments"] = json!({"type":"object"});
         }
+        if self.0 == "guide" {
+            fields = crate::guide::fields();
+        }
         if self.0 == "recipe" {
             fields = json!({"action":{"type":"string","description":"list, describe or run"},"id":{"type":"string"},"search":{"type":"string"},"arguments":{"type":"object"},"desktop":{"enum":["agent","human"],"type":"string"}});
         }
@@ -56,6 +59,9 @@ impl Tool {
             "required":self.2,"additionalProperties":false}})
     }
     pub(super) fn run(&self, args: &Value, private_browser: bool) -> Option<Value> {
+        if self.0 == "guide" {
+            return Self::format_response(self.0, envelope(crate::guide::run(args)));
+        }
         if self.0 == "recipe" {
             return Self::format_response(self.0, envelope(crate::plugin::recipe::mcp(args)?));
         }

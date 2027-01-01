@@ -19,6 +19,7 @@ pub fn explain(mut answer: Value, words: &[&str]) -> Value {
         return answer;
     };
     let (target, verb) = match words {
+        ["guide", ..] => return answer,
         ["personal", "app", rest @ ..] => ("personal", rest.first()),
         ["private", "app", rest @ ..] => ("private", rest.first()),
         ["private", "browser", rest @ ..] => ("private_browser", rest.first()),

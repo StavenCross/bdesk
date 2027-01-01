@@ -65,6 +65,7 @@ fn picker_without_url_requires_one_selected_tab_and_never_navigates() {
         } else {
             let data = result.unwrap();
             assert!(data["observation_required"] == true && !end);
+            assert_eq!(data["guide_search"], crate::guide::SEARCH);
             assert!(!data.to_string().contains(URL));
             let t = task.unwrap();
             assert!(t.shared);

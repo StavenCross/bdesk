@@ -39,7 +39,7 @@ pub fn report() -> Value {
     } else {
         "Follow the selected profile’s next step. A check opens a test tab."
     };
-    json!({"session":session,"version":env!("CARGO_PKG_VERSION"),"packaged":package::PACKAGED,"revision":package::REVISION,
+    json!({"guide_search":crate::guide::SEARCH,"session":session,"version":env!("CARGO_PKG_VERSION"),"packaged":package::PACKAGED,"revision":package::REVISION,
         "private":desktop(Target::Private),"personal":desktop(Target::Personal),
         "browser":{"pairing":"unchecked","enrollment":enrollment(),"missing":missing,"provider_error":provider,"next":next}})
 }
