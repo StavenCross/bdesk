@@ -1,8 +1,22 @@
 #!/usr/bin/env bash
-# Ensure manual CI stays read only and invalid inputs never reach GitHub.
+# Ensure checks stay read only and invalid inputs never reach GitHub.
 set -euo pipefail
 workflow=.github/workflows/candidates.yml
+# PRs use a read-only merge checkout. Candidate preparation stays manual.
+pr=.github/workflows/pr-checks.yml
+test -s "$pr"
+grep -qx '  pull_request:' "$pr"
+grep -qx '  contents: read' "$pr"
+grep -qx '    name: Bdesk PR checks' "$pr"
+grep -qx '          persist-credentials: false' "$pr"
+grep -Eq '^      - uses: actions/checkout@[a-f0-9]{40}$' "$pr"
+grep -qx '      - run: bash packaging/hosted.sh check' "$pr"
+! grep -Eq 'pull_request_target|: write|secrets\.|prepare|upload-artifact|^ +ref:' "$pr" || exit 1
 test -s "$workflow"
+# The default suite needs the font backend, a supported typeface and both host tools.
+for package in fontconfig-devel dejavu-sans-fonts libsecret kwrite; do
+    grep -Eq "^dnf install .* ${package}( |$)" packaging/hosted.sh
+done
 for file in packaging/{release,verify,draft,runner,hosted}.sh; do test -s "$file"; bash -n "$file"; done
 grep -qx '  workflow_dispatch:' "$workflow"
 grep -qx '  contents: read' "$workflow"

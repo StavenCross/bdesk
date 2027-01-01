@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -31,11 +32,9 @@ fields = {}
 
 
 def gh(endpoint, data=None, method="POST"):
-    cmd = ["gh", "api", endpoint]
-    if data is not None:
-        cmd.extend(["--method", method, "--input", "-"])
+    args = [] if data is None else ["--method", method, "--input", "-"]
     result = subprocess.run(
-        cmd,
+        ["gh", "api", endpoint, *args],
         input=json.dumps(data),
         capture_output=True,
         check=False,
@@ -44,7 +43,9 @@ def gh(endpoint, data=None, method="POST"):
         timeout=40,
     )
     if result.returncode:
-        raise RuntimeError("GitHub request failed: " + endpoint)
+        status = re.search(r" \(HTTP [0-9]{3}\)", result.stderr)
+        detail = status[0] if status else ""
+        raise RuntimeError(f"GitHub request failed: {endpoint}{detail}")
     value = json.loads(result.stdout)
     if endpoint == "graphql":
         if value.get("errors"):
