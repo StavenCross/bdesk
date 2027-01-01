@@ -161,7 +161,9 @@ A live, enabled `entry` or `text` row can include `interfaces` in its regular
 fields or compact attributes. Bdesk passes through the provider's `Text`
 and `EditableText` interface names without fetching contents. These hints
 are separate from native actions offered by `inspect`. An absent field
-is inconclusive. Interface support does not guarantee that a widget will
+is inconclusive. Bdesk skips these lookups during internal Plan target resolution
+and stops starting them after 100 ms on a page. A pending call can still take
+the full bus timeout. Interface support does not guarantee that a widget will
 accept a read or edit. Stored Application Maps do not acquire this field.
 
 For a tabbed editor, look for the active document in `app controls APP_REF entry`.

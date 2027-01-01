@@ -31,7 +31,7 @@ pub(super) fn handoff(
             gtk = ok(&["app", "launch", "gtk3-widget-factory"], "");
             gtk["app"].as_str().unwrap()
         };
-        let compact = (index == 0).then(|| ok(&["app", "controls", id, "entry", "--compact"], ""));
+        let compact = (index == 0).then(|| ok(&["app", "controls", id, "--compact", "entry"], ""));
         let controls = ok(&["app", "controls", id, "entry"], "");
         assert!(controls.to_string().len() < 2048);
         assert!(

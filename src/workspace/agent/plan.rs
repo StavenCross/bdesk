@@ -135,12 +135,12 @@ impl Run<'_> {
         }
         let page;
         let reference = if matches!(op, "shortcut" | "paste" | "keys") {
-            self.query(desktop, "controls", None, None, false, None)?;
+            self.query(desktop, "resolve", None, None, false, None)?;
             self.target
         } else if step.target.is_some() {
             unique(last, step.input())?
         } else {
-            page = self.query(desktop, "controls", role, name, false, None)?;
+            page = self.query(desktop, "resolve", role, name, false, None)?;
             unique(&page, step.input())?
         };
         self.ready()?;
