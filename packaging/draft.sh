@@ -18,7 +18,7 @@ exec 9<"$(git rev-parse --git-common-dir)"
 flock -n 9
 if [[ $source_id == local ]]; then
     notes=${3:?notes}
-    cp "$input"/bdesk-*.{json,tar.gz,tar.gz.sha256} "$out/"
+
 else
     notes=$input
     [[ $source_id =~ ^[0-9]+$ ]]
@@ -38,6 +38,7 @@ diff <(grep "^## " "$tmp/body") <(grep "^## " docs/release.md | tail -7)
 assets=()
 for edition in "${editions[@]}"; do
     name=$(bash packaging/release.sh identity "$edition")
+    if [[ $source_id == local ]]; then cp "$input/$name".{json,tar.gz,tar.gz.sha256} "$out/"; fi
     assets+=("$out/$name.tar.gz" "$out/$name.tar.gz.sha256")
 done
 sha256sum "${assets[@]}" > "$tmp/expected"

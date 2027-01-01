@@ -28,7 +28,7 @@ RUSTFLAGS="--remap-path-prefix=$PWD=/src --remap-path-prefix=$HOME=/build --rema
 unset CARGO_TARGET_DIR
 cargo build --release --locked --offline --no-default-features --features "$features"
 binary=$(sha256sum target/release/bdesk | cut -d' ' -f1)
-cargo run --example stage --offline --locked -- "$cache/rpms" "$work"
+cargo run --release --example stage --offline --locked -- "$cache/rpms" "$work"
 bash packaging/archive.sh "$work/$version-${revision:0:12}" "$work"
 archive=$(sha256sum "$work/$name.tar.gz" | cut -d' ' -f1)
 jq -n --arg revision "$revision" --arg version "$version" --arg edition "$2" \
