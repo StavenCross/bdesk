@@ -219,3 +219,40 @@ fn native_failure_names_the_operation_without_payload() {
         assert!(!reply.to_string().contains("fixture-content"));
     }
 }
+
+#[test]
+fn discovery_only_decorates_the_outer_result() {
+    let base = json!({"status":"verified","data":{"items":[],"name":"sample"}});
+    for (args, expected) in [
+        (
+            &["private", "browser", "select", "a"][..],
+            bdesk::skill::BROWSER,
+        ),
+        (&["browser", "attach"], bdesk::skill::BROWSER),
+        (&["personal", "app", "launch", "x"], bdesk::skill::DESKTOP),
+        (&["private", "app", "list", "owned"], bdesk::skill::DESKTOP),
+        (&["private", "checkout"], bdesk::skill::DESKTOP),
+        (&["guide", "show", "g"], bdesk::skill::GUIDES),
+        (&["recipe", "describe", "x"], bdesk::skill::RECIPES),
+        (&["plugin", "describe", "x"], bdesk::skill::PLUGINS),
+    ] {
+        let mut result = explain(base.clone(), args);
+        assert_eq!(
+            result["data"].as_object_mut().unwrap().remove("skill"),
+            Some(json!(expected))
+        );
+        assert_eq!(result, base);
+    }
+    for args in [
+        &["private", "app", "controls", "app"][..],
+        &["personal", "app", "press", "x"],
+        &["private", "app", "plan", "a"],
+        &["browser", "observe", "b"],
+        &["browser", "call", "b", "tool"],
+        &["guide", "save"],
+        &["plugin", "example", "list"],
+        &["recipe", "run", "test"],
+    ] {
+        assert_eq!(explain(base.clone(), args), base);
+    }
+}

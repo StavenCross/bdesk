@@ -62,14 +62,17 @@ impl Tool {
             "required":self.2,"additionalProperties":false}})
     }
     pub(super) fn run(&self, args: &Value, private_browser: bool) -> Option<Value> {
-        if self.0 == "map" {
-            return Self::format_response(self.0, envelope(crate::map::run(args)));
-        }
-        if self.0 == "guide" {
-            return Self::format_response(self.0, envelope(crate::guide::run(args)));
-        }
-        if self.0 == "recipe" {
-            return Self::format_response(self.0, envelope(crate::plugin::recipe::mcp(args)?));
+        if matches!(self.0, "map" | "guide" | "recipe") {
+            let mut answer = envelope(match self.0 {
+                "map" => crate::map::run(args),
+                "guide" => crate::guide::run(args),
+                _ => crate::plugin::recipe::mcp(args)?,
+            });
+            crate::guidance::skill::annotate(
+                &mut answer,
+                &[self.0, args["action"].as_str().unwrap_or_default()],
+            );
+            return Self::format_response(self.0, answer);
         }
         let optional = self
             .optional_argument()

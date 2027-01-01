@@ -1,10 +1,6 @@
 use super::{Tool, Value, json};
 impl Tool {
     pub(super) fn format_response(name: &str, mut answer: Value) -> Option<Value> {
-        // These tools return directly without desktop recovery.
-        if matches!(name, "recipe" | "map" | "guide") {
-            crate::guidance::skill::failure(&mut answer, &[name]);
-        }
         if name.ends_with("_screenshot") && answer["status"] == "verified" {
             let image = answer["data"].as_object_mut()?.remove("png")?;
             return Some(

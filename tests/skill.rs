@@ -112,3 +112,75 @@ fn empty_recipe_search_points_to_authoring_without_changing_successful_actions()
     );
     assert!(invoke(&["version"]).get("skill").is_none());
 }
+
+#[test]
+fn successful_discovery_points_to_the_topic_on_cli_and_mcp() {
+    use serde_json::json;
+    let home = tempfile::tempdir().unwrap();
+    let command = || {
+        let mut c = Command::new(support::BIN);
+        c.env_clear().env("HOME", home.path());
+        c
+    };
+    for (cli, name, args, topic) in [
+        (
+            &["map", "info", "org.example.Test"][..],
+            "map",
+            json!({"action":"info","id":"org.example.Test"}),
+            "guides-and-maps",
+        ),
+        (
+            &["guide", "search", "sample"],
+            "guide",
+            json!({"action":"search","query":"sample"}),
+            "guides-and-maps",
+        ),
+        (
+            &["recipe", "list"],
+            "recipe",
+            json!({"action":"list"}),
+            "recipes",
+        ),
+        (&["plugin", "list"], "plugin_list", json!({}), "plugins"),
+    ] {
+        let expected = format!("references/{topic}.md");
+        let result: Value =
+            serde_json::from_slice(&command().args(cli).output().unwrap().stdout).unwrap();
+        assert_eq!(result["status"], "verified");
+        assert_eq!(result["data"]["skill"], expected);
+        for compact in [false, true] {
+            let mut cmd = command();
+            cmd.arg("mcp");
+            if compact {
+                cmd.arg("--compact");
+            }
+            let mut proc = cmd
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut input = proc.stdin.take().unwrap();
+            for request in [
+                json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}),
+                json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+                json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":name,"arguments":args}}),
+            ] {
+                writeln!(input, "{request}").unwrap();
+            }
+            drop(input);
+            let out = proc.wait_with_output().unwrap();
+            let reply: Value = serde_json::from_slice(
+                out.stdout
+                    .trim_ascii()
+                    .rsplit(|b| *b == b'\n')
+                    .next()
+                    .unwrap(),
+            )
+            .unwrap();
+            let body: Value =
+                serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap())
+                    .unwrap();
+            assert_eq!(body["data"]["skill"], expected, "{name}");
+        }
+    }
+}

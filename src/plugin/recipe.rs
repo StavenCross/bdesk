@@ -101,7 +101,7 @@ impl Recipe {
 fn list(search: &str) -> Result<Value> {
     let c = catalog()?;
     let empty = || {
-        json!({"recipes":[],"skill":bdesk::skill::RECIPES,
+        json!({"recipes":[],
         "next":"For a repeatable workflow, test a small batch before saving a local Recipe."})
     };
     let entries = match fs::read_dir(&c.root) {
