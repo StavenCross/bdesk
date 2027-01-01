@@ -13,7 +13,7 @@ comments from the same identity on that commit. To request a review after
 a push, remove and reapply the label. Workflow reruns skip the request.
 
 By default GitHub Actions posts the comment. If CodeRabbit ignores that
-account, a maintainer can set the Actions secret `BDESK_CODERABBIT_TOKEN`
+account, a maintainer can set the Actions secret `REVIEWPAT`
 to a short-lived fine-grained StavenCross token restricted to this repository
 with pull requests read and write. This switches future requests to the owner.
 Trusted workflows can access repository secrets. Remove the secret and revoke

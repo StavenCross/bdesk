@@ -27,7 +27,7 @@ jobs:
       - name: Request once per commit and identity
         env:
           GH_TOKEN: ${{ github.token }}
-          OWNER_TOKEN: ${{ secrets.BDESK_CODERABBIT_TOKEN }}
+          OWNER_TOKEN: ${{ secrets.REVIEWPAT }}
           PR: ${{ github.event.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
