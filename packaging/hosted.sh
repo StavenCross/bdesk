@@ -6,7 +6,13 @@ if [[ $1 != check ]]; then
     test -n "$EXPECTED_VERSION"
 fi
 mkdir -p "$RUNNER_TEMP/candidates"
-docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/candidates:/out" \
+# Only PRs reuse downloads. Manual checks and both release builders stay clean.
+mounts=()
+if [[ $1 == check && ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
+    python3 -B .github/ci/downloads.py
+    mounts=(-v "$RUNNER_TEMP/cargo:/downloads/cargo" -v "$RUNNER_TEMP/npm:/downloads/npm")
+fi
+docker run --rm "${mounts[@]}" -v "$PWD:/src" -v "$RUNNER_TEMP/candidates:/out" \
     -e EXPECTED_VERSION -e MODE="$1" -e OWNER="$(id -u)" \
     registry.fedoraproject.org/fedora@sha256:e6211d5eccca3efae455f5935b36c2a359b3e4a0d2350287f261786f84f13a2e \
     bash -euc '

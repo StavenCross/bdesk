@@ -46,6 +46,10 @@ tested and any untested steps in the PR.
 
 ## Tests
 
+Every pull request reports **Bdesk PR checks**. Only [listed prose files](.github/ci/route.py) can take the short path. It checks whitespace, conflict markers and relative Markdown file links. External sites and section anchors are outside its scope. Deletions, renames, release instructions, packaged files, mixed changes and uncertain diffs run the full suite.
+
+Full checks reuse Cargo and npm downloads on repeat runs of the same PR. A cache miss fetches dependencies normally. All three Rust configurations, release contracts and extension checks still run. Manual checks and release candidates start without these caches.
+
 Run `just check` or use the Cargo commands in [Building](docs/build.md). For browser changes run the extension checks through staging. For launch or control changes exercise the packaged executable in a disposable graphical login. A passing unit test cannot demonstrate where a physical click landed.
 
 ## Try it on a desktop

@@ -4,6 +4,9 @@ set -euo pipefail
 workflow=.github/workflows/candidates.yml
 # PRs use a read-only merge checkout. Candidate preparation stays manual.
 pr=.github/workflows/pr-checks.yml
+grep -qx "          fetch-depth: 2" "$pr"
+grep -q "python3 -B .github/ci/route.py" "$pr"
+test "$(grep -Ec 'uses: actions/cache@[a-f0-9]{40}$' "$pr")" = 2
 test -s "$pr"
 grep -qx '  pull_request:' "$pr"
 grep -qx '  contents: read' "$pr"

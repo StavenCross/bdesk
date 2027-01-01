@@ -18,4 +18,29 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - id: route
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -B .github/ci/route.py
+      - if: steps.route.outputs.path != 'docs'
+        run: python3 -B -m unittest discover .github/ci
+      - id: cargo
+        if: steps.route.outputs.path != 'docs'
+        continue-on-error: true
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ${{ runner.temp }}/cargo
+          key: bdesk-v1-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packaging/hosted.sh', 'rust-toolchain.toml', 'Cargo.lock') }}
+      - id: npm
+        if: steps.route.outputs.path != 'docs'
+        continue-on-error: true
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ${{ runner.temp }}/npm
+          key: bdesk-v1-npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packaging/hosted.sh', 'rust-toolchain.toml', 'extension/package-lock.json', 'provider/package-lock.json') }}
       - run: bash packaging/hosted.sh check
+        if: steps.route.outputs.path != 'docs'
+        env:
+          CARGO_HIT: ${{ steps.cargo.outputs.cache-hit }}
+          NPM_HIT: ${{ steps.npm.outputs.cache-hit }}

@@ -4,6 +4,11 @@ set -euo pipefail
 test "$EUID" != 0
 curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
 export PATH="$HOME/.cargo/bin:$PATH"
+if [[ $MODE == check && -d /downloads/cargo ]]; then
+    mkdir -p "$HOME/.cargo/registry" "$HOME/.npm"
+    ln -s /downloads/cargo "$HOME/.cargo/registry/cache"
+    ln -s /downloads/npm "$HOME/.npm/_cacache"
+fi
 cargo fetch --locked
 bash packaging/inputs.sh "$HOME/.cache/bdesk-inputs"
 for part in provider extension; do
