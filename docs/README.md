@@ -64,4 +64,4 @@ you hold. To see an example of how to inspect results, try [native controls](nat
 ## Develop Bdesk
 [Check release candidates](candidates.md)
 
-[Build and test](build.md) · [Contribute](../CONTRIBUTING.md) · [Triage issues](issue-triage.md) · [Triage PRs](pr-triage.md) · [Prepare a release](release.md)
+[Build and test](build.md) · [Contribute](../CONTRIBUTING.md) · [Triage issues](issue-triage.md) · [Triage PRs](pr-triage.md) · [Request CodeRabbit](coderabbit.md) · [Prepare a release](release.md)

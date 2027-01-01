@@ -1,0 +1,57 @@
+name: Request CodeRabbit review
+on:
+  pull_request_target:
+    types: [labeled]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  request:
+    if: >-
+      github.repository == 'StavenCross/bdesk' &&
+      github.event.label.name == 'coderabbit-review' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.state == 'open' &&
+      !github.event.pull_request.draft &&
+      github.run_attempt == 1 &&
+      ((github.event.sender.id == 8681685 && github.event.sender.login == 'StavenCross') ||
+       (github.event.sender.id == 376331455 && github.event.sender.login == 'bdesk-review-bot[bot]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: coderabbit-request-${{ github.event.number }}
+      cancel-in-progress: false
+    steps:
+      # Use GitHub metadata only. Never check out the labeled branch.
+      - name: Request once per commit and identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_TOKEN: ${{ secrets.BDESK_CODERABBIT_TOKEN }}
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          repo=repos/StavenCross/bdesk
+          author='github-actions[bot]'
+          if [[ -n "$OWNER_TOKEN" ]]; then
+            export GH_TOKEN="$OWNER_TOKEN"
+            [[ "$(gh api user --jq .id)" == 8681685 ]] || exit 1
+            author=StavenCross
+          fi
+          body=$(printf '@coderabbitai review\n\n<!-- bdesk-review:%s -->' "$HEAD_SHA")
+          comments=$(gh api --paginate --slurp "$repo/issues/$PR/comments?per_page=100")
+          if jq -e --arg author "$author" --arg body "$body" \
+            'any(.[][]; .user.login == $author and .body == $body)' <<< "$comments" >/dev/null; then
+            echo "Request already posted for this revision."
+            exit 0
+          fi
+          live=$(gh api "$repo/pulls/$PR")
+          if ! jq -e --arg sha "$HEAD_SHA" '
+            .state == "open" and .draft == false and .head.sha == $sha and
+            .base.ref == "main" and any(.labels[]; .name == "coderabbit-review")
+          ' <<< "$live" >/dev/null; then
+            echo "Request no longer current."
+            exit 0
+          fi
+          gh api "$repo/issues/$PR/comments" -f body="$body" --jq .html_url
