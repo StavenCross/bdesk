@@ -18,6 +18,13 @@ chmod +x "$tmp/tools/systemctl"
 export PATH=$tmp/tools:$PATH
 bash "$dev/install.sh" --accept-local-diagnostics
 "$bin" health | jq -e '.data.edition=="diagnostics"'
+(
+    exec 8<"$HOME/.local/share/bdesk"
+    flock -x 8
+    previous=$(sha256sum "$log")
+    "$bin" health | jq -e '.data.collection=="degraded"'
+    test "$(sha256sum "$log")" = "$previous"
+)
 if "$bin" 'synthetic-private-marker' >/dev/null; then exit 1; fi
 bash tests/identity.sh "$bin"
 jq -es 'any(.[];.kind=="operation") and any(.[];.kind=="error") and any(.[];.source=="mcp")' "$log"
@@ -53,4 +60,8 @@ bash "$prod/install.sh"
 echo '{"jsonrpc":"2.0","id":2,"method":"ping"}' >&"${OLD[1]}"
 read -r -t 5 reply <&"${OLD[0]}"
 jq -e '.id==2' <<< "$reply"
+echo '{"jsonrpc":"2.0","method":"notifications/initialized"}' >&"${OLD[1]}"
+echo '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"private_checkout","arguments":{}}}' >&"${OLD[1]}"
+read -r -t 5 reply <&"${OLD[0]}"
+jq -e '.error.message=="Restart Bdesk after changing packages"' <<< "$reply"
 test "$(sha256sum "$log")" = "$before"

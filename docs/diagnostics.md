@@ -12,7 +12,7 @@ bdesk version
 bdesk health
 ```
 
-Expect edition `diagnostics` and the development warning. Open fresh MCP clients. Only a selected packaged diagnostics executable writes events. Stop and status remain available across editions. Restore production by following the same idle procedure and running `bash install.sh` in the standard package. Verify edition `production`. Restart clients. Switching back leaves existing records on disk.
+Expect edition `diagnostics` and the development warning. Open fresh MCP clients. Only a selected packaged diagnostics executable writes events. CLI Stop and status remain available across editions. Restart a stale MCP process before calling tools. Restore production by following the same idle procedure and running `bash install.sh` in the standard package. Verify edition `production`. Restart clients. Switching back leaves existing records on disk.
 
 ## Local storage
 
@@ -22,7 +22,7 @@ The owner-only directory is `~/.local/state/bdesk/diagnostics`. A single JSONL s
 
 ## Reading the events
 
-- Operation and error records use fixed categories, wall time in Unix milliseconds, elapsed microseconds, response byte length and available result counts. Unknown names become other. A temporary trace number links client and controller work. Nested calls can overlap. Do not sum their durations. Infer repeated operations only within known task boundaries.
+- Operation and error records use fixed categories, wall time in Unix milliseconds, elapsed microseconds, response byte length where available (images omitted) and available result counts. Unknown names become other. A temporary trace number links client and controller work. Nested calls can overlap. Do not sum their durations. Infer repeated operations only within known task boundaries.
 - Samples aggregate active viewer or controller work over at least one second. CPU fields are cumulative process ticks, RSS is in pages, pending counts queued records and lost counts dropped writes. Viewer render time is in microseconds and over_budget counts missed rendering deadlines. It cannot measure physical display refresh. Inactive periods may have no samples.
 - No raw input, text, URLs, images, identifiers from sessions, arguments, clipboard, UI trees or free-form errors are recorded. Timing and frequency can still reveal usage patterns. All analysis stays local.
 

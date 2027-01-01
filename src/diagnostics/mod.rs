@@ -110,9 +110,9 @@ pub fn record(
         || reply.get("error").is_some()
         || reply["status"].as_str().is_some_and(|s| s != "verified");
     let reason = match reply["code"].as_str() {
-        Some("stale_reference" | "stale_control") => "stale",
+        Some("stale_reference" | "stale_control" | "stale_checkout") => "stale",
         Some("busy" | "in_flight" | "checkout_busy") => "busy",
-        Some("stopped" | "handback" | "human_takeover") => "interrupted",
+        Some("stopped" | "handback" | "human_takeover" | "human_control") => "interrupted",
         Some("connection_lost" | "browser_unavailable") => "connection",
         _ if failed => "other",
         _ => "ok",
@@ -123,7 +123,7 @@ pub fn record(
     emit(
         json!({"kind":if failed{"error"}else{"operation"},"source":source,"desktop":desktop,
         "operation":category(op),"outcome":reason,"duration_us":start.elapsed().as_micros(),
-        "bytes":reply.to_string().len(),"count":count}),
+        "bytes":if category(op)=="capture" || reply["content"][1]["type"]=="image" || reply["content"][0]["type"]=="image"{None}else{Some(reply.to_string().len())},"count":count}),
         matches!(source, "controller" | "viewer"),
     );
 }
@@ -165,6 +165,7 @@ pub fn sample(source: &'static str, frame: Option<(Instant, u64)>) {
 }
 #[test]
 fn unrecognized_content_is_never_returned() {
+    assert_eq!(category("web-tree"), "query");
     assert_eq!(category("private_secret_marker"), "other");
     assert_eq!(category("browser_secret_marker"), "browser");
 }

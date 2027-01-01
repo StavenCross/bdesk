@@ -55,6 +55,7 @@ you hold. To see an example of how to inspect results, try [native controls](nat
 
 ## Maintain and troubleshoot
 
+- [Use the local diagnostics edition](diagnostics.md)
 - [Understand local data](../README.md#privacy), [Map storage](application-maps.md#privacy-and-cleanup) and [app profiles](native-controls.md#agent-desktop-app-data)
 - [Recover an interrupted Plan](native-plans.md#results-and-recovery) or [diagnose a missing Recipe](recipes.md#if-hello-world-is-missing)
 - [Upgrade, roll back or uninstall](build.md#maintenance)

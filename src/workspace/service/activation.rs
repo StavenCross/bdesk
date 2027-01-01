@@ -29,6 +29,9 @@ fn eligible(packaged: bool, op: &str, err: ErrorKind) -> bool {
 }
 
 pub(crate) fn connect(target: Target, op: &str, path: &Path) -> Result<UnixStream> {
+    if !matches!(op, "stop" | "status") && bdesk::package::superseded() {
+        return Err(super::MISMATCH);
+    }
     let unavailable = match target {
         Target::Personal => ("unavailable", "personal_service_unavailable"),
         Target::Private => super::IO,

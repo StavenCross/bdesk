@@ -41,7 +41,8 @@ for edition in "${editions[@]}"; do
     tar -xzf "$out/$file" --no-same-owner -C "$work" -- "$name"
     test -s "$root/licenses/INDEX"
     awk '{print $1,"v"$2}' "$root/licenses/INDEX" | sort -u | diff - "$work/packaged"
-    if grep -Eq '(^|/)(diagnostics/|[^/]*\.(log|jsonl)(\.|$))' "$root/SHA256SUMS"; then exit 1; fi
+    cut -c67- "$root/SHA256SUMS" > "$work/list"
+    if grep -Eq '(^|/)(diagnostics/|[^/]*\.(log|jsonl)(\.|$))' "$work/list"; then exit 1; fi
     test -z "$(find "$root" ! -type d ! -type f -print -quit)"
     (cd "$root"; sha256sum --quiet --strict -c SHA256SUMS
      find . -type f ! -path ./SHA256SUMS -printf '%P\n' | LC_ALL=C sort > "$work/files"

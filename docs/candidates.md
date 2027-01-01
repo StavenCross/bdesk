@@ -10,6 +10,8 @@ Use the [build prerequisites](build.md) and a clean clone. Populate the caches a
 just check
 just extension-check
 just package production "$out"
+# From the second clean clone of the same revision, using the same output directory
+just package diagnostics "$out"
 just verify-release "$out"
 ```
 

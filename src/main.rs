@@ -162,14 +162,21 @@ bdesk private click WINDOW_REF X,Y | drag WINDOW_REF X,Y:X,Y    Inside the obser
     };
     let answer = guidance::explain(envelope(result), &words);
     #[cfg(feature = "diagnostics")]
-    if words != ["version"] {
+    let answer = if words != ["version"] {
         let (desktop, op) = match words.as_slice() {
             [d, "app", op, ..] | [d @ ("private" | "personal"), op, ..] => (*d, *op),
             [op, ..] => ("", *op),
             _ => ("", ""),
         };
         diagnostics::record("cli", diagnostics::desktop(desktop), op, started, &answer);
-    }
+        let mut answer = answer;
+        if words == ["health"] {
+            answer["data"]["collection"] = json!(diagnostics::state());
+        }
+        answer
+    } else {
+        answer
+    };
     use std::io::Write;
     let mut output = std::io::stdout().lock();
     if writeln!(output, "{answer}").is_err() || output.flush().is_err() {

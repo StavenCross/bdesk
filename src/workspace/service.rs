@@ -206,7 +206,12 @@ impl Server {
         let started = crate::diagnostics::begin(r.trace);
         let response = crate::reply(self.handle_live(&mut r, || caller_present(&stream)));
         #[cfg(feature = "diagnostics")]
-        crate::diagnostics::controller(self.target, &r.op, started, &response);
+        crate::diagnostics::controller(
+            self.target,
+            if r.op == "app" { &r.arg } else { &r.op },
+            started,
+            &response,
+        );
         if writeln!(stream, "{response}").is_err() {
             if r.op == "browser" && r.arg == "call" {
                 crate::browser::task::discard_artifact(&response);

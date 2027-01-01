@@ -82,6 +82,9 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
             }
             crate::guidance::skill::catalog(tools)
         }
+        "tools/call" if bdesk::package::superseded() => {
+            return Some(error(id, -32002, "Restart Bdesk after changing packages"));
+        }
         "tools/call" => {
             let requested = params["name"].as_str().unwrap_or_default();
             let empty = json!({});

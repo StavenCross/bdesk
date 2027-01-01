@@ -190,6 +190,21 @@ pub const REVISION: Option<&str> = if PACKAGED {
 } else {
     None
 };
+// An old process can outlive an idle installer switch. Only installed packages
+// follow the selector. Standalone staged verification has no selector.
+pub fn superseded() -> bool {
+    if !PACKAGED {
+        return false;
+    }
+    let (Some(home), Ok(exe)) = (std::env::home_dir(), std::env::current_exe()) else {
+        return false;
+    };
+    let Ok(root) = home.join(".local/share/bdesk").canonicalize() else {
+        return false;
+    };
+    exe.starts_with(root.join("packages"))
+        && root.join("current/bin/bdesk").canonicalize().as_ref().ok() != Some(&exe)
+}
 pub fn endpoint(name: &str) -> String {
     let path = tag(name, REVISION);
     #[cfg(feature = "diagnostics")]

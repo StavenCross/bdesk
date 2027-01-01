@@ -42,6 +42,13 @@ bash packaging/verify.sh portable "$tmp" production
 touch "$tmp/extra"
 candidate extra
 if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
+mkdir "$tmp/$name/diagnostics"
+touch "$tmp/$name/diagnostics/fixture"
+(cd "$tmp/$name"; sha256sum bin/bdesk diagnostics/fixture licenses/INDEX > SHA256SUMS)
+candidate
+if bash packaging/verify.sh portable "$tmp" production; then exit 1; fi
+rm "$tmp/$name/diagnostics/fixture"
+rmdir "$tmp/$name/diagnostics"
 # Re-sign a contaminated candidate to exercise the binary scan independently.
 printf '\n# bdesk.jsonl\n' >> "$tmp/$name/bin/bdesk"
 (cd "$tmp/$name"; sha256sum bin/bdesk licenses/INDEX > SHA256SUMS)

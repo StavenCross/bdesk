@@ -122,8 +122,11 @@ pub fn selected() -> bool {
 }
 pub fn write(line: &[u8]) -> io::Result<()> {
     let home = std::env::home_dir().ok_or(io::ErrorKind::NotFound)?;
-    let dir = directory(&home)?;
+    // The installer holds this same directory exclusively while switching.
+    let selector = File::open(home.join(".local/share/bdesk"))?;
+    selector.try_lock_shared()?;
     require(selected())?;
+    let dir = directory(&home)?;
     append(&dir, line, LIMIT)
 }
 #[test]
