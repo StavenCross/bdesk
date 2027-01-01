@@ -25,6 +25,35 @@ bdesk recipe list hello
 bdesk recipe describe hello-world
 ```
 
+### If Hello world is missing
+
+Use the same terminal and data directory as the copy step. These checks only
+inspect the files and the catalog. No browser pairing or desktop input is needed.
+
+```bash
+recipe="${XDG_DATA_HOME:-$HOME/.local/share}/bdesk/recipes/hello-world"
+printf '%s\n' "$recipe"
+ls -l "$recipe/recipe.json" "$recipe/run"
+cat "$recipe/recipe.json"
+bdesk recipe list hello
+bdesk recipe describe hello-world
+```
+
+For example, with `XDG_DATA_HOME=/tmp/bdesk-example/data`, the two files belong
+directly in `/tmp/bdesk-example/data/bdesk/recipes/hello-world/`.
+
+| What you see | What to check |
+| --- | --- |
+| `list` returns an empty `data.recipes` array | Check the printed directory. A copy in a different data directory is invisible to this shell. |
+| The list entry or `describe` reports `invalid_recipe` | Check for a nested folder and compare `"id": "hello-world"` in `recipe.json` with the folder name. They must match. |
+| `recipe_not_executable` | Check the execute bits on `run` in the `ls -l` output. |
+
+On a fresh copy, `list` shows `hello-world` with `enabled: false` and
+`ready: false`. That is expected before enabling it. Check that `describe`
+shows the printed directory in `data.path` and `1.0.0` in `data.version`.
+
+### Enable and run Hello world
+
 **Only enable code you trust.** A recipe runs as your Linux user. It can access
 files, the network and applications. This is not a sandbox. Enabling records
 the declared version. Edits that keep that version take effect immediately.
