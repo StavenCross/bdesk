@@ -28,7 +28,7 @@ impl Tool {
             fields["arguments"] = json!({"type":"object"});
         }
         if self.0 == "map" {
-            fields = json!({"action":{"type":"string","enum":["list","info","search","branch","enable","disable","clear","clear-all"]},"id":{"type":"string"},"query":{"type":"string"},"offset":{"type":"integer","minimum":0}});
+            fields = json!({"action":{"type":"string","enum":["list","info","search","branch","enable","disable","clear","clear-all"]},"full":{"type":"boolean"},"id":{"type":"string"},"query":{"type":"string"},"offset":{"type":"integer","minimum":0}});
         }
         if self.0 == "guide" {
             fields = crate::guide::fields();

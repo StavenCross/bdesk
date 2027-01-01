@@ -12,7 +12,7 @@ fn maps_are_optional_shared_and_never_an_input_target() {
             .unwrap();
         serde_json::from_slice(&out.stdout).unwrap()
     };
-    assert_eq!(map(&["list"])["data"]["enabled"], false);
+    assert_eq!(map(&["list"])["data"]["enabled"], true);
     assert_eq!(map(&["enable"])["data"]["enabled"], true);
     assert_eq!(
         map(&["info", "org.example.Test"])["data"]["items"],
@@ -20,6 +20,7 @@ fn maps_are_optional_shared_and_never_an_input_target() {
     );
     assert_ne!(map(&["clear", "../other"])["status"], "verified");
     assert_eq!(map(&["disable"])["data"]["enabled"], false);
+    assert_eq!(map(&["list"])["data"]["enabled"], false);
     assert_eq!(map(&["clear-all"])["data"]["cleared"], 0);
 }
 

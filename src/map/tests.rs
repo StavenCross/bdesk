@@ -12,6 +12,7 @@ fn row(name: &str) -> Item {
         day: 1,
         actions: vec![],
         shortcut: None,
+        ancestors: vec![],
     }
 }
 #[test]
@@ -42,6 +43,7 @@ fn merge_partial_pages_and_restart_without_retaining_ui_content() {
         store::request(
             &p,
             Request::Info {
+                full: false,
                 id: APP.into(),
                 offset: 0
             }
@@ -230,4 +232,46 @@ fn inspection_never_assigns_actions_to_neighbors() {
     let details = json!({"advertised":["Show Menu","SYNTHETIC_SECRET"]});
     assert_eq!(project::actions(0, Some(&details)), ["show menu"]);
     assert!(project::actions(1, Some(&details)).is_empty());
+}
+
+#[test]
+fn keep_duplicate_labels_in_distinct_observed_branches() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("maps");
+    let mut x = row("Apply");
+    x.ancestors = vec!["File".into(), "Export".into()];
+    let mut y = x.clone();
+    y.ancestors[1] = "Print".into();
+    store::learn(&p, APP, &[x, y]).unwrap();
+    let r = store::request(
+        &p,
+        Request::Info {
+            id: APP.into(),
+            offset: 0,
+            full: false,
+        },
+    )
+    .unwrap();
+    assert_eq!(r["count"], 2);
+    assert_eq!(r["items"][0]["ancestors"], json!(["File", "Export"]));
+    assert_eq!(r["items"][1]["ancestors"], json!(["File", "Print"]));
+    let b = store::request(
+        &p,
+        Request::Branch {
+            id: APP.into(),
+            query: "export".into(),
+            offset: 0,
+        },
+    )
+    .unwrap();
+    assert_eq!(b["items"].as_array().unwrap().len(), 1);
+}
+#[test]
+fn existing_directory_without_enable_marker_keeps_opt_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("maps");
+    fs::create_dir(&p).unwrap();
+    fs::set_permissions(&p, fs::Permissions::from_mode(0o700)).unwrap();
+    store::learn(&p, APP, &[row("Help")]).unwrap();
+    assert!(!store::enabled(&p) && !store::exists(&p, APP));
 }

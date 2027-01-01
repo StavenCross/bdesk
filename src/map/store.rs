@@ -35,30 +35,9 @@ fn regular(p: &Path) -> bool {
 pub(super) fn exists(p: &Path, id: &str) -> bool {
     path(p, id).is_ok_and(|f| regular(&f))
 }
-pub(super) fn enabled(p: &Path) -> bool {
-    p.symlink_metadata()
-        .is_ok_and(|m| m.is_dir() && m.mode() & 0o077 == 0)
-        && regular(&p.join(".enabled"))
-}
-fn lock(p: &Path, auto: bool) -> Result<File> {
-    if !auto {
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .recursive(true)
-            .create(p)
-            .map_err(|_| IO)?;
-    }
-    let dir = File::options()
-        .read(true)
-        .custom_flags((rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::DIRECTORY).bits() as i32)
-        .open(p)
-        .map_err(|_| IO)?;
-    dir.try_lock().map_err(|_| ("unavailable", "map_busy"))?;
-    if dir.metadata().map_err(|_| IO)?.mode() & 0o077 != 0 {
-        return Err(IO);
-    }
-    Ok(dir)
-}
+mod settings;
+pub(super) use settings::enabled;
+use settings::lock;
 pub(super) fn read(p: &Path, id: &str) -> Result<Map> {
     let f = path(p, id)?;
     if f.symlink_metadata()
@@ -99,7 +78,7 @@ pub(super) fn learn(p: &Path, id: &str, rows: &[Item]) -> Result<()> {
     if rows.is_empty() || !enabled(p) {
         return Ok(());
     }
-    let _guard = lock(p, true)?;
+    let _guard = lock(p)?;
     if !enabled(p) {
         return Ok(());
     }
@@ -111,14 +90,21 @@ pub(super) fn learn(p: &Path, id: &str, rows: &[Item]) -> Result<()> {
             continue;
         }
         let pos = m.items.iter().position(|v| {
-            (v.surface.as_str(), &v.parent, &v.role, &v.label, &v.locale)
-                == (
-                    row.surface.as_str(),
-                    &row.parent,
-                    &row.role,
-                    &row.label,
-                    &row.locale,
-                )
+            (
+                v.surface.as_str(),
+                &v.parent,
+                &v.ancestors,
+                &v.role,
+                &v.label,
+                &v.locale,
+            ) == (
+                row.surface.as_str(),
+                &row.parent,
+                &row.ancestors,
+                &row.role,
+                &row.label,
+                &row.locale,
+            )
         });
         let mut next = row.clone();
         let old = if let Some(i) = pos {
@@ -207,7 +193,7 @@ fn page(mut data: Value, offset: usize, rows: impl Iterator<Item = Value>) -> Va
     data["items"] = json!([]);
     for row in rows.skip(offset) {
         let n = data["items"].as_array().unwrap().len();
-        if n == 12 || data.to_string().len() + row.to_string().len() > 1980 {
+        if n == 12 || (n > 0 && data.to_string().len() + row.to_string().len() > 1980) {
             data["next_offset"] = json!(offset + n);
             break;
         }
@@ -216,21 +202,14 @@ fn page(mut data: Value, offset: usize, rows: impl Iterator<Item = Value>) -> Va
     data
 }
 pub(super) fn request(p: &Path, req: Request) -> Result<Value> {
-    let _guard = lock(p, false)?;
+    let _guard = lock(p)?;
     let on = enabled(p);
-    let marker = p.join(".enabled");
+
     match req {
         Request::Enable {} | Request::Disable {} => {
             let enable = matches!(req, Request::Enable {});
-            if enable && !on {
-                File::options()
-                    .write(true)
-                    .create_new(true)
-                    .mode(0o600)
-                    .open(marker)
-                    .map_err(|_| IO)?;
-            } else if !enable && on {
-                fs::remove_file(marker).map_err(|_| IO)?;
+            if enable != on {
+                settings::set(p, enable)?;
             }
             Ok(json!({"enabled":enable}))
         }
@@ -262,18 +241,19 @@ pub(super) fn request(p: &Path, req: Request) -> Result<Value> {
         _ if !on => Err(("refused", "maps_disabled")),
         other => {
             let (id, offset, query, branch) = match other {
-                Request::Info { id, offset } => (id, offset, None, false),
-                Request::Search { id, offset, query } => (id, offset, Some(query), false),
-                Request::Branch { id, offset, query } => (id, offset, Some(query), true),
+                Request::Info { id, offset, full } => {
+                    let m = read(p, &id)?;
+                    let rows = m.items.get(offset..).ok_or(BAD)?;
+                    return Ok(display::info(&id, rows, m.full, full));
+                }
+                Request::Search { id, offset, query } => (id, offset, query, false),
+                Request::Branch { id, offset, query } => (id, offset, query, true),
                 _ => return Err(BAD),
             };
-            if query
-                .as_ref()
-                .is_some_and(|q| q.trim().is_empty() || q.len() > 256)
-            {
+            if query.trim().is_empty() || query.len() > 256 {
                 return Err(BAD);
             }
-            let q = query.unwrap_or_default().to_lowercase();
+            let q = query.to_lowercase();
             let m = read(p, &id)?;
             Ok(page(
                 json!({"id":id,"historical":true,"partial":true,"full":m.full,"live":"app controls"}),
@@ -282,7 +262,8 @@ pub(super) fn request(p: &Path, req: Request) -> Result<Value> {
                     .iter()
                     .filter(|v| {
                         if branch {
-                            return v.parent.to_lowercase() == q;
+                            return v.parent.to_lowercase() == q
+                                || v.ancestors.iter().any(|s| s.to_lowercase() == q);
                         }
                         [&v.parent, &v.role, v.label.as_ref().unwrap_or(&v.role)]
                             .iter()

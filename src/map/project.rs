@@ -26,6 +26,7 @@ const ACTIONS: &[&str] = &[
 const PARENTS: &[&str] = &[
     "menu bar",
     "tab list",
+    "tab",
     "container",
     "window",
     "dialog",
@@ -52,7 +53,9 @@ pub(super) fn shortcut(index: usize, inspected: Option<&Value>) -> Option<String
         .map(str::to_owned)
 }
 pub(super) fn valid(i: &Item) -> bool {
-    matches!(i.surface.as_str(), "window" | "dialog")
+    i.ancestors.len() <= 8
+        && i.ancestors.iter().all(|s| allowed("menu", s))
+        && matches!(i.surface.as_str(), "window" | "dialog")
         && PARENTS.contains(&i.parent.as_str())
         && ROLES.contains(&i.role.as_str())
         && i.label.as_ref().is_none_or(|s| allowed(&i.role, s))
@@ -88,7 +91,8 @@ fn parent(c: &Control) -> Option<&'static str> {
     if c.path_only {
         return None;
     }
-    Some(match c.map_parent? {
+    Some(match c.map_parent.as_ref()?.0 {
+        37 => "tab",
         34 => "menu bar",
         38 => "tab list",
         16 => "dialog",
@@ -130,6 +134,11 @@ pub fn observe(
             label,
             surface: if dialog { "dialog" } else { "window" }.into(),
             parent: parent.into(),
+            ancestors: c
+                .map_parent
+                .as_ref()
+                .map(|(_, a)| a.as_ref().clone())
+                .unwrap_or_default(),
             locale: locale.clone(),
             day,
             actions,

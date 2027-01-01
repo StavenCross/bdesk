@@ -17,7 +17,7 @@ const ACTIVE: u32 = 1 << 1;
 pub struct Control {
     object: Object,
     native_id: u32,
-    pub map_parent: Option<u32>,
+    pub map_parent: Option<(u32, std::sync::Arc<Vec<String>>)>,
     pub branch: Option<Vec<i32>>,
     pub native_role: Option<String>,
     pub path_only: bool,
@@ -279,13 +279,5 @@ fn ordinary_name(role: &str, web: bool, name: &str) -> bool {
         && !name.chars().any(char::is_control)
 }
 
-// Propagate only known structural parents. Lists, documents, custom containers,
-// text, embedded providers and sensitive descendants cannot reopen this path.
-fn map_container(role: u32, document: bool) -> Option<u32> {
-    (!document
-        && matches!(
-            role,
-            16 | 20 | 22 | 23 | 30 | 33 | 34 | 35 | 38 | 39 | 41 | 53 | 63 | 69
-        ))
-    .then_some(role)
-}
+mod ancestry;
+use ancestry::map_container;

@@ -84,7 +84,7 @@ Once connected, try asking for a packing list.
 Ever walked an agent through the same task twice? Save the working steps as a
 [local recipe](docs/recipes.md). Another agent can find and run it tomorrow,
 even in a fresh conversation. Your recipes stay on your computer.
-Optional [Application Maps](docs/application-maps.md) help agents rediscover native controls. Learning is off by default. When enabled, saved control labels can include names, channels and recent filenames. Programs running as your OS user can read them. Your agent may share retrieved hints with its model provider.
+[Application Maps](docs/application-maps.md) learn native controls locally **by default**, including after upgrades. Run `bdesk map disable` to opt out and `bdesk map clear-all` to remove existing maps. Saved labels can include names, channels and recent filenames. Programs running as your OS user can read them. Your agent may share retrieved hints with its model provider.
 
 For tasks that need judgment, agents can share [Agent Guides](docs/agent-guides.md) and look them up by goal.
 

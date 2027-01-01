@@ -111,7 +111,7 @@ fn main() -> ExitCode {
         ["browser", args @ ..] => browser::task::cli(args, browser::task::invoke),
         ["--help"] => {
             println!(
-                "bdesk map list | info ID | search ID QUERY | branch ID PARENT [--offset N]\nbdesk map clear ID | clear-all | enable | disable\n{}",
+                "bdesk map list | info ID [--full] | search ID QUERY | branch ID PARENT [--offset N]\nbdesk map clear ID | clear-all | enable | disable\n{}",
                 map::HELP
             );
             println!(
