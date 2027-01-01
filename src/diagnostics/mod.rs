@@ -68,37 +68,10 @@ fn emit(mut event: Value, background: bool) {
         LOST.fetch_add(1, Ordering::Relaxed);
     }
 }
-fn category(name: &str) -> &'static str {
-    let name = name
-        .strip_prefix("private_")
-        .or_else(|| name.strip_prefix("personal_"))
-        .unwrap_or(name);
-    match name {
-        "checkout" => "checkout",
-        "release" => "release",
-        "status" => "status",
-        "health" => "health",
-        "handback" => "handback",
-        "play" => "play",
-        "stop" => "stop",
-        "plan" | "app_plan" => "plan",
-        "inspect" | "app_inspect" => "inspect",
-        "wait" | "app_wait" => "wait",
-        "controls" | "app_controls" | "tree" | "web-tree" | "web" => "query",
-        "press" | "invoke" | "click" | "type" | "paste" | "keys" => "input",
-        "browser" => "browser",
-        s if s.starts_with("browser_") => "browser",
-        "screenshot" | "crop" => "capture",
-        "app" => "app",
-        "initialize" => "initialize",
-        "tools/list" => "catalog",
-        "map" => "map",
-        "guide" => "guide",
-        "plugin" => "plugin",
-        "recipe" => "recipe",
-        _ => "other",
-    }
-}
+mod detail;
+#[cfg(test)]
+use detail::category;
+use detail::operation;
 pub fn record(
     source: &'static str,
     desktop: &'static str,
@@ -106,24 +79,8 @@ pub fn record(
     start: Instant,
     reply: &Value,
 ) {
-    let failed = reply["isError"] == true
-        || reply.get("error").is_some()
-        || reply["status"].as_str().is_some_and(|s| s != "verified");
-    let reason = match reply["code"].as_str() {
-        Some("stale_reference" | "stale_control" | "stale_checkout") => "stale",
-        Some("busy" | "in_flight" | "checkout_busy") => "busy",
-        Some("stopped" | "handback" | "human_takeover" | "human_control") => "interrupted",
-        Some("connection_lost" | "browser_unavailable") => "connection",
-        _ if failed => "other",
-        _ => "ok",
-    };
-    let count = ["controls", "items", "windows", "tabs"]
-        .iter()
-        .find_map(|k| reply["data"][*k].as_array().map(Vec::len));
     emit(
-        json!({"kind":if failed{"error"}else{"operation"},"source":source,"desktop":desktop,
-        "operation":category(op),"outcome":reason,"duration_us":start.elapsed().as_micros(),
-        "bytes":if category(op)=="capture" || reply["content"][1]["type"]=="image" || reply["content"][0]["type"]=="image"{None}else{Some(reply.to_string().len())},"count":count}),
+        operation(source, desktop, op, start, reply),
         matches!(source, "controller" | "viewer"),
     );
 }
@@ -180,8 +137,15 @@ pub fn browser(name: &str, start: Instant, result: &crate::Result<Value>) {
             .unwrap_or(&json!({"status":"unknown","code":"connection_lost"})),
     );
 }
-pub fn controller(target: crate::Target, op: &str, arg: &str, start: Instant, reply: &Value) {
-    record(
+pub fn controller(
+    target: crate::Target,
+    op: &str,
+    arg: &str,
+    body: &str,
+    start: Instant,
+    reply: &Value,
+) {
+    let mut event = operation(
         "controller",
         if target == crate::Target::Private {
             "private"
@@ -192,5 +156,38 @@ pub fn controller(target: crate::Target, op: &str, arg: &str, start: Instant, re
         start,
         reply,
     );
+    if op == "plan" {
+        detail::plan_actions(&mut event, body);
+    }
+    emit(event, true);
     sample("controller", None);
+}
+
+#[test]
+fn separates_actions_and_limits_failure_details() {
+    for action in [
+        "read",
+        "shortcut",
+        "press",
+        "invoke",
+        "click",
+        "screenshot",
+        "crop",
+    ] {
+        assert_eq!(category(action), action);
+    }
+    assert_eq!(category("private_untrusted"), "other");
+    let reply = json!({"status":"interrupted","code":"control_not_found","data":{
+        "completed":2,"failed_step":3,"action":"read","stage":"resolve","effect":"none","reason":"control_not_found","next":"secret"}});
+    let event = operation("controller", "private", "plan", Instant::now(), &reply);
+    assert_eq!(event["outcome"], "control_not_found");
+    assert_eq!(event["completed"], 2);
+    assert_eq!(event["failed_step"], 3);
+    assert_eq!(event["action"], "read");
+    assert!(!event.to_string().contains("secret"));
+    let mcp = json!({"content":[{"type":"text","text":reply.to_string()}],"isError":true});
+    assert_eq!(
+        operation("mcp", "private", "plan", Instant::now(), &mcp)["outcome"],
+        "control_not_found"
+    );
 }

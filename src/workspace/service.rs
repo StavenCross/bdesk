@@ -208,7 +208,7 @@ impl Server {
             });
         }
         #[cfg(feature = "diagnostics")]
-        crate::diagnostics::controller(self.target, &r.op, &r.arg, started, &response);
+        crate::diagnostics::controller(self.target, &r.op, &r.arg, &r.body, started, &response);
         if writeln!(stream, "{response}").is_err() {
             if r.op == "browser" && r.arg == "call" {
                 crate::browser::task::discard_artifact(&response);
