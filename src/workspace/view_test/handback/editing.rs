@@ -31,6 +31,7 @@ pub(super) fn handoff(
             gtk = ok(&["app", "launch", "gtk3-widget-factory"], "");
             gtk["app"].as_str().unwrap()
         };
+        let compact = (index == 0).then(|| ok(&["app", "controls", id, "entry", "--compact"], ""));
         let controls = ok(&["app", "controls", id, "entry"], "");
         assert!(controls.to_string().len() < 2048);
         assert!(
@@ -46,6 +47,18 @@ pub(super) fn handoff(
             .iter()
             .find(|row| row["role"] == "entry")
             .unwrap();
+        if let Some(compact) = compact {
+            assert!(
+                entry["interfaces"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|i| i == "Text")
+            );
+            let attrs = &compact["controls"][0][3];
+            assert_eq!(attrs["interfaces"], entry["interfaces"]);
+            assert!(attrs.get("text").is_none());
+        }
         ok(&["app", "focus", entry["ref"].as_str().unwrap()], "");
         let field = || {
             let focused = ok(&["app", "focused", id, "entry"], "");

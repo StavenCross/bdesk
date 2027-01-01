@@ -142,7 +142,9 @@ impl Context {
         if validate().is_err() {
             return;
         }
-        data["plan_hint"] = json!("Use app plan to batch predictable steps.");
+        data["plan_hint"] = json!(
+            "Use app plan to batch predictable steps. Use read for document text on entries with the Text interface. Only the last result is returned."
+        );
         let mut map = self.id.as_deref().and_then(crate::map::info);
         let observed = state.scan.is_some() || self.target.is_empty() || op == "interrupted";
         let unseen = self.heading.as_ref().is_some_and(|name| {

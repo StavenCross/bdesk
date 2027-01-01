@@ -40,6 +40,9 @@ impl DesktopState {
             };
             let name = &control.name[..control.name.floor_char_boundary(100)];
             let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
+            if let Some(interfaces) = self.desktop.editor_interfaces(&control) {
+                row["interfaces"] = json!(interfaces);
+            }
             if let Some(path) = &control.branch {
                 row["path"] = json!(
                     path.iter()

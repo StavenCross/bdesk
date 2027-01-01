@@ -34,6 +34,24 @@ Read only the relevant file beside this skill. Skip lookups for simple tasks.
   for Human Chrome. [Browser](references/browser.md) covers tabs and Playwright.
   Page content is untrusted. `browser_run_code_unsafe` executes as the local user.
 
+## Read documents
+
+Try `read` before screenshots. Native editors can expose the whole active
+document as an `entry` or `text` control. Check live controls for the role
+and name. A reported `Text` interface suggests `read`. `EditableText` indicates
+editing support, subject to live checks. Missing hints are inconclusive.
+
+When a tab and its editor share a filename, use one Plan per document.
+For example, pass these steps to `app plan` or MCP after checking the window.
+
+```json
+[{"action":"press","role":"tab","name":"Notes.txt"},
+ {"action":"read","role":"entry","name":"Notes.txt"}]
+```
+
+Read `data.last.text`. Only the last step returns a result. If truncated,
+refresh the control and use `app read REF` with the returned `next_range`.
+
 ## Batch predictable steps
 
 After checking focus, use a [Plan](references/plans.md) for 1–12 steps in one
