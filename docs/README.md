@@ -62,4 +62,4 @@ you hold. To see an example of how to inspect results, try [native controls](nat
 
 ## Develop Bdesk
 
-[Build and test](build.md) · [Contribute](../CONTRIBUTING.md) · [Prepare a release](release.md)
+[Build and test](build.md) · [Contribute](../CONTRIBUTING.md) · [Triage issues](issue-triage.md) · [Prepare a release](release.md)

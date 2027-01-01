@@ -1,0 +1,38 @@
+name: Issue triage
+on:
+  issues:
+    types: [opened]
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Issue number for a read-only preview
+        required: true
+        type: number
+        default: 44
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  classify:
+    if: github.repository == 'StavenCross/bdesk' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: triage-${{ github.event.issue.number || inputs.number || 'daily' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/triage
+      - name: Check and fill issue metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.BDESK_ISSUE_TRIAGE_OPENAI_KEY }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.number }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' }}
+        run: python3 -I .github/triage/triage.py
