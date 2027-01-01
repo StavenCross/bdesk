@@ -40,7 +40,9 @@ pub(super) fn allowed(role: &str, name: &str) -> bool {
         "menu" | "menu item" | "button" | "tab" | "toggle" | "radio" | "checkbox"
     ) && !name.trim().is_empty()
         && name.len() <= 160
-        && !name.chars().any(char::is_control)
+        && !name
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
 }
 pub(super) fn shortcut(index: usize, inspected: Option<&Value>) -> Option<String> {
     inspected
@@ -58,7 +60,9 @@ pub(super) fn valid(i: &Item) -> bool {
             i.label.is_some()
                 && s.len() <= 64
                 && !s.trim().is_empty()
-                && !s.chars().any(char::is_control)
+                && !s
+                    .chars()
+                    .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
         })
         && locale_code(&i.locale)
         && i.actions.len() <= ACTIONS.len()

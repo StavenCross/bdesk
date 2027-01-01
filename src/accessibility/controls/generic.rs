@@ -229,13 +229,25 @@ impl Desktop {
 // Providers may also return a plain accelerator instead of the three fields.
 fn accelerator(keys: &str) -> Option<&str> {
     let key = keys.rsplit(';').next()?.trim();
-    (!key.is_empty() && key.len() <= 64 && !key.chars().any(char::is_control)).then_some(key)
+    (!key.is_empty()
+        && key.len() <= 64
+        && !key
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}')))
+    .then_some(key)
 }
 #[test]
 fn only_advertised_accelerators_are_returned() {
     assert_eq!(accelerator("F;Alt+F;Ctrl+N"), Some("Ctrl+N"));
     assert_eq!(accelerator("Ctrl++"), Some("Ctrl++"));
-    for value in ["F;Alt+F;", "", "bad\nkey", &"x".repeat(65)] {
+    for value in [
+        "F;Alt+F;",
+        "",
+        "bad\nkey",
+        "a\u{2028}b",
+        "b\u{2029}c",
+        &"x".repeat(65),
+    ] {
         assert!(accelerator(value).is_none());
     }
 }

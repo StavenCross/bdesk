@@ -89,7 +89,15 @@ fn labels_follow_control_semantics_instead_of_a_dictionary() {
     ] {
         assert!(!project::allowed(role, "Sensitive value"));
     }
-    for name in ["", "  ", "first\nsecond", "a\tb", &"x".repeat(161)] {
+    for name in [
+        "",
+        "  ",
+        "first\nsecond",
+        "a\tb",
+        "a\u{2028}b",
+        "b\u{2029}c",
+        &"x".repeat(161),
+    ] {
         assert!(!project::allowed("button", name));
     }
 }
