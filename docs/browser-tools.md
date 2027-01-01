@@ -100,3 +100,12 @@ The bundled provider can record an entire context or open a separate dashboard.
 Bdesk excludes those recording, tracing, video, debugger resume and dashboard
 commands from ordinary page passthrough. The server-code tool is a separate,
 unrestricted trust decision. The provider advertises no dedicated download manager.
+
+## Automatic observations
+
+Open, navigation, new tabs, fill and provider actions can include the existing
+`observe` summary under `data.observation`. It uses the same guarded page,
+with up to two seconds for the optional read within the request budget.
+A summary shows titles, headings and links. Request a snapshot or search
+explicitly for page controls. A missing summary leaves the original receipt
+intact. If the connection ended, verify the tab before acting again.

@@ -3,8 +3,11 @@ pub(super) fn hint(code: &str) -> &'static str {
     match code {
         "invalid_plan" => "Send a JSON array of 1 to 12 steps.",
         "invalid_step" => "Check field names and types. Each step needs a string action.",
+        "invalid_action_value" => {
+            "Only invoke takes value. Supply the exact advertised action name."
+        }
         "unsupported_action" => {
-            "Use controls, web, wait, type, insert, append, keys, paste, press, focus, inspect, read, choose, expand, collapse or private shortcut."
+            "Use controls, web, wait, type, insert, append, keys, paste, press, invoke, hover, click, double-click, right-click, scroll-up, scroll-down, focus, inspect, read, choose, expand, collapse or private shortcut."
         }
         "web_first" => "Use web once as the first query. Later steps inherit that surface.",
         "invalid_search" => {
@@ -54,7 +57,7 @@ pub(super) fn hint(code: &str) -> &'static str {
         "plan_timeout" => "Inspect the current state and send a shorter sequence.",
         "invalid_entry" => "Use an editable entry for text input.",
         "missing_press" => {
-            "Inspect the control's advertised actions or use a fresh click outside the plan."
+            "Inspect the control's advertised actions and use invoke or an explicit click."
         }
         _ => "Inspect current controls and available actions before continuing.",
     }
@@ -76,4 +79,18 @@ pub(super) fn interrupted(i: usize, step: &Step, stage: &str, code: &str) -> Val
     json!({"status":"interrupted","completed":i,"failed_step":i+1,"action":step.action,
         "stage":stage,"reason":code,"effect":effect,"next":next,
         "retry_from":(effect=="none").then_some(i+1)})
+}
+
+pub(super) fn may_attach(code: &str) -> bool {
+    matches!(
+        code,
+        "control_not_found"
+            | "controls_not_ready"
+            | "ambiguous_control"
+            | "control_disabled"
+            | "missing_action"
+            | "missing_press"
+            | "incomplete_scan"
+            | "traversal_limit"
+    )
 }

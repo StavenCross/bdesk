@@ -1,4 +1,11 @@
 use super::*;
+
+#[test]
+fn response_learning_does_not_limit_live_matches() {
+    let mut rows: Vec<_> = (1..=300).collect();
+    assert!(!filter_rows(&mut rows, false, 0, |r| *r == 275));
+    assert_eq!(rows, [275]);
+}
 #[test]
 fn filtered_empty_result_keeps_the_scan_limit() {
     let mut rows: Vec<_> = (0..64).collect();

@@ -25,6 +25,7 @@ pub(super) struct Step {
     pub name: Option<String>,
     pub search: Option<String>,
     pub target: Option<String>,
+    pub value: Option<String>,
     pub text: Option<String>,
     pub keys: Option<String>,
     pub compact: Option<bool>,
@@ -40,6 +41,12 @@ impl Step {
     }
     fn validate(&self, private: bool, previous: bool) -> std::result::Result<(), &'static str> {
         let op = self.action.as_str();
+        match (&self.value, op) {
+            (Some(v), "invoke")
+                if !v.is_empty() && v.len() <= 256 && !v.chars().any(char::is_control) => {}
+            (Some(_), _) | (None, "invoke") => return Err("invalid_action_value"),
+            _ => (),
+        }
         let filter = self.role.is_some() || self.name.is_some();
         let selector = Selector {
             role: self.role.clone(),
@@ -54,6 +61,13 @@ impl Step {
                 | "insert"
                 | "append"
                 | "press"
+                | "invoke"
+                | "hover"
+                | "click"
+                | "double-click"
+                | "right-click"
+                | "scroll-up"
+                | "scroll-down"
                 | "focus"
                 | "read"
                 | "inspect"

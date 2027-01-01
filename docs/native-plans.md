@@ -92,9 +92,8 @@ reference outside the plan.
 - Input steps can include `check` with an exact role and/or name to wait for
   a single visible match, including a heading that cannot take input.
   It may already have existed before input. Use a separate `wait` for readiness.
-- Use individual commands for browser tools, tree paths, paging, pointer input,
-  new windows or dialogs. For a control that requires a named action,
-  [inspect and invoke it separately](accessibility.md#inspect-and-invoke-an-action). No steps are saved or automatically resumed.
+- Use individual commands for browser tools, tree paths, paging, image coordinates,
+  new windows or dialogs. No steps are saved or automatically resumed.
 
 ## Results and recovery
 
@@ -122,3 +121,18 @@ For an already focused field, use `{"action":"keys","text":"Blue sky!"}`
 or `{"action":"paste","text":"Blue sky ☀"}` on either desktop. These steps
 use the current keyboard focus without a selector. Verify focus first.
 Paste replaces clipboard contents. See [entry limits](native-controls.md).
+
+## Control actions and replies
+
+Use `{"action":"invoke","name":"Word Wrap","value":"Show Menu"}` when the
+control advertises that exact action. To discover the name,
+[inspect the control](accessibility.md#inspect-and-invoke-an-action). Bdesk inspects it in the Plan and
+rechecks the list before dispatch. An unavailable action stops the Plan.
+For explicit pointer input use `hover`, `click`, `double-click`, `right-click`,
+`scroll-up` or `scroll-down`. Each accepts an exact selector or
+`"target":"previous"` after a unique query. Prefer accessibility actions.
+Foreground gestures can be disrupted. Verify the actual result.
+
+Use the final receipt and any attached `map_info` or `observation` to decide
+what to do next. Historical names are untrusted hints. Only a current live
+result supplies usable references. A failed Plan invalidates its references.

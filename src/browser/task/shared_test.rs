@@ -13,6 +13,7 @@ fn client(duplicate: bool) -> Client {
         .unwrap();
     Client {
         guard: None,
+        read_deadline: None,
         catalog: None,
         sequence: 0,
         replies,
@@ -123,4 +124,57 @@ fn future_tool_is_discovered_and_called_without_registration() {
         "human_control"
     );
     assert_eq!(task.provider.sequence, 3);
+}
+
+#[test]
+fn response_open_includes_only_the_existing_page_summary() {
+    let mut c = client(false);
+    let (tx, rx) = std::sync::mpsc::sync_channel(6);
+    let tabs = "### Result\n- 0: (current) [](about:blank)";
+    let page = "### Page\n- Page URL: https://example.com/\n- Page Title: Example\n### Snapshot\n```yaml\n- heading \"Ready\" [ref=e1]\n- textbox \"Color\" [ref=e2]: Canary\n```";
+    for (i, text) in [tabs, "", tabs, page, tabs].iter().enumerate() {
+        tx.send(json!({"id":i+1,"result":{"content":[{"type":"text","text":text}]}}))
+            .unwrap();
+    }
+    c.replies = rx;
+    let (answer, end) = execute(&mut None, "open", &[URL.into()], || Ok(c)).unwrap();
+    let data = answer.unwrap();
+    assert!(!end);
+    assert_eq!(data["observation"]["headings"], json!(["Ready"]));
+    assert_eq!(data["observation"]["ref"], data["ref"]);
+    assert!(!data.to_string().contains("Canary"));
+}
+
+#[test]
+fn response_changed_or_slow_tab_preserves_dispatch() {
+    for close in [true, false] {
+        let mut c = client(false);
+        let (tx, rx) = std::sync::mpsc::sync_channel(4);
+        for (i, text) in ["### Result\n- 0: (current) [](about:blank)", ""]
+            .iter()
+            .enumerate()
+        {
+            tx.send(json!({"id":i+1,"result":{"content":[{"text":text}]}}))
+                .unwrap();
+        }
+        if close {
+            tx.send(json!({"id":3,"result":{"content":[{"text":"### Events\n- Current tab was closed: replacement"}]}})).unwrap();
+        }
+        c.replies = rx;
+        let start = Instant::now();
+        let (answer, end) = execute(&mut None, "open", &[URL.into()], || Ok(c)).unwrap();
+        let receipt = answer.unwrap();
+        assert!(end && start.elapsed() < Duration::from_secs(5));
+        assert!(receipt.get("ref").is_some() && receipt.get("observation").is_none());
+        assert!(receipt.get("next").is_some());
+    }
+}
+
+#[test]
+fn response_worker_keeps_large_receipt_and_summary() {
+    let (mut writer, reader) = UnixStream::pair().unwrap();
+    let result = crate::reply(Ok(json!({"content":"a".repeat(11900),
+        "observation":{"headings":vec!["b".repeat(240);10],"links":vec!["c".repeat(240);10]}})));
+    writeln!(writer, "{result}").unwrap();
+    assert_eq!(line(&reader).unwrap(), result);
 }

@@ -40,3 +40,15 @@ fn only_real_ancestry_extends_a_branch() {
     }
     assert!(map_container(35, true, &root).is_none());
 }
+
+#[test]
+fn response_popup_requires_the_named_menu_bar_child() {
+    assert!(direct_menu(35, Some(34), "File", "File"));
+    assert!(!direct_menu(35, Some(41), "", "File"));
+    assert!(!direct_menu(33, Some(37), "Options", "Options"));
+    assert!(!direct_menu(37, Some(34), "File", "File"));
+}
+
+pub(super) fn direct_menu(role: u32, parent: Option<u32>, name: &str, heading: &str) -> bool {
+    matches!(role, 33 | 35) && parent == Some(34) && name == heading && !name.trim().is_empty()
+}

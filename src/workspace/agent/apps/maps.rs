@@ -3,19 +3,12 @@ use super::*;
 use discovery::Selected;
 
 impl Selected {
-    pub(super) fn learn(
-        &self,
-        state: &DesktopState,
-        who: &Session,
-        arg: &str,
-        controls: &[Control],
-        details: Option<&Value>,
-    ) {
-        let id = || match self {
+    pub(super) fn map_id(&self, state: &DesktopState, who: &Session) -> Option<String> {
+        match self {
             Self::Private(_, false, pid) => state
                 .apps
                 .iter()
-                .find(|a| a.owner == *who && a.pid == *pid && (a.id == arg || details.is_some()))
+                .find(|a| a.owner == *who && a.pid == *pid)
                 .map(|a| a.name.clone()),
             Self::Personal {
                 candidate: Some((pid, id)),
@@ -23,8 +16,30 @@ impl Selected {
                 ..
             } => verified(*pid, id),
             _ => None,
+        }
+    }
+    pub(super) fn learn_page(
+        &self,
+        state: &DesktopState,
+        who: &Session,
+        pid: u32,
+        page: &bdesk::accessibility::ControlPage,
+        validate: impl Fn() -> Result<()>,
+    ) -> Result<()> {
+        let Some(id) = self.map_id(state, who) else {
+            return Ok(());
         };
-        crate::map::observe(id, self.dialog(), controls, details);
+        let hidden = if page.has_menu_popups() && !self.dialog() && crate::map::initial(&id) {
+            state.desktop.menu_labels(page)
+        } else {
+            vec![]
+        };
+        // Optional lookahead can fail independently, but losing the target
+        // during that read invalidates both the visible page and learning.
+        self.check(state, who, pid, false)?;
+        validate()?;
+        crate::map::observe(|| Some(id), self.dialog(), &page.controls, None, hidden);
+        Ok(())
     }
 }
 

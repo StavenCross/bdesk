@@ -103,11 +103,15 @@ fn parent(c: &Control) -> Option<&'static str> {
         _ => return None,
     })
 }
+pub(super) fn learning_rows<T>(rows: &[T]) -> &[T] {
+    &rows[..rows.len().min(250)]
+}
 pub fn observe(
     id: impl FnOnce() -> Option<String>,
     dialog: bool,
     controls: &[Control],
     inspected: Option<&Value>,
+    hidden: Vec<(String, &str, String)>,
 ) {
     let Ok(p) = root() else { return };
     if !store::enabled(&p) {
@@ -121,7 +125,7 @@ pub fn observe(
         / 86400;
     let locale = locale();
     let mut items = vec![];
-    for (index, c) in controls.iter().take(64).enumerate() {
+    for (index, c) in learning_rows(controls).iter().enumerate() {
         if !ROLES.contains(&c.role) {
             continue;
         }
@@ -145,6 +149,24 @@ pub fn observe(
         };
         if !items.contains(&item) {
             items.push(item)
+        }
+    }
+    for (heading, role, label) in hidden
+        .into_iter()
+        .take(250usize.saturating_sub(controls.len()))
+    {
+        if allowed("menu", &heading) && allowed(role, &label) {
+            items.push(Item {
+                role: role.into(),
+                label: Some(label),
+                parent: "menu".into(),
+                ancestors: vec![heading],
+                surface: if dialog { "dialog" } else { "window" }.into(),
+                locale: locale.clone(),
+                day,
+                shortcut: None,
+                actions: vec![],
+            });
         }
     }
     let _ = store::learn(&p, &id, &items);

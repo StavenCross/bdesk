@@ -190,7 +190,13 @@ fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
         } else if matches!(
             op,
             "screen-check" | "screenshot" | "pointer" | "keys" | "paste"
-        ) {
+        ) || (target == Target::Personal
+            && op == "app"
+            && matches!(
+                arg,
+                "hover" | "click" | "double-click" | "right-click" | "scroll-up" | "scroll-down"
+            ))
+        {
             58
         } else {
             25

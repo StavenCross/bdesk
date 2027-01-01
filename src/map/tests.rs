@@ -287,3 +287,11 @@ fn disabled_stays_disabled_after_linked_backup_is_removed() {
     fs::remove_file(backup).unwrap();
     assert!(!store::enabled(&p));
 }
+
+#[test]
+fn response_learning_budget_reaches_250() {
+    let rows: Vec<_> = (1..=300).collect();
+    let learned = project::learning_rows(&rows);
+    assert_eq!((learned[64], learned.last()), (65, Some(&250)));
+    assert_eq!(rows[250], 251);
+}

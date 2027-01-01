@@ -68,11 +68,21 @@ use KFind's live tab and field names to build a [Plan](native-plans.md).
 A stored label cannot be used as a live reference. If several labels match,
 inspect their context and select the intended control before sending input.
 
+## Context in action replies
+
+Launch, controls, control actions and Plans can return the existing compact
+`map info` result as `data.map_info`, including its overview for large Maps.
+No branch is chosen for you. If the window is ready and the Map is missing,
+or a menu has no known branch, Bdesk can make one scoped observation.
+An embedded document uses `data.observation` and stays out of Maps.
+A pending launch keeps its next action. A selector miss can include the
+Map from the validated scan. There is no automatic retry of input.
+
 ## What is learned
 
-Bdesk reuses observed native controls from successful queries, tree pages, the final successful wait, inspection and Plan steps. Launch association identifies an Agent Desktop app. Human Desktop matching requires a catalog identity corroborated by an executable or a Flatpak registration. Missing or ambiguous evidence can mean no map. Browser pages, embedded documents, collection contents and unknown subtrees are excluded.
+Bdesk reuses observed native controls from successful queries, tree pages, the final validated wait observation, inspection and Plan steps. Launch association identifies an Agent Desktop app. Human Desktop matching requires a catalog identity corroborated by an executable or a Flatpak registration. Missing or ambiguous evidence can mean no map. Browser pages, embedded documents, collection contents and unknown subtrees are excluded.
 
-Bdesk remembers single-line accessibility names of buttons, menus, menu items, tabs, checkboxes, radio buttons and toggles up to 160 UTF-8 bytes. Unfamiliar commands and translated labels need no dictionary. A server or channel presented as a native button can appear. A channel inside an embedded web document will not. Inspect can add a primary action shortcut when the provider advertises one. Shortcut hints can become stale. No extra scan runs.
+Bdesk remembers single-line accessibility names of buttons, menus, menu items, tabs, checkboxes, radio buttons and toggles up to 160 UTF-8 bytes. Unfamiliar commands and translated labels need no dictionary. A server or channel presented as a native button can appear. A channel inside an embedded web document will not. Inspect can add a primary action shortcut when the provider advertises one. Shortcut hints can become stale. Learning uses up to 250 rows before live filtering. Live queries still match later controls. When menu ancestry is missing from a Map, Bdesk can read direct commands from up to 20 linked hidden popups, up to 64 children each within a separate 150 ms budget. Hidden names are historical hints only. This never opens menus or creates action references.
 
 Editable fields, combo boxes and numeric controls contribute their role without their name or value. Bdesk excludes password controls, free text, document and message bodies, descriptions, screenshots and raw references. A provider can put sensitive information into a button name or other eligible label. Bdesk cannot reliably distinguish that from an ordinary command. Disable learning if those names should stay out of persistent storage.
 
