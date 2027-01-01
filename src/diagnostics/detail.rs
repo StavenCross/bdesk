@@ -78,6 +78,10 @@ const ACTIONS: &[&str] = &[
     "key",
 ];
 const ERRORS: &[&str] = &[
+    "no_draft",
+    "editor_changed",
+    "incomplete_scan",
+    "input_unverified",
     "stale_reference",
     "checkout_busy",
     "human_takeover",
@@ -257,4 +261,20 @@ fn ignores_untrusted_values_even_when_validation_fails() {
     assert!(
         operation("cli", "private", "screenshot", Instant::now(), &json!({}))["bytes"].is_null()
     );
+}
+
+#[test]
+fn distinguish_editor_failures_from_unknown_errors() {
+    for code in [
+        "no_draft",
+        "editor_changed",
+        "incomplete_scan",
+        "input_unverified",
+    ] {
+        let reply = json!({"status":"refused","code":code});
+        assert_eq!(
+            operation("controller", "private", "observe", Instant::now(), &reply)["outcome"],
+            code
+        );
+    }
 }
