@@ -10,7 +10,7 @@ docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/candidates:/out" \
     -e EXPECTED_VERSION -e MODE="$1" -e OWNER="$(id -u)" \
     registry.fedoraproject.org/fedora@sha256:e6211d5eccca3efae455f5935b36c2a359b3e4a0d2350287f261786f84f13a2e \
     bash -euc '
-dnf install -y dbus-daemon gzip file git gcc gcc-c++ pkgconf-pkg-config jq rpm cpio tar xz nodejs npm just ImageMagick shadow-utils util-linux findutils diffutils openssl-devel libxcb libXfont2 libXau libXdmcp libxkbfile libglvnd-glx
+dnf install -y dbus-daemon gzip file git gcc gcc-c++ pkgconf-pkg-config jq rpm cpio tar xz nodejs npm just ImageMagick shadow-utils util-linux findutils diffutils openssl-devel fontconfig-devel libxcb libXfont2 libXau libXdmcp libxkbfile libglvnd-glx
 useradd -u "$OWNER" -m builder
 cd /src
 runuser -u builder -- env HOME=/home/builder MODE="$MODE" EXPECTED_VERSION="${EXPECTED_VERSION:-}" bash packaging/runner.sh'
