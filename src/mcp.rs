@@ -54,7 +54,7 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
                "instructions":crate::guide::SEARCH,"serverInfo":{"name":"bdesk","version":env!("CARGO_PKG_VERSION")}})
         }
         _ if *phase != Phase::Ready => return Some(error(id, -32002, "Initialize first")),
-        "tools/list" if compact => json!({"tools":compact::catalog()}),
+        "tools/list" if compact => crate::guidance::skill::catalog(compact::catalog()),
         "tools/list" => {
             let mut tools = catalog_tools()
                 .map(|tool| {
@@ -78,7 +78,7 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
                 ));
                 tools.push(schema);
             }
-            json!({"tools":tools})
+            crate::guidance::skill::catalog(tools)
         }
         "tools/call" => {
             let requested = params["name"].as_str().unwrap_or_default();

@@ -1,6 +1,8 @@
 //! Describe a failed public operation without copying arguments or provider output.
 use serde_json::{Value, json};
 
+pub mod skill;
+
 pub const LOGIN: &str = "Reopen the client from the graphical login and run bdesk health.";
 
 pub fn missing_pairing(private: bool) -> &'static str {
@@ -12,6 +14,7 @@ pub fn missing_pairing(private: bool) -> &'static str {
 }
 
 pub fn explain(mut answer: Value, words: &[&str]) -> Value {
+    skill::failure(&mut answer, words);
     if answer["status"] == "interrupted" {
         return answer;
     }

@@ -1,0 +1,23 @@
+# Plans for one focused window
+
+After inspecting the focused target, prefer one `app plan` for 1–12 predictable steps. Use separate calls when the next choice depends on the result. Keep one window per plan. Replace `$app` with the owned app reference or use `personal app plan` with a focused Human Desktop window reference. This example assumes a sample form with a Query field and Apply button. For a read-only KFind example see [the core skill](../SKILL.md).
+
+```bash
+bdesk private app plan "$app" <<'JSON'
+[
+  {"action":"wait","role":"entry","name":"Query"},
+  {"action":"type","target":"previous","text":"Blue Moon"},
+  {"action":"press","name":"Apply","check":{"name":"Found Blue Moon"}}
+]
+JSON
+```
+
+For MCP send `{"action":"plan","target":"APP_REF","steps":[...]}` to `private_app` or `personal_app`. Use exact names and roles. Agent Desktop shortcuts take `{"action":"shortcut","keys":"Ctrl+F"}`. Only the last result is returned in `data.last`.
+
+From 0.11.0 **start with web** for Electron and other embedded documents. Later steps inherit web discovery. A `name_truncated` flag (compact column four) means the name is a preview. Use a fresh `app inspect REF` or plan a unique case-insensitive search followed by inspection.
+
+```json
+[{"action":"web","role":"label","search":"Quarterly report"},{"action":"inspect","target":"previous"}]
+```
+
+Check `data.last.native.name` and its truncation flag. Use `controls` instead of `web` for native apps. A partial scan or duplicate match needs a narrower query. On interruption read `failed_step`, `effect`, `next` and `retry_from`. Verify uncertain effects and resume only unfinished steps. Restore an initial web query or a needed prior selector when resuming.
