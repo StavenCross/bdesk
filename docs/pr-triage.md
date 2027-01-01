@@ -11,7 +11,7 @@ manually. There is no backfill, review, comment or merge step.
 
 The Ubuntu job runs Python and gh from a GitHub-hosted runner. Only trusted
 scripts from main run. It reads the PR through the GitHub API without checking
-out submitted code. It uses contents read, pull requests read and issues write
+out submitted code. It uses contents and issues read plus pull requests write
 for labels. It shares the BDESK_ISSUE_TRIAGE_OPENAI_KEY Actions secret with
 issue triage. Keep workflow changes under review.
 
@@ -31,7 +31,7 @@ accepted. A partial file listing stops the run.
 A ready event can replace managed labels last applied by github-actions[bot].
 Keep this workflow the sole Actions writer for these labels. Human assignments
 take precedence and individually removed labels stay removed. Concurrent edits
-can race with writes. The job checks the resulting labels and reports failures.
+can race with writes. The job checks the resulting labels and reports failures. When gh supplies an HTTP status, the log shows the code without printing the response body.
 
 ## Checks and recovery
 
