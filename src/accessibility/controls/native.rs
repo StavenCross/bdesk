@@ -8,6 +8,13 @@ const VALUE: &str = "org.a11y.atspi.Value";
 const MISSING: &str = "selection_unavailable";
 const CHANGED: &str = "control_changed";
 
+fn option_probe(details: &mut Value, actions: &mut Vec<&'static str>, available: bool) {
+    details["options_probe"] = json!({"available":available,"child_limit":options::OPTION_LIMIT});
+    if available {
+        actions.push("options");
+    }
+}
+
 type Actions = Vec<(String, String, String)>;
 
 pub(super) fn expansion(actions: &Actions, expand: bool) -> Result<i32> {
@@ -91,12 +98,7 @@ impl Desktop {
     ) -> Value {
         let mut details = json!({});
         if c.enabled && c.role == "combo box" {
-            let available = self.option_container(c).is_ok();
-            details["options_probe"] =
-                json!({"available":available,"child_limit":options::OPTION_LIMIT});
-            if available {
-                actions.push("options");
-            }
+            option_probe(&mut details, actions, self.option_container(c).is_ok());
         }
         if c.enabled
             && c.item()
@@ -227,4 +229,18 @@ fn selection_uses_position_after_window_check_and_honors_stop() {
         selection_index(|| Ok(()), || Ok(3), || Err("stopped")),
         Err("stopped")
     );
+}
+
+#[test]
+fn usability_combo_only_lists_a_supported_probe() {
+    for available in [false, true] {
+        let mut details = json!({});
+        let mut actions = vec!["focus"];
+        option_probe(&mut details, &mut actions, available);
+        assert_eq!(actions.contains(&"options"), available);
+        assert_eq!(
+            details["options_probe"],
+            json!({"available":available,"child_limit":32})
+        );
+    }
 }

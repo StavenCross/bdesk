@@ -1,5 +1,16 @@
 use super::*;
 impl ControlPage {
+    // A hidden name can invalidate uniqueness even when other rows matched.
+    pub(in crate::accessibility::controls) fn include_name(
+        role: &str,
+        name: &str,
+        partial: &mut bool,
+    ) -> bool {
+        let keep =
+            ordinary_name(role, name) && (role != "option" || !name.chars().any(char::is_control));
+        *partial |= !keep && !name.is_empty();
+        keep
+    }
     pub fn has_menu_popups(&self) -> bool {
         !self.menus.is_empty()
     }
@@ -66,4 +77,20 @@ pub(super) fn linked(found: &[Control], parent: Option<&Object>, heading: &str) 
                 heading,
             )
     })
+}
+
+#[test]
+fn usability_scan_preserves_long_names_and_reports_omissions() {
+    for role in ["button", "option"] {
+        let long = format!("{} Summary", "語".repeat(1016));
+        let mut partial = false;
+        let names = ["Export", &long, &"x".repeat(1025)];
+        let kept: Vec<_> = names
+            .into_iter()
+            .filter(|n| ControlPage::include_name(role, n, &mut partial))
+            .collect();
+        assert_eq!(kept, ["Export", long.as_str()]);
+        assert!(kept.iter().any(|n| n.ends_with(" Summary")));
+        assert!(ControlPage::finish(vec![], partial, false).truncated);
+    }
 }

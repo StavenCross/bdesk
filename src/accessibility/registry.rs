@@ -29,7 +29,7 @@ impl Desktop {
         if role == "icon" && name.is_empty() {
             return Ok(self
                 .interface(node, TEXT)?
-                .call("GetText", &(0i32, 101i32))
+                .call("GetText", &(0i32, ICON_CAPTION_END))
                 .unwrap_or_default());
         }
         Ok(name)

@@ -202,7 +202,7 @@ impl Desktop {
                     Err("name_get" | "name_type") if listing => String::new(),
                     Err(e) => return Err(e),
                 };
-                if listing || ordinary_name(role, &name) {
+                if listing || ControlPage::include_name(role, &name, &mut truncated) {
                     ancestry::observe(&mut next_parent, &name);
                     found.push(Control {
                         object: node.clone(),
@@ -241,8 +241,6 @@ impl Desktop {
                         focused: state & (1 << 12) != 0,
                     });
                 } else {
-                    // A name omitted for size or encoding may hide another match.
-                    truncated |= !name.is_empty();
                     counts[4] += 1;
                 }
             }

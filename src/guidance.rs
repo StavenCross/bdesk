@@ -3,8 +3,7 @@ use serde_json::{Value, json};
 
 pub mod skill;
 
-pub const INVALID_ENTRY: &str =
-    "Inspect a fresh reference. Read a named item or text control. Edit only an editable entry.";
+pub const INVALID_ENTRY: &str = "Inspect a fresh reference. Read a named item or text control. Edit only an editable entry. Use at most 65,536 UTF-8 bytes without NUL.";
 pub const MISSING_PRESS: &str = "Use app inspect on a fresh control. Use invoke with an exact action name or click only if listed. Verify the result.";
 pub const NO_GEOMETRY: &str = "Check a fresh screenshot of the focused window. Use a listed accessibility action if available. Do not guess coordinates.";
 

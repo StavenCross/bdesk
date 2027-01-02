@@ -79,6 +79,14 @@ pub(super) fn recovery(
                 "press",
                 "missing_press" | "actions" | "actions_unavailable" | "ambiguous_action"
             ) | (
+                "invoke",
+                "actions"
+                    | "actions_unavailable"
+                    | "actions_changed"
+                    | "missing_action"
+                    | "ambiguous_action"
+                    | "inspect_required"
+            ) | (
                 "click" | "double-click" | "right-click" | "hover" | "scroll-up" | "scroll-down",
                 "no_control_geometry"
             )
@@ -138,4 +146,28 @@ pub(super) fn may_attach(code: &str) -> bool {
             | "incomplete_scan"
             | "traversal_limit"
     )
+}
+
+#[test]
+fn usability_invoke_only_retries_before_dispatch() {
+    let steps = super::parse(
+        r#"[{"action":"invoke","name":"Apply","value":"press"}]"#,
+        false,
+    )
+    .ok()
+    .unwrap();
+    for code in ["actions", "actions_unavailable", "actions_changed"] {
+        let report = |stage, status| recovery(0, &steps[0], stage, (status, code), false, None);
+        let refused = report("action", "refused");
+        assert_eq!(refused["effect"], "none");
+        assert_eq!(refused["retry_from"], 1);
+        assert_eq!(report("action", "unknown")["effect"], "possible");
+        assert_eq!(report("check", "refused")["effect"], "dispatched");
+    }
+}
+
+#[test]
+fn usability_invalid_entry_explains_payload_limits() {
+    let hint = hint("invalid_entry");
+    assert!(hint.contains("65,536") && hint.contains("NUL"));
 }

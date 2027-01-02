@@ -154,7 +154,7 @@ failing step. Earlier steps stand.
   and submit steps 8–12 as a new array. Replace a leading `previous` with a
   fresh selector. For an embedded document start the new array with a
   fresh `web` query, including when resuming one Plan in a batch.
-- A missing press action or unmappable pointer target refused before input
+- A missing press action, refused invoke action lookup or unmappable pointer target before input
   reports `effect: none`. Correct that step. Earlier steps still stand.
 - For `incomplete_scan`, compare pages outside the Plan. Use the same live
   query and filters with `--offset` and the returned `next_offset` string

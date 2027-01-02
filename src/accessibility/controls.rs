@@ -275,7 +275,7 @@ fn ordinary_name(role: &str, name: &str) -> bool {
             | "list item"
     );
     (anonymous || !name.is_empty())
-        && name.chars().count() <= 1024
+        && name.chars().count() <= MAX_CONTROL_NAME
         && !name
             .chars()
             .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))

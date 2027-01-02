@@ -49,7 +49,7 @@ impl Desktop {
             .map_err(|_| MISSING)?;
         let selectable = interfaces.iter().any(|i| i == SELECT);
         let selection = self.interface(&c.object, SELECT)?;
-        let (nodes, truncated) = bounded(self, container, OPTION_LIMIT)?;
+        let (nodes, mut truncated) = bounded(self, container, OPTION_LIMIT)?;
         let mut out = Vec::new();
         for (i, node) in nodes.into_iter().enumerate() {
             if node.0 != c.object.0 {
@@ -60,8 +60,7 @@ impl Desktop {
                 continue;
             }
             let name = self.name(&node)?;
-            if name.is_empty() || name.chars().count() > 1024 || name.chars().any(char::is_control)
-            {
+            if !ControlPage::include_name("option", &name, &mut truncated) {
                 continue;
             }
             let state = flags(&element)?;
@@ -100,14 +99,14 @@ impl Desktop {
                 focused: false,
                 web: c.web,
                 child_start: c.child_start,
-                truncated,
+                truncated: false,
             });
         }
         self.confirmed(pid, c)?;
         if out.is_empty() {
             return Err(MISSING);
         }
-        Ok(out)
+        Ok(ControlPage::finish(out, truncated, false).controls)
     }
 
     pub(super) fn choose_option(

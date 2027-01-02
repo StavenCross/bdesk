@@ -127,6 +127,7 @@ fn usability_match_full_names_before_preview() {
             "Export".to_owned(),
             format!("Export {}", "x".repeat(110)),
             "語".repeat(34),
+            "語".repeat(1024),
             "Export\nReport".into(),
         ] {
             assert!(ordinary_name(role, &name));
@@ -160,4 +161,11 @@ fn usability_read_requires_a_source() {
         entry::read_source("table cell", "X", "0:1"),
         Ok(entry::Read::Text)
     );
+}
+
+#[test]
+fn usability_icon_caption_prefix_is_never_a_complete_selector() {
+    let caption = "é".repeat(ICON_CAPTION_END as usize);
+    assert!(!ordinary_name("icon", &caption));
+    assert!(ordinary_name("icon", &caption[2..]));
 }
