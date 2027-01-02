@@ -49,9 +49,16 @@ impl Run<'_> {
             let mut stage = "resolve";
             match self.execute(state, step, &last, &mut stage) {
                 Ok(v) => last = v,
-                Err((_, code)) => {
+                Err((status, code)) => {
                     state.invalidate();
-                    let mut failure = interrupted(i, step, stage, code);
+                    let mut failure = recovery(
+                        i,
+                        step,
+                        stage,
+                        (status, code),
+                        self.web,
+                        self.next_offset.as_deref(),
+                    );
                     failure["elapsed_ms"] = json!(self.start.elapsed().as_millis());
                     failure["remaining"] = json!(steps.len() - i - 1);
                     if failure::may_attach(code)
@@ -105,6 +112,7 @@ impl DesktopState {
             binding: None,
             context: None,
             checked_view: None,
+            next_offset: None,
             web: false,
             start: Instant::now(),
         };
@@ -114,7 +122,14 @@ impl DesktopState {
         for steps in &plans {
             self.invalidate();
             let result = if handoff {
-                Err(interrupted(0, &steps[0], "before_plan", "handoff"))
+                Err(recovery(
+                    0,
+                    &steps[0],
+                    "before_plan",
+                    ("refused", "handoff"),
+                    steps[0].action == "web",
+                    None,
+                ))
             } else {
                 run.one(self, steps)
             };

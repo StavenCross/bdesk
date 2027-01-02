@@ -59,7 +59,14 @@ fn distinguish_resolution_from_input_and_postcondition_failure() {
         ("action", "possible", Value::Null),
         ("check", "dispatched", Value::Null),
     ] {
-        let failure = interrupted(7, &steps[0], phase, "control_not_found");
+        let failure = recovery(
+            7,
+            &steps[0],
+            phase,
+            ("refused", "control_not_found"),
+            false,
+            None,
+        );
         assert_eq!(failure["completed"], 7);
         assert_eq!(failure["failed_step"], 8);
         assert_eq!(failure["effect"], effect);
@@ -203,7 +210,7 @@ fn batch_validates_all_plans_before_input() {
         batch::parse_batch(&full.to_string(), true).unwrap().len(),
         20
     );
-    assert!(!valid_guide_plan(&full.to_string()));
+    assert!(!valid_guide_plan(&full.to_string(), true));
 }
 
 #[test]
@@ -228,4 +235,59 @@ fn positional_arrays_cannot_supply_an_input_step() {
 fn human_pointer_plan_recovery_requires_available_geometry() {
     assert!(super::failure::hint("missing_press").contains("listed"));
     assert!(super::failure::hint("no_control_geometry").contains("screenshot"));
+}
+
+#[test]
+fn usability_press_refusal_is_not_dispatched() {
+    let steps = parse(r#"[{"action":"press","name":"Apply"}]"#, false)
+        .ok()
+        .unwrap();
+    let failure = recovery(
+        1,
+        &steps[0],
+        "action",
+        ("refused", "missing_press"),
+        false,
+        None,
+    );
+    assert_eq!(failure["effect"], "none");
+    assert_eq!(failure["retry_from"], 2);
+    assert_eq!(failure["completed"], 1);
+}
+
+#[test]
+fn usability_recovery_keeps_surface_and_partial_page() {
+    let plans = batch::parse_batch(
+        r#"{"plans":[[{"action":"web","search":"Apply"},{"action":"click","target":"previous"}]]}"#,
+        false,
+    )
+    .ok()
+    .unwrap();
+    let step = &plans[0][1];
+    for offset in [None, Some("64:0")] {
+        let failure = failure::recovery(
+            1,
+            step,
+            "resolve",
+            ("refused", "incomplete_scan"),
+            true,
+            offset,
+        );
+        let next = failure["next"].as_str().unwrap();
+        assert!(next.contains("web") && next.contains("previous"));
+        assert_eq!(failure["next_offset"].as_str(), offset);
+        assert_eq!(next.contains("64:0"), offset.is_some());
+        assert_eq!(failure["retry_from"], 2);
+    }
+    for (phase, status, code, effect) in [
+        ("action", "refused", "no_control_geometry", "none"),
+        ("action", "unknown", "no_control_geometry", "possible"),
+        ("action", "unknown", "input_unverified", "possible"),
+        ("check", "refused", "incomplete_scan", "dispatched"),
+    ] {
+        let f = failure::recovery(1, step, phase, (status, code), true, None);
+        assert_eq!(f["effect"], effect);
+        assert_eq!(f["retry_from"].is_null(), effect != "none");
+        assert!(f["next"].as_str().unwrap().contains("web"));
+    }
 }

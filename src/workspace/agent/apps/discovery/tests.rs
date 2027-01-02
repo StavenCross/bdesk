@@ -50,3 +50,13 @@ fn search_matches_inside_unicode_names_before_paging() {
     filter_rows(&mut rows, false, 1, |s| matches_search(s, Some("port ω")));
     assert_eq!(rows, ["Again EXPORT ω"]);
 }
+
+#[test]
+fn usability_partial_search_preserves_duplicate_prefixes() {
+    let long = format!("Export {} Summary", "語".repeat(80));
+    let mut names = vec!["Export", long.as_str(), "Save"];
+    filter_rows(&mut names, false, 0, |s| matches_search(s, Some("export")));
+    assert_eq!(names, ["Export", long.as_str()]);
+    filter_rows(&mut names, false, 0, |s| matches_search(s, Some("summary")));
+    assert_eq!(names, [long.as_str()]);
+}

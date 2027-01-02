@@ -37,9 +37,7 @@ pub(super) fn hint(code: &str) -> &'static str {
         "ambiguous_control" => {
             "Several controls matched. Narrow role and name or inspect controls and use a single reference outside the plan."
         }
-        "incomplete_scan" => {
-            "The scan was partial. Page controls and use a fresh reference outside the plan."
-        }
+        "incomplete_scan" => "The scan was partial.",
         "control_not_found" | "controls_not_ready" => {
             "Check controls for exact role and name. Wait requires enabled controls. Use check for a visible result."
         }
@@ -55,16 +53,40 @@ pub(super) fn hint(code: &str) -> &'static str {
             "Check desktop ownership and inspect changes before continuing."
         }
         "plan_timeout" => "Inspect the current state and send a shorter sequence.",
-        "invalid_entry" => "Use an editable entry for text input.",
+        "invalid_entry" => crate::guidance::INVALID_ENTRY,
+        "actions" | "actions_unavailable" | "ambiguous_action" => {
+            "Inspect a fresh control and use a unique listed action."
+        }
         "missing_press" => crate::guidance::MISSING_PRESS,
         "no_control_geometry" => crate::guidance::NO_GEOMETRY,
         _ => "Inspect current controls and available actions before continuing.",
     }
 }
-pub(super) fn interrupted(i: usize, step: &Step, stage: &str, code: &str) -> Value {
+pub(super) fn recovery(
+    i: usize,
+    step: &Step,
+    stage: &str,
+    (status, code): (&str, &str),
+    web: bool,
+    offset: Option<&str>,
+) -> Value {
+    // These refusals happen before DoAction or the first pointer event.
+    // A later refusal in a compound operation need not mean zero input.
+    let preflight = status == "refused"
+        && matches!(
+            (step.action.as_str(), code),
+            (
+                "press",
+                "missing_press" | "actions" | "actions_unavailable" | "ambiguous_action"
+            ) | (
+                "click" | "double-click" | "right-click" | "hover" | "scroll-up" | "scroll-down",
+                "no_control_geometry"
+            )
+        );
+
     let effect = match stage {
         "check" => "dispatched",
-        "action" if step.input() => "possible",
+        "action" if step.input() && !preflight => "possible",
         _ => "none",
     };
     let mut next = hint(code).to_string();
@@ -75,9 +97,33 @@ pub(super) fn interrupted(i: usize, step: &Step, stage: &str, code: &str) -> Val
     if previous && effect == "none" {
         next.push_str(" Replace previous with an exact selector or include a fresh query.")
     }
-    json!({"status":"interrupted","completed":i,"failed_step":i+1,"action":step.action,
+    if web {
+        next.push_str(
+            " Start the resumed Plan with a fresh web query. Do not replay completed steps.",
+        );
+    }
+    let offset = offset.filter(|_| code == "incomplete_scan");
+    if code == "incomplete_scan" {
+        let query = if web { "web" } else { "controls" };
+        let advice = if let Some(offset) = offset {
+            format!(
+                "Repeat app {query} outside the Plan with the same filters and --offset {offset} (MCP offset). Compare pages before choosing a fresh reference."
+            )
+        } else {
+            format!(
+                "Narrow the list in the application, then run app {query} again. Do not assume a single visible match is unique."
+            )
+        };
+        next.push(' ');
+        next.push_str(&advice);
+    }
+    let mut result = json!({"status":"interrupted","completed":i,"failed_step":i+1,"action":step.action,
         "stage":stage,"reason":code,"effect":effect,"next":next,
-        "retry_from":(effect=="none").then_some(i+1)})
+        "retry_from":(effect=="none").then_some(i+1)});
+    if let Some(offset) = offset {
+        result["next_offset"] = json!(offset);
+    }
+    result
 }
 
 pub(super) fn may_attach(code: &str) -> bool {

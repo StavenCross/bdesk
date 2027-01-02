@@ -91,7 +91,12 @@ impl Desktop {
     ) -> Value {
         let mut details = json!({});
         if c.enabled && c.role == "combo box" {
-            actions.push("options");
+            let available = self.option_container(c).is_ok();
+            details["options_probe"] =
+                json!({"available":available,"child_limit":options::OPTION_LIMIT});
+            if available {
+                actions.push("options");
+            }
         }
         if c.enabled
             && c.item()

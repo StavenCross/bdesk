@@ -84,6 +84,10 @@ selectors, shortcuts, waits and checks stay on that surface. Ordinary plans
 use native controls. Start a separate plan to change surfaces. On a retry
 of a web plan, include a fresh initial web query before the remaining steps.
 
+Ordinary discovery matches names up to 1,024 characters before shortening
+them. A longer name makes the scan incomplete. Newlines and tabs in a
+name are significant. Use a distinctive fragment for `search`.
+
 Bdesk previews names at a UTF-8 boundary within 100 bytes so a page of 64
 controls stays small. `name_truncated: true` marks a shortened name. Compact
 rows put this flag in the fourth column. A page with shortened, inspectable
@@ -148,7 +152,14 @@ failing step. Earlier steps stand.
 - If step 8 of 12 cannot find a control, seven completed, four later steps
   never started and `retry_from` is 8. Inspect controls, correct the selector
   and submit steps 8–12 as a new array. Replace a leading `previous` with a
-  fresh selector.
+  fresh selector. For an embedded document start the new array with a
+  fresh `web` query, including when resuming one Plan in a batch.
+- A missing press action or unmappable pointer target refused before input
+  reports `effect: none`. Correct that step. Earlier steps still stand.
+- For `incomplete_scan`, compare pages outside the Plan. Use the same live
+  query and filters with `--offset` and the returned `next_offset` string
+  (MCP `offset`). Without an offset narrow the list in the application.
+  Never assume the first match is unique.
 - If input may have occurred or a check failed after dispatch, `retry_from` is
   null. Inspect the result before deciding where to continue. A lost response
   also leaves effects uncertain. Never blindly replay the plan.

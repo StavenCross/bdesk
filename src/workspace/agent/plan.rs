@@ -5,13 +5,13 @@ use std::time::Instant;
 mod batch;
 mod failure;
 mod step;
-use failure::{hint, interrupted};
+use failure::{hint, recovery};
 use step::{Step, parse};
 #[cfg(test)]
 mod tests;
 
-pub(crate) fn valid_guide_plan(body: &str) -> bool {
-    parse(body, true).is_ok()
+pub(crate) fn valid_guide_plan(body: &str, private: bool) -> bool {
+    parse(body, private).is_ok()
 }
 
 fn unique(page: &Value, input: bool) -> Result<&str> {
@@ -47,6 +47,7 @@ struct Run<'a> {
     binding: Option<apps::Binding>,
     context: Option<apps::Context>,
     checked_view: Option<Value>,
+    next_offset: Option<String>,
     web: bool,
     start: Instant,
 }
@@ -109,6 +110,12 @@ impl Run<'_> {
             return Err(("refused", "window_changed"));
         }
         self.ready()?;
+        // Keep the continuation of the exact page used by this selector or check.
+        self.next_offset = page
+            .as_ref()
+            .ok()
+            .and_then(|v| v["next_offset"].as_str())
+            .map(str::to_owned);
         self.context = desktop.context(self.who, None);
         page
     }

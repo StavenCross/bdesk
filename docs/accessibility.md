@@ -58,6 +58,11 @@ application requires vision.
 
 ## Smaller replies
 
+Both `app controls TARGET button --compact` and
+`app controls TARGET --compact button` request compact button rows.
+To match a button literally named `--compact`, use
+`app controls TARGET button --name --compact`.
+
 Use `--compact` after the target for controls, focused, wait, web, tree or web-tree, or set
 `compact: true` in MCP. Each row contains a reference string, role, name
 and optional attributes. Missing enabled means true and missing focused

@@ -6,6 +6,8 @@ hints before walking the UI. Retrieve only what helps you plan.
 - **Agent Guides** give a route. Use bdesk guide show ID for a matching title.
   If needed, run bdesk guide search "GOAL" with a few keywords (MCP guide
   actions search and show). Check partial matches against your goal.
+  Use the compatible desktop commands shown for a saved Plan. A shortcut
+  requires the Agent Desktop. Never switch desktops implicitly.
 - **Application Maps** give historical control names and roles. For unfamiliar
   native work without a matching Guide, run bdesk map info APP_ID using the
   catalog ID in map.ids. Use both when a Guide leaves controls unclear.

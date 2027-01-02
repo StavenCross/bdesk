@@ -38,6 +38,35 @@ fn editor_hints(
     (!hints.is_empty()).then_some(hints)
 }
 
+#[derive(Debug, PartialEq)]
+pub(super) enum Read {
+    Name,
+    Text,
+}
+
+// Inspection and dispatch must agree on a default read, including unnamed rows.
+pub(super) fn read_source(role: &str, name: &str, range: &str) -> Result<Read> {
+    if range.is_empty()
+        && !name.is_empty()
+        && matches!(
+            role,
+            "heading"
+                | "label"
+                | "table cell"
+                | "table row"
+                | "list item"
+                | "tree item"
+                | "combo box"
+        )
+    {
+        Ok(Read::Name)
+    } else if matches!(role, "entry" | "text" | "label" | "table cell") {
+        Ok(Read::Text)
+    } else {
+        Err("invalid_entry")
+    }
+}
+
 impl Desktop {
     /// Query only a published, actionable editor. Do not read document contents.
     pub fn editor_interfaces(
@@ -97,22 +126,8 @@ impl Desktop {
     /// Only a targeted read returns field text. Discovery and writes omit it.
     pub fn read_entry(&self, pid: u32, control: &Control, range: &str) -> Result<Value> {
         self.confirmed(pid, control)?;
-        if matches!(
-            control.role,
-            "heading"
-                | "label"
-                | "table cell"
-                | "table row"
-                | "list item"
-                | "tree item"
-                | "combo box"
-        ) && range.is_empty()
-            && !control.name.is_empty()
-        {
+        if read_source(control.role, &control.name, range)? == Read::Name {
             return Ok(json!({"text":control.name,"truncated":false}));
-        }
-        if !matches!(control.role, "entry" | "text" | "label" | "table cell") {
-            return Err("invalid_entry");
         }
         let count = self.character_count(&control.object)?;
         if count < 0 {

@@ -26,6 +26,26 @@ enum Phase {
 fn error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
+// Route entry edits without copying caller-supplied text or changing focus.
+fn edit_hint(tool: &str, args: &Value, compact: bool) -> Option<String> {
+    let scope = match tool {
+        "private_app" => "private",
+        "personal_app" => "personal",
+        _ => return None,
+    };
+    let op = args["action"].as_str()?;
+    let field = match op {
+        "select" => "range",
+        "type" | "insert" | "append" => "text",
+        _ => return None,
+    };
+    let route = if compact {
+        format!("{scope}_desktop with action {op},")
+    } else {
+        format!("{scope}_{op} with")
+    };
+    Some(format!("Use {route} a fresh entry ref and {field}."))
+}
 fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
     let id = &msg["id"];
     let method = msg["method"].as_str().unwrap_or("");
@@ -103,7 +123,13 @@ fn handle(phase: &mut Phase, msg: Value, compact: bool) -> Option<Value> {
                     .and_then(|tool| tool.run(args, private))
             };
             let Some(answer) = answer else {
-                return Some(error(id, -32602, "Unknown tool or invalid arguments"));
+                let hint = edit_hint(requested, args, compact);
+                return Some(error(
+                    id,
+                    -32602,
+                    hint.as_deref()
+                        .unwrap_or("Unknown tool or invalid arguments"),
+                ));
             };
             answer
         }

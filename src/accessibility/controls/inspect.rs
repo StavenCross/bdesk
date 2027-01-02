@@ -58,21 +58,11 @@ impl Desktop {
         let current = controls.swap_remove(index);
         let mut actions = Vec::new();
         if current.enabled {
-            if matches!(
-                current.role,
-                "label"
-                    | "heading"
-                    | "text"
-                    | "table cell"
-                    | "table row"
-                    | "tree item"
-                    | "list item"
-                    | "combo box"
-            ) {
+            if entry::read_source(current.role, &current.name, "").is_ok() {
                 actions.push("read");
             }
             if current.role == "entry" {
-                actions.extend(["read", "select", "type", "insert", "append"]);
+                actions.extend(["select", "type", "insert", "append"]);
             } else if self
                 .interface(&current.object, "org.a11y.atspi.Action")
                 .and_then(|action| self.press_action(&action, current.role))

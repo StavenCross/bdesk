@@ -272,3 +272,10 @@ fn human_pointer_recovery_is_specific_and_never_retries_unknown_input() {
         assert!(next("unknown").contains("do not repeat"));
     }
 }
+
+#[test]
+fn usability_combo_recovery_does_not_loop() {
+    let next = recovery("options_unavailable", "personal").1;
+    assert!(next.contains("combo") && next.contains("32"));
+    assert!(!next.contains("Inspect this control"));
+}

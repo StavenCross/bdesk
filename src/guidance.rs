@@ -3,6 +3,8 @@ use serde_json::{Value, json};
 
 pub mod skill;
 
+pub const INVALID_ENTRY: &str =
+    "Inspect a fresh reference. Read a named item or text control. Edit only an editable entry.";
 pub const MISSING_PRESS: &str = "Use app inspect on a fresh control. Use invoke with an exact action name or click only if listed. Verify the result.";
 pub const NO_GEOMETRY: &str = "Check a fresh screenshot of the focused window. Use a listed accessibility action if available. Do not guess coordinates.";
 
@@ -131,6 +133,22 @@ pub fn explain(mut answer: Value, words: &[&str]) -> Value {
         ("agent", MISSING_PRESS, "blocked")
     } else if answer["status"] == "refused" && code == "no_control_geometry" {
         ("agent", NO_GEOMETRY, "blocked")
+    } else if code == "invalid_command"
+        && matches!(
+            words,
+            [
+                "private" | "personal",
+                "app",
+                "type" | "append" | "insert" | "select",
+                ..
+            ]
+        )
+    {
+        (
+            "agent",
+            "Use the desktop edit operation with a fresh entry ref. Pass an explicit range for select or explicit text for type, append or insert.",
+            "blocked",
+        )
     } else if code == "pairing_missing" {
         (
             "operator",
