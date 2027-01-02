@@ -18,11 +18,8 @@ pub(super) struct Record {
     pub last_failure: Option<String>,
 }
 impl Record {
-    fn new(content: Content, now: u64) -> Result<Self> {
-        if !content.valid() {
-            return Err(BAD);
-        }
-        Ok(Self {
+    fn new(content: Content, now: u64) -> Self {
+        Self {
             content,
             created: now,
             updated: now,
@@ -30,7 +27,7 @@ impl Record {
             failed: 0,
             last_worked: None,
             last_failure: None,
-        })
+        }
     }
     pub fn summary(&self, id: &str) -> Value {
         json!({"id":id,"title":self.content.title,"subject":self.content.subject,"created":self.created,"updated":self.updated,"worked":self.worked,"failed":self.failed,"last_worked":self.last_worked})
@@ -62,7 +59,7 @@ fn read(p: &Path) -> Result<Record> {
     }
     let bytes = fs::read(p).map_err(|_| IO)?;
     let r: Record = serde_json::from_slice(&bytes).map_err(|_| BAD)?;
-    if !r.content.valid() {
+    if r.content.problem().is_some() {
         return Err(BAD);
     }
     Ok(r)
@@ -93,6 +90,11 @@ pub(super) fn all() -> Result<Vec<(String, Record)>> {
 }
 
 pub(super) fn write(request: Request) -> Result<Value> {
+    if let Request::Save { content } | Request::Update { content, .. } = &request
+        && let Some(next) = content.problem()
+    {
+        return Ok(author::refusal(next));
+    }
     let root = root()?;
     fs::DirBuilder::new()
         .recursive(true)
@@ -113,7 +115,7 @@ pub(super) fn write(request: Request) -> Result<Value> {
         .as_millis() as u64;
     let (id, r) = match request {
         Request::Save { content } => {
-            let r = Record::new(content, now)?;
+            let r = Record::new(content, now);
             if all()?.len() >= 1000 {
                 return Ok(json!({"status":"refused","code":"guide_limit_reached","next":FULL}));
             }
@@ -124,7 +126,7 @@ pub(super) fn write(request: Request) -> Result<Value> {
             (id, r)
         }
         Request::Update { id, content } => {
-            let mut r = Record::new(content, now)?;
+            let mut r = Record::new(content, now);
             r.created = get(&id)?.created;
             (id, r)
         }

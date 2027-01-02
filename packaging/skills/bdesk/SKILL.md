@@ -58,5 +58,11 @@ with `action`, `target` and Plan `steps`, and `private_browser`. Use the matchin
 ## Finish
 
 After handback observe again and preserve human edits. Verify results.
+Before finishing a nontrivial task, save a new, verified, reusable route
+with `bdesk guide save` or MCP guide save. Check for an existing guide first.
+Use the application ID for app-specific routes. Include prerequisites, steps
+and how to verify. Replace task-specific values with placeholders.
+Skip duplicates, unverified steps and one-off details.
+See [Guides and Maps](references/guides-and-maps.md) for the save format.
 Keep secrets, screenshots and personal data out of logs and shared instructions.
 Use `bdesk private release` or `bdesk personal release` when done. Apps persist.
