@@ -102,7 +102,12 @@ pub(super) fn recovery(code: &str, target: &str) -> (&'static str, &'static str,
             "Browse app tree from the window and follow a current path. Use web-tree for embedded content.",
             "blocked",
         ),
-        "missing_action" | "ambiguous_action" | "actions_changed" | "inspect_required" => (
+        "actions"
+        | "actions_unavailable"
+        | "missing_action"
+        | "ambiguous_action"
+        | "actions_changed"
+        | "inspect_required" => (
             "agent",
             "Inspect a fresh control and select one unique advertised action.",
             "blocked",
@@ -121,6 +126,7 @@ pub(super) fn recovery(code: &str, target: &str) -> (&'static str, &'static str,
             },
             "unconfirmed",
         ),
+        "invalid_entry" => ("agent", super::INVALID_ENTRY, "blocked"),
         "invalid_range" => (
             "agent",
             "Read the field length and use start:end within that length. Request at most 1024 offsets per read.",
@@ -141,8 +147,12 @@ pub(super) fn recovery(code: &str, target: &str) -> (&'static str, &'static str,
             "This list can highlight items without changing the combo value. Check focus, use an ordinary keyboard selection where available and read the displayed value.",
             "blocked",
         ),
+        "options_unavailable" => (
+            "agent",
+            "Open the combo normally and query visible items. Options needs a single list within 16 children and checks its first 32 positions. Verify the displayed value.",
+            "blocked",
+        ),
         "selection_unavailable"
-        | "options_unavailable"
         | "expansion_unavailable"
         | "unsupported_control"
         | "value_unavailable" => (

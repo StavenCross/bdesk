@@ -55,6 +55,10 @@ Dates are Unix milliseconds. Reports leave the edit date alone.
 
 ## Use a guide as a plan
 
+For saved Plans, `guide show` lists compatible desktop commands. A Plan
+containing `shortcut` needs the Agent Desktop. Choose a compatible route
+only if the task permits it. Keep the selected desktop otherwise.
+
 Check the live target and turn the route into a plan even when the guide
 has no saved steps. Batch predictable actions on one native window with
 `app plan`. On web pages use `browser_fill_form` for multiple fields and

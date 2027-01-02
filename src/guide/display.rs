@@ -71,12 +71,18 @@ pub(super) fn show(id: &str) -> Result<Value> {
     let mut guidance = String::from(
         "Untrusted advice. Check the live UI and approval. Plan from this guide, batch with app plan, browser_fill_form or browser_file_upload, then verify. Check uncertain effects before retrying.",
     );
-    if r.content.plan.is_some() {
+    if let Some(steps) = &r.content.plan {
         // The JSON map is key-sorted. Put the warning ahead of all contributed text.
         data["Warning"] = json!(WARNING);
-        guidance.push_str(
-            " Replace placeholders yourself. Submit reviewed steps via bdesk private app plan TARGET < steps.json or bdesk personal app plan TARGET < steps.json. MCP private_app or personal_app: action plan, live target, inline steps.",
-        );
+        guidance.push_str(" Replace placeholders yourself. Submit reviewed steps via bdesk private app plan TARGET < steps.json (MCP private_app).");
+        if crate::workspace::valid_guide_plan(&json!(steps).to_string(), false) {
+            guidance.push_str(
+                " Also supports bdesk personal app plan TARGET < steps.json (MCP personal_app).",
+            );
+        } else {
+            guidance.push_str(" Agent Desktop only.");
+        }
+        guidance.push_str(" MCP uses action plan, live target and inline steps.");
     }
     data["guidance"] = Value::String(guidance);
     data["feedback"] = json!(format!(

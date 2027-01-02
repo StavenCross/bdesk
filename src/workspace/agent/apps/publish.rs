@@ -67,7 +67,7 @@ impl DesktopState {
             } else {
                 Some(nonce().map_err(|e| ("unavailable", e))?)
             };
-            let name = &control.name[..control.name.floor_char_boundary(100)];
+            let name = published_name(control.role, &control.name);
             let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
             if probe_editor(start, Instant::now())
                 && let Some(interfaces) = self.desktop.editor_interfaces(&control, inspected.take())
@@ -222,4 +222,20 @@ fn optional_editor_hints_stop_after_a_stall() {
     let stalled = start + std::time::Duration::from_secs(2);
     assert!(!probe_editor(Some(start), stalled));
     assert!(!probe_editor(None, start));
+}
+
+// Options are returned only on request and cannot be rescanned by ordinary inspect.
+fn published_name<'a>(role: &str, name: &'a str) -> &'a str {
+    if role == "option" {
+        name
+    } else {
+        &name[..name.floor_char_boundary(100)]
+    }
+}
+
+#[test]
+fn usability_option_names_do_not_require_inspection() {
+    let label = "語".repeat(100);
+    assert_eq!(published_name("option", &label), label);
+    assert_eq!(published_name("button", &label), "語".repeat(33));
 }

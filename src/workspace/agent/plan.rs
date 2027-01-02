@@ -5,13 +5,13 @@ use std::time::Instant;
 mod batch;
 mod failure;
 mod step;
-use failure::{hint, interrupted};
+use failure::{hint, recovery};
 use step::{Step, parse};
 #[cfg(test)]
 mod tests;
 
-pub(crate) fn valid_guide_plan(body: &str) -> bool {
-    parse(body, true).is_ok()
+pub(crate) fn valid_guide_plan(body: &str, private: bool) -> bool {
+    parse(body, private).is_ok()
 }
 
 fn unique(page: &Value, input: bool) -> Result<&str> {
@@ -47,6 +47,7 @@ struct Run<'a> {
     binding: Option<apps::Binding>,
     context: Option<apps::Context>,
     checked_view: Option<Value>,
+    next_offset: Option<String>,
     web: bool,
     start: Instant,
 }
@@ -109,6 +110,12 @@ impl Run<'_> {
             return Err(("refused", "window_changed"));
         }
         self.ready()?;
+        // Keep the continuation of the exact page used by this selector or check.
+        self.next_offset = page
+            .as_ref()
+            .ok()
+            .and_then(|v| continuation(op, v))
+            .map(str::to_owned);
         self.context = desktop.context(self.who, None);
         page
     }
@@ -221,4 +228,43 @@ impl Run<'_> {
         }
         Ok(result)
     }
+}
+
+fn continuation<'a>(op: &str, page: &'a Value) -> Option<&'a str> {
+    // Wait skips disabled rows. Its offset cannot page a controls or web query.
+    if op == "wait" {
+        return None;
+    }
+    page["next_offset"].as_str()
+}
+
+#[test]
+fn usability_wait_offsets_cannot_page_through_disabled_rows() {
+    let rows = (0..129).map(|n| n >= 64).collect::<Vec<_>>();
+    let enabled = rows.iter().filter(|v| **v).count();
+    assert_eq!(enabled, 65);
+    assert_eq!(rows.iter().skip(64).take(64).filter(|v| **v).count(), 64);
+    let page = json!({"truncated":true,"next_offset":"64"});
+    for body in [
+        r#"[{"action":"wait","name":"Apply"},{"action":"press","target":"previous"}]"#,
+        r#"[{"action":"web"},{"action":"wait","name":"Apply"},{"action":"press","target":"previous"}]"#,
+    ] {
+        let steps = parse(body, false).ok().unwrap();
+        let web = steps[0].action == "web";
+        let i = steps.len() - 1;
+        let offset = continuation(&steps[i - 1].action, &page);
+        let failure = recovery(
+            i,
+            &steps[i],
+            "resolve",
+            ("refused", "incomplete_scan"),
+            web,
+            offset,
+        );
+        assert!(failure.get("next_offset").is_none());
+        let advice = failure["next"].as_str().unwrap();
+        assert!(advice.contains(if web { "app web" } else { "app controls" }));
+        assert!(advice.contains("first page"));
+    }
+    assert_eq!(continuation("present", &page), Some("64"));
 }

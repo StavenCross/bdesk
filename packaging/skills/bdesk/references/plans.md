@@ -43,6 +43,8 @@ are null. Do not replay the batch. Verify effects before sending more input.
 ```
 
 Check `data.last.native.name` and its truncation flag. Use `controls` instead of `web` for native apps. A partial scan or duplicate match needs a narrower query. On interruption read `failed_step`, `effect`, `next` and `retry_from`. Verify uncertain effects and resume only unfinished steps. Restore an initial web query or a needed prior selector when resuming.
+For incomplete scans compare pages outside the Plan with the same filters
+and `next_offset` or narrow the list in the app. Never replay completed steps.
 
 ## Control actions and replies
 

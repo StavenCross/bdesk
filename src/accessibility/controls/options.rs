@@ -11,14 +11,19 @@ pub(super) struct OptionSource {
     index: i32,
 }
 
+pub(super) const OPTION_LIMIT: i32 = 32;
+fn one_container<T>(containers: &[T], more: bool) -> Result<&T> {
+    match containers {
+        [only] if !more => Ok(only),
+        _ => Err(MISSING),
+    }
+}
 impl Desktop {
-    pub fn options(&self, pid: u32, c: &Control) -> Result<Vec<Control>> {
-        if c.role != "combo box" {
-            return Err(MISSING);
-        }
-        self.confirmed(pid, c)?;
+    // Never treat the first visible container as unique after a partial scan.
+    pub(super) fn option_container(&self, c: &Control) -> Result<Object> {
+        let (nodes, more) = bounded(self, &c.object, 16)?;
         let mut containers = Vec::new();
-        for node in bounded(self, &c.object, 16)?.0 {
+        for node in nodes {
             if node.0 != c.object.0 {
                 return Err("different_app");
             }
@@ -26,9 +31,14 @@ impl Desktop {
                 containers.push(node);
             }
         }
-        let [container] = containers.as_slice() else {
+        one_container(&containers, more).cloned()
+    }
+    pub fn options(&self, pid: u32, c: &Control) -> Result<Vec<Control>> {
+        if c.role != "combo box" {
             return Err(MISSING);
-        };
+        }
+        self.confirmed(pid, c)?;
+        let container = &self.option_container(c)?;
         let container_enabled = c.enabled_flag != SENSITIVE
             || flags(&self.interface(container, API)?)? & SENSITIVE != 0;
         // Selecting a popup list child may only move its highlight. A
@@ -39,7 +49,7 @@ impl Desktop {
             .map_err(|_| MISSING)?;
         let selectable = interfaces.iter().any(|i| i == SELECT);
         let selection = self.interface(&c.object, SELECT)?;
-        let (nodes, truncated) = bounded(self, container, 32)?;
+        let (nodes, mut truncated) = bounded(self, container, OPTION_LIMIT)?;
         let mut out = Vec::new();
         for (i, node) in nodes.into_iter().enumerate() {
             if node.0 != c.object.0 {
@@ -50,7 +60,7 @@ impl Desktop {
                 continue;
             }
             let name = self.name(&node)?;
-            if name.is_empty() || name.len() > 100 || name.chars().any(char::is_control) {
+            if !ControlPage::include_name("option", &name, &mut truncated) {
                 continue;
             }
             let state = flags(&element)?;
@@ -89,14 +99,14 @@ impl Desktop {
                 focused: false,
                 web: c.web,
                 child_start: c.child_start,
-                truncated,
+                truncated: false,
             });
         }
         self.confirmed(pid, c)?;
         if out.is_empty() {
             return Err(MISSING);
         }
-        Ok(out)
+        Ok(ControlPage::finish(out, truncated, false).controls)
     }
 
     pub(super) fn choose_option(
@@ -146,4 +156,13 @@ impl Control {
     pub fn option_selectable(&self) -> Option<bool> {
         self.source.as_ref().map(|src| src.selectable)
     }
+}
+
+#[test]
+fn usability_combo_probe_requires_one_container() {
+    assert!(one_container::<u8>(&[], false).is_err());
+    assert!(one_container(&[1, 2], false).is_err());
+    assert!(one_container(&[1], true).is_err());
+    assert_eq!(one_container(&[1], false), Ok(&1));
+    assert_eq!(OPTION_LIMIT, 32);
 }

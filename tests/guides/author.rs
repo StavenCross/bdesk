@@ -123,3 +123,22 @@ fn catalog_requires_nonblank_instruction_steps() {
         assert_eq!(array["items"]["pattern"], r"\S");
     }
 }
+
+#[test]
+fn usability_guide_routes_match_desktop_support() {
+    let dir = tempfile::tempdir().unwrap();
+    for (action, both) in [
+        (json!({"action":"shortcut","keys":"Ctrl+F"}), false),
+        (json!({"action":"press","name":"Find"}), true),
+    ] {
+        let mut g = guide(if both { "Portable" } else { "Private" });
+        g["plan"] = json!([action]);
+        let saved = cli(dir.path(), &["guide", "save"], g);
+        let id = saved["data"]["id"].as_str().unwrap();
+        let shown = cli(dir.path(), &["guide", "show", id], Value::Null);
+        let help = shown["data"]["guidance"].as_str().unwrap();
+        assert!(help.contains("private_app"));
+        assert_eq!(help.contains("personal_app"), both);
+        assert_eq!(help.contains("personal app plan"), both);
+    }
+}

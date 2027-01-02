@@ -257,7 +257,7 @@ impl Desktop {
 #[cfg(test)]
 mod tests;
 
-fn ordinary_name(role: &str, web: bool, name: &str) -> bool {
+fn ordinary_name(role: &str, name: &str) -> bool {
     let anonymous = matches!(
         role,
         "entry"
@@ -275,8 +275,10 @@ fn ordinary_name(role: &str, web: bool, name: &str) -> bool {
             | "list item"
     );
     (anonymous || !name.is_empty())
-        && (name.len() <= 100 || (web && role == "label" && name.chars().count() <= 1024))
-        && !name.chars().any(char::is_control)
+        && name.chars().count() <= MAX_CONTROL_NAME
+        && !name
+            .chars()
+            .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
 }
 
 mod ancestry;

@@ -9,6 +9,12 @@ For a new KWrite note use the desktop operations `new` with an absolute path, `o
 
 - For a window on the Human Desktop use `personal checkout`, then `personal app find TITLE` on the primary display. Use `personal app focus WINDOW_REF` to restore a minimized match and wait for controls.
 
+For standalone MCP edits use the desktop tool with a fresh `ref` and `text`
+or a selection `range`. For example, compact `private_desktop` action `type`
+corresponds to expanded `private_type`. Check `read` is listed before reading
+an item caption. If combo options fail, open the list normally and query
+visible rows. Verify the displayed value.
+
 For data entry prefer native type, insert or append. In custom editors verify the
 focused field, then pipe text with printf %s to bdesk private app keys APP for a
 short printable US ASCII batch or app paste APP for UTF-8 and multiline input.

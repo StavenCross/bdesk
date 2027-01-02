@@ -202,7 +202,7 @@ impl Desktop {
                     Err("name_get" | "name_type") if listing => String::new(),
                     Err(e) => return Err(e),
                 };
-                if listing || ordinary_name(role, web, &name) {
+                if listing || ControlPage::include_name(role, &name, &mut truncated) {
                     ancestry::observe(&mut next_parent, &name);
                     found.push(Control {
                         object: node.clone(),

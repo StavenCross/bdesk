@@ -70,11 +70,9 @@ impl Content {
             Some(INSTRUCTIONS)
         } else if self.verify.trim().is_empty() {
             Some(VERIFY)
-        } else if self
-            .plan
-            .as_ref()
-            .is_some_and(|steps| !crate::workspace::valid_guide_plan(&json!(steps).to_string()))
-        {
+        } else if self.plan.as_ref().is_some_and(|steps| {
+            !crate::workspace::valid_guide_plan(&json!(steps).to_string(), true)
+        }) {
             Some(PLAN)
         } else if json!(self).to_string().len() > LIMIT / 2 {
             Some("Reduce the encoded guide content to 32 KiB or less.")

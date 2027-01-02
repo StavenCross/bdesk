@@ -1,4 +1,56 @@
 use super::*;
+fn control_query(id: &str, filters: &[&str]) -> Result<Value> {
+    // Preserve legacy exact names even when the name resembles a new flag.
+    let legacy = match filters {
+        [role, name] | [role, name, "--offset", _]
+            if !role.starts_with("--") && name.starts_with("--") && *name != "--compact" =>
+        {
+            Some(*name)
+        }
+        _ => None,
+    };
+    let mut role = "*";
+    let (mut name, mut offset, mut path, mut search) = (None, None, None, None);
+    let mut compact = false;
+    let mut args = filters.iter().copied();
+    let mut position = 0;
+    while let Some(key) = args.next() {
+        let i = position;
+        if i == 1 && legacy.is_some() {
+            name = legacy;
+            position += 1;
+            continue;
+        }
+        match key {
+            "--compact" if !compact => compact = true,
+            "--search" if search.is_none() => search = Some(args.next().ok_or(BAD)?),
+            "--name" if name.is_none() => name = Some(args.next().ok_or(BAD)?),
+            "--offset" if offset.is_none() => offset = Some(args.next().ok_or(BAD)?),
+            "--path" if path.is_none() => path = Some(args.next().ok_or(BAD)?),
+            k if k.starts_with("--") => return Err(BAD),
+            k if i == 0 => {
+                role = k;
+                position += 1;
+            }
+            k if i == 1 && name.is_none() => {
+                name = Some(k);
+                position += 1;
+            }
+            _ => return Err(BAD),
+        }
+    }
+    if role.is_empty()
+        || role.len() > 32
+        || [name, search]
+            .into_iter()
+            .flatten()
+            .any(|s| s.is_empty() || s.chars().count() > 1024)
+    {
+        return Err(BAD);
+    }
+    Ok(json!([id, role, name, offset, path, compact, search]))
+}
+
 pub fn call(target: Target, args: &[&str]) -> Result<Value> {
     if let ["app", op @ ("plan" | "keys" | "paste"), id] = args {
         return call(target, &[op, id]);
@@ -29,55 +81,7 @@ pub fn call(target: Target, args: &[&str]) -> Result<Value> {
     ] = args
         && !filters.is_empty()
     {
-        // Preserve legacy exact names even when the name resembles a new flag.
-        let legacy = match filters {
-            [role, name] | [role, name, "--offset", _]
-                if !role.starts_with("--") && name.starts_with("--") =>
-            {
-                Some(*name)
-            }
-            _ => None,
-        };
-        let mut role = "*";
-        let (mut name, mut offset, mut path, mut search) = (None, None, None, None);
-        let mut compact = false;
-        let mut args = filters.iter().copied();
-        let mut position = 0;
-        while let Some(key) = args.next() {
-            let i = position;
-            if i == 1 && legacy.is_some() {
-                name = legacy;
-                position += 1;
-                continue;
-            }
-            match key {
-                "--compact" if !compact => compact = true,
-                "--search" if search.is_none() => search = Some(args.next().ok_or(BAD)?),
-                "--name" if name.is_none() => name = Some(args.next().ok_or(BAD)?),
-                "--offset" if offset.is_none() => offset = Some(args.next().ok_or(BAD)?),
-                "--path" if path.is_none() => path = Some(args.next().ok_or(BAD)?),
-                k if k.starts_with("--") => return Err(BAD),
-                k if i == 0 => {
-                    role = k;
-                    position += 1;
-                }
-                k if i == 1 && name.is_none() => {
-                    name = Some(k);
-                    position += 1;
-                }
-                _ => return Err(BAD),
-            }
-        }
-        if role.is_empty()
-            || role.len() > 32
-            || [name, search]
-                .into_iter()
-                .flatten()
-                .any(|s| s.is_empty() || s.len() > 100)
-        {
-            return Err(BAD);
-        }
-        let query = json!([id, role, name, offset, path, compact, search]);
+        let query = control_query(id, filters)?;
         return invoke(target, &["app", op], query.to_string());
     }
     if let [
@@ -241,4 +245,25 @@ fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
         crate::guide::desktop(op, arg, &request.body, &mut value["data"]);
     }
     Ok(value)
+}
+
+#[test]
+fn usability_compact_and_literal_names() {
+    let query = |args: &[&str]| control_query("app", args).unwrap();
+    for suffix in [vec![], vec!["--offset", "64"]] {
+        let mut before = vec!["--compact", "button"];
+        let mut after = vec!["button", "--compact"];
+        before.extend(&suffix);
+        after.extend(&suffix);
+        let q = query(&after);
+        assert_eq!(query(&before), q);
+        assert_eq!(q[5], true);
+        assert!(q[2].is_null());
+    }
+    assert_eq!(query(&["button", "--name", "--compact"])[2], "--compact");
+    assert_eq!(query(&["button", "--literal"])[2], "--literal");
+    assert_eq!(
+        query(&["button", "--name", &"語".repeat(101)])[2],
+        "語".repeat(101)
+    );
 }

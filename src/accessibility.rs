@@ -5,6 +5,9 @@ mod append;
 pub use append::TextToolkit;
 mod discovery;
 mod registry;
+const MAX_CONTROL_NAME: usize = 1024;
+// Read one extra character so a clipped icon caption cannot match as a full name.
+const ICON_CAPTION_END: i32 = MAX_CONTROL_NAME as i32 + 1;
 mod selection;
 use discovery::discover;
 pub use registry::{Application, in_session};

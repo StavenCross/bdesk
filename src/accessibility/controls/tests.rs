@@ -119,3 +119,53 @@ fn invocation_is_bound_to_this_action_page() {
     list[0].0 = "16".into();
     assert!(generic::on_page(&list, "16", 16).is_err());
 }
+
+#[test]
+fn usability_match_full_names_before_preview() {
+    for role in ["button", "heading", "list item"] {
+        for name in [
+            "Export".to_owned(),
+            format!("Export {}", "x".repeat(110)),
+            "語".repeat(34),
+            "語".repeat(1024),
+            "Export\nReport".into(),
+        ] {
+            assert!(ordinary_name(role, &name));
+        }
+        assert!(!ordinary_name(role, &"x".repeat(1025)));
+        assert!(!ordinary_name(role, "a\0b"));
+    }
+}
+
+#[test]
+fn usability_read_requires_a_source() {
+    for role in [
+        "combo box",
+        "tree item",
+        "list item",
+        "table row",
+        "heading",
+    ] {
+        assert!(entry::read_source(role, "", "").is_err());
+        assert_eq!(entry::read_source(role, "Item", ""), Ok(entry::Read::Name));
+        assert!(entry::read_source(role, "Item", "0:1").is_err());
+    }
+    for role in ["table cell", "label", "text", "entry"] {
+        assert_eq!(entry::read_source(role, "", ""), Ok(entry::Read::Text));
+    }
+    assert_eq!(
+        entry::read_source("table cell", "X", ""),
+        Ok(entry::Read::Name)
+    );
+    assert_eq!(
+        entry::read_source("table cell", "X", "0:1"),
+        Ok(entry::Read::Text)
+    );
+}
+
+#[test]
+fn usability_icon_caption_prefix_is_never_a_complete_selector() {
+    let caption = "é".repeat(ICON_CAPTION_END as usize);
+    assert!(!ordinary_name("icon", &caption));
+    assert!(ordinary_name("icon", &caption[2..]));
+}

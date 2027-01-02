@@ -90,10 +90,16 @@ Use the following verbs after `bdesk private app`. On the Human Desktop, use `bd
 | --- | --- |
 | `inspect REF` | Returns the target first, nearby controls, supported operations and up to 16 native action names. Numeric ranges and table coordinates appear when available. |
 | `read REF` | Reads the selected label, item caption, text or field. Use `START:END` on a text control for up to 1,024 native offsets. |
-| `options COMBO_REF` | Lists up to 32 options. Only a control with `can_choose` true supports native selection through the combo. |
+| `options COMBO_REF` | Checks the first 32 child positions. Inspection offers this probe when the combo has at most 16 direct children and exactly one supported list container. See `native.options_probe`. The list can still be empty or unavailable. Options show full names up to 1,024 characters. A skipped oversized name makes the list incomplete. Only a control with `can_choose` true supports native selection through the combo. |
 | `choose ITEM_REF` | Requests selection using the provider's selection interface. Check `selected` or reopen options and read the value. This operation never clicks or activates an item. |
 | `expand REF`, `collapse REF` | Use a unique advertised expansion action. Locate the item by name after the tree changes and check `expanded`. |
 | `set-value REF NUMBER` | Writes a finite number within observed bounds to a slider or spin button and reads the actual value. MCP takes a numeric string in `value`. Check `adjusted`. |
+
+A combo box, list item, tree item or table row needs a nonempty caption for
+`read`. For standalone edits in compact MCP use
+`personal_desktop` or `private_desktop` with `action`, `ref` and `text`
+(or `range` for `select`). Expanded MCP uses tools such as `personal_type`
+with `ref` and `text`. A Plan can use its own `type`, `append` and `insert` steps.
 
 Text selection remains a separate desktop operation. Use `press` only when activation is intended. A highlighted popup option may leave the displayed value unchanged. If native selection is unavailable, verify focus before using ordinary keyboard navigation. After an uncertain result inspect the current target before deciding what remains. Release the checkout when finished.
 
@@ -173,6 +179,9 @@ the tab and read the named editor in one Plan. See the
 [document example](../packaging/skills/bdesk/SKILL.md#read-documents).
 Use one Plan per document. Batch Plans on the same window to get one final
 result per document in `data.results`.
+
+Native entry edits accept up to 65,536 UTF-8 bytes without NUL. If an edit
+returns `invalid_entry`, check both the target and the text before retrying.
 
 ## Reading long documents
 
