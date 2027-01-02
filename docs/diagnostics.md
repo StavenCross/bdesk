@@ -22,6 +22,8 @@ The owner-only directory is `~/.local/state/bdesk/diagnostics`. A single JSONL s
 
 ## Reading the events
 
+Native operations distinguish reads, shortcuts, presses, invocations, clicks, screenshots and crops. The outcome is an allowlisted error code, ok or other. Controller Plan records include the requested count and ordered action categories for arrays of up to 12 steps. Use completed, failed_step, remaining, action, stage and effect when present. Requested actions after an interruption may never have executed. Arguments, shortcut chords, selectors and step results are excluded. Timing alone cannot establish intent.
+
 - Operation and error records use fixed categories, wall time in Unix milliseconds, elapsed microseconds, response byte length where available (images omitted) and available result counts. Compact desktop and app calls use the same action categories as their expanded counterparts. Unknown names become other. A temporary trace number links client and controller work. Nested calls can overlap. Do not sum their durations. Infer repeated operations only within known task boundaries.
 - Samples aggregate active viewer or controller work over at least one second. CPU fields are cumulative process ticks, RSS is in pages, pending counts queued records and lost counts dropped writes. Viewer render time is in microseconds and over_budget counts missed rendering deadlines. It cannot measure physical display refresh. Inactive periods may have no samples.
 - No raw input, text, URLs, images, identifiers from sessions, arguments, clipboard, UI trees or free-form errors are recorded. Timing and frequency can still reveal usage patterns. All analysis stays local.
