@@ -3,7 +3,7 @@
 set -euo pipefail
 image=registry.fedoraproject.org/fedora@sha256:e6211d5eccca3efae455f5935b36c2a359b3e4a0d2350287f261786f84f13a2e
 if [[ $1 == check && -n ${2:-} ]]; then
-    image=ghcr.io/stavencross/bdesk-ci@sha256:324bcab9262de6535625f134583bf54447527a7af6beee02563caf49fccb6275
+    image=ghcr.io/stavencross/bdesk-ci@sha256:c72bca483d5c4d69465c75beb38407030c22ab72606566ba3abf4a626fab7cea
 elif [[ $1 != check ]]; then
     test "$EXPECTED_SHA" = "$(git rev-parse HEAD)"
     test -n "$EXPECTED_VERSION"

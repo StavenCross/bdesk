@@ -12,6 +12,8 @@ for part in provider extension; do
     (cd "$part"; npm ci --ignore-scripts --no-fund --no-audit)
 done
 if [[ $MODE == check && -n ${SUITE:-} ]]; then
+    bash packaging/restore-deps.sh /opt/deps
+    export CARGO_TARGET_DIR="$HOME/target"
     bash packaging/pr-check.sh "$SUITE"
 elif [[ $MODE == check ]]; then
     just check

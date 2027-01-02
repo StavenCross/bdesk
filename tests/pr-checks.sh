@@ -65,3 +65,32 @@ EXPECTED_SHA=$(git rev-parse HEAD)
 for edition in production diagnostics; do
     test "$(bash packaging/hosted.sh "$edition")" = "$base"
 done
+
+# The dependency stage gets manifests only and exports no placeholder binary.
+deps=packaging/deps.Containerfile
+test "$(grep -E '^(COPY|ADD) ' "$deps")" = 'COPY Cargo.toml Cargo.lock /seed/
+COPY --from=build /export/ /opt/deps/'
+grep -Fq 'cargo clean --offline -p bdesk' "$deps"
+
+# A changed input must force a fresh build, even if the other file matches.
+(
+    fixture=$(mktemp -d)
+    trap 'rm -r -- "$fixture"' EXIT
+    cp packaging/restore-deps.sh "$fixture/"
+    cd "$fixture"
+    mkdir deps target
+    touch Cargo.toml Cargo.lock target/marker
+    cp Cargo.toml Cargo.lock deps/
+    tar -cf deps/target.tar target
+    export HOME="$fixture/home"
+    mkdir "$HOME"
+    bash restore-deps.sh deps
+    test -f "$HOME/target/marker"
+    mv "$HOME/target" checked
+    for input in Cargo.toml Cargo.lock; do
+        echo changed > "$input"
+        bash restore-deps.sh deps
+        test ! -e "$HOME/target"
+        cp "deps/$input" .
+    done
+)
