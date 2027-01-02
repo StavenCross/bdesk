@@ -44,13 +44,56 @@ def prose(base, head):
         return []
 
 
+def check_diff(base):
+    # Git also calls a seven-character Markdown heading underline a conflict.
+    # Excuse only that diagnostic and retain all whitespace and other errors.
+    diff = subprocess.run(["git", "diff", "--check", "--no-color", base, "HEAD", "--"],
+                          env=dict(os.environ, LC_ALL="C"), capture_output=True, text=True)
+    if not diff.returncode:
+        return
+    if diff.returncode != 2 or not diff.stdout or diff.stderr:
+        raise SystemExit(diff.stderr or diff.stdout or "git diff --check failed")
+    for error in diff.stdout.splitlines():
+        match = re.fullmatch(r"(.+):(\d+): leftover conflict marker", error)
+        if match:
+            lines = Path(match[1]).read_text().splitlines()
+            index = int(match[2]) - 1
+            if index > 0 and lines[index] == "=" * 7 and lines[index - 1].strip():
+                continue
+        raise SystemExit(error)
+
+
+def prose_lines(text):
+    # An example can contain dummy links. A closing fence may be longer.
+    fence = None
+    indented = True
+    for line in text.splitlines():
+        if fence:
+            if fence.fullmatch(line):
+                fence = None
+            continue
+        opener = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if opener:
+            run = opener[1]
+            fence = re.compile(r" {0,3}" + run + run[0] + r"*[ \t]*")
+            indented = True
+            continue
+        if indented and line.startswith(("    ", "\t")):
+            continue
+        indented = not line.strip()
+        yield line
+
+
 def check_links(path):
-    # Inline links, images and reference definitions. Skip fenced examples.
-    text = path.read_text(encoding="utf-8")
-    text = re.sub(r"(?ms)^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$", "", text)
+    text = "\n".join(prose_lines(path.read_text(encoding="utf-8")))
     text = re.sub(r"(`+)[^`\n]+\1", "", text)
-    for match in re.finditer(r"(?:\]\(\s*|^ {0,3}\[[^\]\n]+\]:\s*)(<[^>\n]+>|\S+)", text, re.M):
-        url = match[1]
+    # Scan each opener independently so a badge or adjacent link can't hide the next one.
+    destination = re.compile(r"<[^>\n]+>|\S+")
+    for match in re.finditer(r"\]\(\s*|^ {0,3}\[[^\]\n]+\]:\s*", text, re.M):
+        link = destination.match(text, match.end())
+        if not link:
+            continue
+        url = link[0]
         if url.startswith("<"):
             url = url[1:-1]
         elif match[0].startswith("]("):
@@ -78,9 +121,9 @@ def main():
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
         print(f"Bdesk PR checks — **{mode}** ({reason})", file=summary)
     if paths:
-        subprocess.run(["git", "diff", "--check", base, "HEAD", "--"], check=True)
+        check_diff(base)
         for path in paths:
-            if re.search(r"^(?:<{7}|={7}|>{7}|\|{7})(?:\s|$)", path.read_text(), re.M):
+            if re.search(r"^(?:<{7}|>{7}|\|{7})(?:\s|$)", path.read_text(), re.M):
                 raise SystemExit(f"Conflict marker in {path}")
             check_links(path)
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:

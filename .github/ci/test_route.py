@@ -46,12 +46,44 @@ class Check(unittest.TestCase):
         Path("docs/README.md").write_text("[Home](../README.md#intro) [Web](https://example.org)\n")
         self.run_check("docs")
 
+    def test_linked_badge_destination(self):
+        Path("README.md").write_text("[![CI](https://example.org/badge.svg)](missing.md)\n")
+        self.run_check("failure")
+
+    def test_adjacent_links(self):
+        Path("README.md").write_text("[Good](README.md)[Bad](missing.md)\n")
+        self.run_check("failure")
+
     def test_broken_link(self):
         Path("README.md").write_text("[missing](absent.md)\n")
         self.run_check("failure")
 
     def test_whitespace(self):
         Path("README.md").write_text("bad  \n")
+        self.run_check("failure")
+
+    def test_underlined_heading(self):
+        Path("README.md").write_text("Example\n=======\n")
+        self.run_check("docs")
+
+    def test_heading_does_not_mask_whitespace(self):
+        Path("README.md").write_text("Example\n=======\nbad  \n")
+        self.run_check("failure")
+
+    def test_real_conflict_block(self):
+        Path("README.md").write_text("<<<<<<< ours\none\n=======\ntwo\n>>>>>>> theirs\n")
+        self.run_check("failure")
+
+    def test_indented_example(self):
+        Path("README.md").write_text("Examples\n\n    [example](missing.md)\n")
+        self.run_check("docs")
+
+    def test_long_closing_fence(self):
+        Path("README.md").write_text("```md\n[example](missing.md)\n````\n")
+        self.run_check("docs")
+
+    def test_after_long_closing_fence(self):
+        Path("README.md").write_text("~~~\nexample\n~~~~\n[missing](missing.md)\n")
         self.run_check("failure")
 
     def test_conflict(self):

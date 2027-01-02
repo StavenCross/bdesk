@@ -18,7 +18,7 @@ three reviewed inputs. Never publish a contributor's build directly.
 
 ```sh
 context=$(mktemp -d)
-cp packaging/{ci.Containerfile,install-ci.sh} rust-toolchain.toml "$context/"
+cp packaging/ci.Containerfile packaging/install-ci.sh rust-toolchain.toml "$context/"
 podman build --pull=always --layers=false --identity-label=false \
     -f "$context/ci.Containerfile" -t localhost/bdesk-ci:refresh "$context"
 podman run --rm localhost/bdesk-ci:refresh rustc --version
