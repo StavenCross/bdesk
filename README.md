@@ -59,7 +59,7 @@ Only the Stop button in the viewer or tray puts the Human Desktop in **Stopped**
 | Environment | What to expect |
 | --- | --- |
 | Bazzite KDE on x86-64, Wayland with XWayland | Tested platform for both desktops. See the [requirements](#requirements). |
-| [Fedora 45 KDE](#fedora-45-kde) on x86-64, Wayland with XWayland | Agent Desktop tested in a Plasma VM. Human Desktop and Chrome pairing remain unverified on Fedora. |
+| [Fedora 45 KDE](#fedora-45-kde) on x86-64, Wayland with XWayland | Both desktops, viewer handoff and Chrome pairing in both profiles tested in a single-display Plasma VM. |
 | Native Google Chrome Stable with the Bdesk extension | Tested browser integration. Desktop control also works without Chrome pairing. |
 | Other Linux distributions and desktop environments | Untested. If you experiment, include your distribution, desktop and app versions in [your report](https://github.com/StavenCross/bdesk/issues/new/choose). |
 
@@ -138,19 +138,25 @@ Review [browser tool access](docs/browser-tools.md) before connecting any client
 
 ### Fedora 45 KDE
 
-Use the same `bazzite-x86_64` archive as Bazzite. We verified Agent Desktop checkout and note editing on Fedora 45 Cloud Edition with Plasma 6.8.4, including an upgrade from v0.15.0 to v0.16.0. Your KDE installation may already include some dependencies.
+Use the same `bazzite-x86_64` archive as Bazzite. We tested v0.16.0 on Fedora 45 Cloud Edition with Plasma 6.8.4 installed, including an upgrade from v0.15.0. Your KDE installation may already include some dependencies.
 
 Run these commands in a terminal in your Plasma session. Only the package manager needs root privileges.
 
 ```bash
 sudo dnf install dbus-daemon
-# For Agent Desktop Chrome
-sudo dnf install xdg-dbus-proxy
+# For Human Desktop screenshots
+sudo dnf install gstreamer1 pipewire-gstreamer
+# For Chrome pairing and the Agent Desktop Chrome proxy
+sudo dnf install libsecret xdg-dbus-proxy
 # For the note example
 sudo dnf install kwrite
 ```
 
 Continue with the [environment check](#1-check-the-environment) and [package installation](#install-the-package). Verify [Agent Desktop checkout](#2-start-an-agent-desktop-session) even if `bdesk health` succeeds. A working desktop bus alone can still leave the private workspace without `/usr/bin/dbus-daemon`. If checkout reports `private_dbus_unavailable`, check that executable first. After installing the missing package, retry checkout.
+
+For the Human Desktop, run `bdesk personal probe` after installation. If it reports `primary_display_unavailable`, check `kscreen-doctor -o`. Bdesk needs exactly one enabled output with priority 1. On our single-display VM the only output had priority 0. After confirming the output name, we ran `kscreen-doctor output.Virtual-1.priority.1`. Substitute your intended primary output. In KDE’s screen sharing dialog, select the monitor tile. Verify the capture plugin with `gst-inspect-1.0 pipewiresrc`.
+
+If Bdesk finds a window but reports `accessibility_unavailable`, check `busctl --user get-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled`. If it returns `b false` and you want desktop accessibility enabled, run `busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true` and inspect the window again.
 
 ### 1. Check the environment
 
