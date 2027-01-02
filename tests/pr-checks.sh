@@ -20,12 +20,25 @@ for result in failure:docs:skipped success:full:skipped success:full:failure \
 done
 just() {
     test "$CARGO_PROFILE_DEV_DEBUG/$CARGO_PROFILE_TEST_DEBUG/$CARGO_INCREMENTAL" = 0/0/0 || exit 1
-    echo "just $*"
+    for task; do
+        echo "$task"
+        if [[ $task == "${FAIL_TASK:-}" ]]; then return 1; fi
+    done
 }
 export -f just
-test "$(bash packaging/pr-check.sh default)" = $'just default-check\njust release-check'
-test "$(bash packaging/pr-check.sh diagnostics)" = 'just diagnostics-check'
-test "$(bash packaging/pr-check.sh packaged)" = $'just packaged-check\njust extension-check'
+# Test and check output may interleave. Every required command must run and fail closed.
+check_suite() {
+    local suite=$1 task results
+    shift
+    results=$(bash packaging/pr-check.sh "$suite")
+    diff -u <(printf '%s\n' "$@" | sort) <(sort <<<"$results")
+    for task; do
+        if FAIL_TASK=$task bash packaging/pr-check.sh "$suite" >/dev/null; then exit 1; fi
+    done
+}
+check_suite default default-test format-check release-check default-lint
+check_suite packaged packaged-test extension-check packaged-lint
+check_suite diagnostics diagnostics-test diagnostics-lint
 if bash packaging/pr-check.sh unknown; then exit 1; fi
 
 # Publish only the reviewed build prerequisites. Never copy the checkout.

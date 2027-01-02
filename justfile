@@ -5,18 +5,32 @@ release-check:
     bash tests/release.sh
 
 # Verify the development configuration.
-default-check:
+default-check: format-check default-lint default-test
+
+format-check:
     cargo fmt --check
+
+default-lint:
     cargo clippy --locked --offline --all-targets -- -D warnings
+
+default-test:
     cargo test --locked --offline --quiet
 
 # Verify the packaged feature without building a release.
-packaged-check:
+packaged-check: packaged-lint packaged-test
+
+packaged-lint:
     cargo clippy --locked --offline --all-targets --features packaged -- -D warnings
+
+packaged-test:
     cargo test --locked --offline --quiet --features packaged
 
-diagnostics-check:
+diagnostics-check: diagnostics-lint diagnostics-test
+
+diagnostics-lint:
     cargo clippy --locked --offline --all-targets --features packaged,diagnostics -- -D warnings
+
+diagnostics-test:
     cargo test --locked --offline --quiet --features packaged,diagnostics
 
 extension-check:
