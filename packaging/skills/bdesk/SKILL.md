@@ -42,14 +42,15 @@ and name. A reported `Text` interface suggests `read`. `EditableText` indicates
 editing support, subject to live checks. Missing hints are inconclusive.
 
 When a tab and its editor share a filename, use one Plan per document.
-For example, pass these steps to `app plan` or MCP after checking the window.
+Use the observed editor role. Replace `entry` with `text` if needed.
 
 ```json
 [{"action":"press","role":"tab","name":"Notes.txt"},
  {"action":"read","role":"entry","name":"Notes.txt"}]
 ```
 
-Read `data.last.text`. Only the last step returns a result. If truncated,
+For one Plan read `data.last.text`. For a batch read each `text` in
+`data.results`. Only the last step of each Plan returns a result. If truncated,
 refresh the control and use `app read REF` with the returned `next_range`.
 
 ## Batch predictable steps

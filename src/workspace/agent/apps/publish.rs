@@ -2,7 +2,8 @@
 use super::*;
 use discovery::Selected;
 #[derive(Default)]
-pub(super) struct View {
+pub(super) struct View<'a> {
+    pub inspected: Option<&'a Value>,
     pub compact: bool,
     pub search: bool,
     pub internal: bool,
@@ -21,8 +22,18 @@ impl DesktopState {
         window: Selected,
         editor: bool,
         controls: Vec<Control>,
+        inspected: Option<&Value>,
     ) -> Result<Value> {
-        self.publish_view(pid, window, editor, controls, View::default())
+        self.publish_view(
+            pid,
+            window,
+            editor,
+            controls,
+            View {
+                inspected,
+                ..View::default()
+            },
+        )
     }
     pub(super) fn publish_view(
         &mut self,
@@ -34,6 +45,7 @@ impl DesktopState {
             compact,
             search,
             internal,
+            mut inspected,
         }: View,
     ) -> Result<Value> {
         let groups = (compact || search).then(|| self.desktop.groups(&controls));
@@ -58,7 +70,7 @@ impl DesktopState {
             let name = &control.name[..control.name.floor_char_boundary(100)];
             let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
             if probe_editor(start, Instant::now())
-                && let Some(interfaces) = self.desktop.editor_interfaces(&control)
+                && let Some(interfaces) = self.desktop.editor_interfaces(&control, inspected.take())
             {
                 row["interfaces"] = json!(interfaces);
             }

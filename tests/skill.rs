@@ -199,3 +199,11 @@ fn document_read_example_selects_the_matching_live_entry() {
     assert!(pair[0]["name"].is_string());
     assert_eq!(pair[0]["name"], pair[1]["name"]);
 }
+
+#[test]
+fn document_discovery_covers_both_editor_roles() {
+    let docs = include_str!("../docs/native-controls.md");
+    for role in ["entry", "text"] {
+        assert!(docs.contains(&format!("app controls APP_REF {role}")));
+    }
+}

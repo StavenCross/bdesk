@@ -250,6 +250,7 @@ impl DesktopState {
                 compact: filter.as_ref().is_some_and(|q| q.5),
                 search: search.is_some(),
                 internal: op == "resolve",
+                inspected: None,
             },
         )?;
         if let Some(path) = branch {

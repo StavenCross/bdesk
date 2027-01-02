@@ -166,11 +166,13 @@ and stops starting them after 100 ms on a page. A pending call can still take
 the full bus timeout. Interface support does not guarantee that a widget will
 accept a read or edit. Stored Application Maps do not acquire this field.
 
-For a tabbed editor, look for the active document in `app controls APP_REF entry`.
+For a tabbed editor, look for the active document with `app controls APP_REF entry`
+or `app controls APP_REF text`. Use the role and name from the live row.
 If a live tab and the corresponding editor use the same filename, select
-the tab and read the named entry in one Plan. See the
+the tab and read the named editor in one Plan. See the
 [document example](../packaging/skills/bdesk/SKILL.md#read-documents).
-Use one Plan per document because only the final result is returned.
+Use one Plan per document. Batch Plans on the same window to get one final
+result per document in `data.results`.
 
 ## Reading long documents
 

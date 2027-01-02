@@ -14,24 +14,46 @@ fn offsets(input: &str, count: i32) -> Result<(i32, i32)> {
 
 // Pass through only public AT-SPI text interface names. Presence does not
 // imply that a particular read or write will be accepted.
-fn text_interfaces(names: &[String]) -> Vec<&'static str> {
-    [TEXT, EDITABLE]
+fn editor_hints(
+    inspected: Option<&Value>,
+    probe: impl FnOnce() -> Option<Vec<String>>,
+) -> Option<Vec<&'static str>> {
+    // Inspect already requested interfaces for its first row. Even a failed
+    // lookup must not trigger a second bus timeout for the same control.
+    let names = match inspected {
+        Some(_) => None,
+        None => Some(probe()?),
+    };
+    let hints: Vec<_> = [TEXT, EDITABLE]
         .into_iter()
-        .filter(|id| names.iter().any(|name| name == id))
-        .filter_map(|id| id.strip_prefix("org.a11y.atspi."))
-        .collect()
+        .filter_map(|id| {
+            let short = id.strip_prefix("org.a11y.atspi.")?;
+            let present = match inspected {
+                Some(details) => details["interfaces"].as_array()?.iter().any(|n| n == short),
+                None => names.as_ref()?.iter().any(|n| n == id),
+            };
+            present.then_some(short)
+        })
+        .collect();
+    (!hints.is_empty()).then_some(hints)
 }
 
 impl Desktop {
     /// Query only a published, actionable editor. Do not read document contents.
-    pub fn editor_interfaces(&self, c: &Control) -> Option<Vec<&'static str>> {
+    pub fn editor_interfaces(
+        &self,
+        c: &Control,
+        inspected: Option<&Value>,
+    ) -> Option<Vec<&'static str>> {
         if !c.enabled || c.path_only || !matches!(c.role, "entry" | "text") {
             return None;
         }
-        let proxy = self.interface(&c.object, API).ok()?;
-        let names: Vec<String> = proxy.call("GetInterfaces", &()).ok()?;
-        let interfaces = text_interfaces(&names);
-        (!interfaces.is_empty()).then_some(interfaces)
+        editor_hints(inspected, || {
+            self.interface(&c.object, API)
+                .ok()?
+                .call("GetInterfaces", &())
+                .ok()
+        })
     }
 
     // Some web editors expose a single object replacement character and
@@ -232,8 +254,26 @@ impl Desktop {
 #[test]
 fn pass_through_only_reported_text_interfaces() {
     let names = [EDITABLE, "org.a11y.atspi.Action", TEXT, TEXT, "other.Text"].map(String::from);
-    assert_eq!(text_interfaces(&names), ["Text", "EditableText"]);
-    assert_eq!(text_interfaces(&[TEXT.into()]), ["Text"]);
-    assert!(text_interfaces(&[]).is_empty());
-    assert!(text_interfaces(&["other.Text".into()]).is_empty());
+    assert_eq!(
+        editor_hints(None, || Some(names.to_vec())).unwrap(),
+        ["Text", "EditableText"]
+    );
+    assert_eq!(
+        editor_hints(None, || Some(vec![TEXT.into()])).unwrap(),
+        ["Text"]
+    );
+    assert!(editor_hints(None, || Some(vec![])).is_none());
+    assert!(editor_hints(None, || Some(vec!["other.Text".into()])).is_none());
+}
+
+#[test]
+fn inspected_editor_reuses_the_first_probe_even_when_it_failed() {
+    let fail = || panic!("duplicate interface probe");
+    let details = json!({"interfaces":["Action","Text"]});
+    assert_eq!(editor_hints(Some(&details), fail).unwrap(), ["Text"]);
+    assert!(editor_hints(Some(&json!({})), fail).is_none());
+    assert_eq!(
+        editor_hints(None, || Some(vec![EDITABLE.into()])).unwrap(),
+        ["EditableText"]
+    );
 }

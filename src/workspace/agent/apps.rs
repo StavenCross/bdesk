@@ -2,8 +2,7 @@
 //! Each control targets one observed frame under the current checkout.
 mod catalog;
 mod context;
-pub(super) use context::Context;
-pub(super) use context::authorized;
+pub(super) use context::{Context, authorized};
 mod discovery;
 #[cfg(test)]
 mod electron;
@@ -120,7 +119,7 @@ impl DesktopState {
                         .options(pid, &target)
                         .map_err(|e| ("refused", e))?;
                     check()?;
-                    return self.publish_controls(pid, window, editor, controls);
+                    return self.publish_controls(pid, window, editor, controls, None);
                 }
                 if op == "inspect" {
                     let (mut controls, mut actions) = self
@@ -150,7 +149,8 @@ impl DesktopState {
                         Some(&details),
                         vec![],
                     );
-                    let mut reply = self.publish_controls(pid, window, editor, controls)?;
+                    let mut reply =
+                        self.publish_controls(pid, window, editor, controls, Some(&details))?;
                     if let Some(rect) = bounds {
                         reply["bounds"] = json!(rect)
                     }
