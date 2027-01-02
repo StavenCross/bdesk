@@ -28,10 +28,8 @@ fn cli(home: &Path, args: &[&str], input: Value) -> Value {
     // Only save and update consume input. Other commands can exit before a write.
     let body = match args {
         ["guide", "save"] | ["guide", "update", _] => input.to_string(),
-        _ => {
-            assert!(input.is_null());
-            String::new()
-        }
+        _ if input.is_null() => String::new(),
+        _ => panic!("unexpected input for {args:?}"),
     };
     serde_json::from_str(&run(home, args, &body)).unwrap()
 }

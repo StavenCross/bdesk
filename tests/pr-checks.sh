@@ -7,7 +7,7 @@ grep -Fxq '      fail-fast: false' "$pr"
 grep -Fxq "    if: needs.route.outputs.path != 'docs'" "$pr"
 grep -Fxq '    needs: [route, suites]' "$pr"
 grep -Fxq '    if: always()' "$pr"
-grep -Fq 'bash packaging/hosted.sh check "$SUITE"' "$pr"
+grep -Fq "bash packaging/hosted.sh check \"\$SUITE\"" "$pr"
 # Execute the actual required-check predicate, including skipped and missing results.
 gate=$(sed -n 's/^        run: \(case .*\)$/\1/p' "$pr")
 test -n "$gate"
