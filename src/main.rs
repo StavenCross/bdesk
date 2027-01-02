@@ -82,6 +82,10 @@ fn main() -> ExitCode {
     let started = diagnostics::begin(None);
     let result = match words.as_slice() {
         ["map", rest @ ..] => map::cli(rest),
+        ["guide", "--help"] => {
+            guide::help();
+            return ExitCode::SUCCESS;
+        }
         ["guide", rest @ ..] => guide::cli(rest),
         ["recipe", rest @ ..] => plugin::recipe::cli(rest, None),
         ["private", "recipe", rest @ ..] => plugin::recipe::cli(rest, Some("agent")),
@@ -119,10 +123,7 @@ fn main() -> ExitCode {
                 "bdesk map list | info ID [--full] | search ID QUERY | branch ID PARENT [--offset N]\nbdesk map clear ID | clear-all | enable | disable\n{}",
                 map::HELP
             );
-            println!(
-                "bdesk guide list [--oldest] | search QUERY [--offset N] | show ID | delete ID\nbdesk guide save | update ID < guide.json\nbdesk guide report ID worked | report ID mismatch --reason TEXT\n{}",
-                guide::HELP
-            );
+            guide::help();
             println!("bdesk recipe list [SEARCH] | describe ID | enable ID | disable ID\nbdesk [private|personal] recipe run ID < arguments.json\nbdesk plugin install FILE.tar.gz | remove ID\nbdesk [private|personal] plugin ID COMMAND < arguments.json\nbdesk plugin list [APP_ID] | describe ID | enable ID | disable ID | ID COMMAND < arguments.json\nbdesk health          Check desktop services and browser prerequisites without launching them\nbdesk tray            Start the optional desktop tray launcher\nbdesk view            View the private workspace and take control\nbdesk mcp [--compact] Run the local stdio interface\nbdesk [private] browser enroll    Save or replace Playwright pairing in a local terminal\nbdesk browser check   Verify paired personal Chrome using a disposable Example Domain tab
 bdesk browser open < url | navigate REF < url | new-tab REF < url | observe REF | tabs REF [CURSOR] | links REF [CURSOR] | close REF
 bdesk [private] browser windows [CURSOR] | select TARGET   List eligible tabs or attach by target
