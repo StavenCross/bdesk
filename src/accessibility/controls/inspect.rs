@@ -83,16 +83,6 @@ impl Desktop {
         }
         let mut nearby = Vec::new();
         if let Ok(bounds) = self.extents(&current) {
-            if current.enabled {
-                actions.extend([
-                    "hover",
-                    "click",
-                    "double-click",
-                    "right-click",
-                    "scroll-up",
-                    "scroll-down",
-                ]);
-            }
             let center = |(x, y, w, h): (i32, i32, i32, i32)| {
                 (
                     i64::from(x) * 2 + i64::from(w),

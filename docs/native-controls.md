@@ -216,7 +216,15 @@ leave partial text. A dispatch result cannot confirm delivery. Inspect before re
 
 Both desktops accept `app hover REF`, `app click REF`, `app double-click REF`,
 `app right-click REF`, `app scroll-up REF` and `app scroll-down REF`.
-Use a fresh visible enabled control. Prefer the Agent Desktop and a direct
+Use a fresh visible enabled control. For example, after `bdesk personal app
+inspect CONTROL`, use `bdesk personal app click NEW_REF` with the refreshed
+reference if `actions` lists `click`. In MCP use `personal_app` with the same
+operation and refreshed target. Bounds alone do not establish that the center
+maps to the focused window. If mapping fails, check the visible target with a
+fresh screenshot or use a listed accessibility action. Never repeat an uncertain
+gesture without checking the result.
+
+Prefer the Agent Desktop and a direct
 accessibility action when one fits. On the Human Desktop these gestures use
 the primary display and the foreground portal. Bdesk checks focus and the
 mapped control center again before input. A covering window or another
