@@ -107,6 +107,8 @@ Small fixes can go straight to a pull request. For new features, please open an 
 
 Browse [good first issues](https://github.com/StavenCross/bdesk/labels/good%20first%20issue), join the [welcome discussion](https://github.com/StavenCross/bdesk/discussions/1) or share your priorities on the [roadmap](https://github.com/StavenCross/bdesk/discussions/7). Please follow our [code of conduct](CODE_OF_CONDUCT.md).
 
+Bdesk is free and open source. If you’d like to help cover development and testing on more Linux distributions, you can [sponsor Bdesk on GitHub](https://github.com/sponsors/StavenCross). All features are available to everyone.
+
 ## Privacy
 
 **Your work is between you and your agent. You can leave us out of it.** The standard production edition runs locally, with no Bdesk account and no telemetry. We don’t receive or store your screenshots, keystrokes, files or browsing activity. Your agent provider and the services you use have their own data practices.
