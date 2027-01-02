@@ -146,7 +146,7 @@ pub fn fields() -> Value {
     "outcome":{"type":"string","enum":["worked","mismatch"]},"reason":{"type":"string"},
     "content":{"type":"object","required":["subject","title","instructions","verify"],"additionalProperties":false,
     "properties":{"subject":{"type":"object","required":["type"],"properties":{"type":{"type":"string","enum":["application","plugin","recipe","workflow"]},"id":{"type":"string"}}},
-    "title":{"type":"string"},"instructions":{"anyOf":[{"type":"string"},{"type":"array","minItems":1,"items":{"type":"string"}}]},"verify":{"type":"string"},"after":{"type":"string"},"plan":{"type":"array","items":{"type":"object"}}}}
+    "title":{"type":"string"},"instructions":{"anyOf":[{"type":"string","pattern":r"\S"},{"type":"array","minItems":1,"items":{"type":"string","pattern":r"\S"}}]},"verify":{"type":"string"},"after":{"type":"string"},"plan":{"type":"array","items":{"type":"object"}}}}
     })
 }
 

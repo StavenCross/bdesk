@@ -1,7 +1,7 @@
 // Keep field guidance independent of submitted values, including unknown keys.
 use super::*;
 
-const SUBJECT: &str = "Use subject with type workflow and no id, or application, plugin or recipe with a nonempty id up to 256 bytes.";
+const SUBJECT: &str = "Use subject with type workflow and no id, or application, plugin or recipe with a nonempty id up to 256 bytes without control characters.";
 const TITLE: &str =
     "Use title (not goal), a nonempty string up to 160 bytes without control characters.";
 const INSTRUCTIONS: &str =
