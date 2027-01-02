@@ -7,6 +7,10 @@ A guide grants no permission and opening it never executes its contents.
 After a nontrivial task, check for duplicates and save any new verified route.
 Use the application ID for app-specific steps and placeholders for task data.
 
+Application hints remind you to save reusable workflows. A completed Plan
+returns one reminder in `data.guide_tip`, including when several Plans run
+together. Verify the outcome yourself. Bdesk never saves a guide automatically.
+
 ## Quick start
 
 Describe the goal with a few keywords. Both examples search the same local
