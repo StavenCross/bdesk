@@ -1,6 +1,20 @@
 //! Issue fresh references for just the rows in this observation.
 use super::*;
 use discovery::Selected;
+#[derive(Default)]
+pub(super) struct View<'a> {
+    pub inspected: Option<&'a Value>,
+    pub compact: bool,
+    pub search: bool,
+    pub internal: bool,
+}
+
+// Optional metadata must not accumulate a bus timeout for every visible entry.
+// An in-flight call still uses the standard bus timeout.
+fn probe_editor(start: Option<Instant>, now: Instant) -> bool {
+    start.is_some_and(|t| now.duration_since(t) < std::time::Duration::from_millis(100))
+}
+
 impl DesktopState {
     pub(super) fn publish_controls(
         &mut self,
@@ -8,8 +22,18 @@ impl DesktopState {
         window: Selected,
         editor: bool,
         controls: Vec<Control>,
+        inspected: Option<&Value>,
     ) -> Result<Value> {
-        self.publish_view(pid, window, editor, controls, false, false)
+        self.publish_view(
+            pid,
+            window,
+            editor,
+            controls,
+            View {
+                inspected,
+                ..View::default()
+            },
+        )
     }
     pub(super) fn publish_view(
         &mut self,
@@ -17,8 +41,12 @@ impl DesktopState {
         window: Selected,
         editor: bool,
         controls: Vec<Control>,
-        compact: bool,
-        search: bool,
+        View {
+            compact,
+            search,
+            internal,
+            mut inspected,
+        }: View,
     ) -> Result<Value> {
         let groups = (compact || search).then(|| self.desktop.groups(&controls));
         // Filter first so exact queries can still address later matches.
@@ -26,6 +54,7 @@ impl DesktopState {
         let mut items = vec![];
         let mut rows = vec![];
         let mut shortened = false;
+        let start = (!internal).then(Instant::now);
         for control in controls.into_iter().take(64) {
             let reference = if control.path_only {
                 None
@@ -40,6 +69,11 @@ impl DesktopState {
             };
             let name = &control.name[..control.name.floor_char_boundary(100)];
             let mut row = json!({"ref":reference,"role":control.role,"name":name,"enabled":control.enabled,"checked":control.checked,"focused":control.focused});
+            if probe_editor(start, Instant::now())
+                && let Some(interfaces) = self.desktop.editor_interfaces(&control, inspected.take())
+            {
+                row["interfaces"] = json!(interfaces);
+            }
             if let Some(path) = &control.branch {
                 row["path"] = json!(
                     path.iter()
@@ -179,4 +213,13 @@ impl Scan {
             _ => None,
         }
     }
+}
+
+#[test]
+fn optional_editor_hints_stop_after_a_stall() {
+    let start = Instant::now();
+    assert!(probe_editor(Some(start), start));
+    let stalled = start + std::time::Duration::from_secs(2);
+    assert!(!probe_editor(Some(start), stalled));
+    assert!(!probe_editor(None, start));
 }

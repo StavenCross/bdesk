@@ -155,6 +155,25 @@ inside an embedded document. The MCP role filter is `focused`. Check the
 returned role and name before sending Enter or Space. A toolkit can omit
 focus or report it on a container outside the query.
 
+## Reading native documents
+
+A live, enabled `entry` or `text` row can include `interfaces` in its regular
+fields or compact attributes. Bdesk passes through the provider's `Text`
+and `EditableText` interface names without fetching contents. These hints
+are separate from native actions offered by `inspect`. An absent field
+is inconclusive. Bdesk skips these lookups during internal Plan target resolution
+and stops starting them after 100 ms on a page. A pending call can still take
+the full bus timeout. Interface support does not guarantee that a widget will
+accept a read or edit. Stored Application Maps do not acquire this field.
+
+For a tabbed editor, look for the active document with `app controls APP_REF entry`
+or `app controls APP_REF text`. Use the role and name from the live row.
+If a live tab and the corresponding editor use the same filename, select
+the tab and read the named editor in one Plan. See the
+[document example](../packaging/skills/bdesk/SKILL.md#read-documents).
+Use one Plan per document. Batch Plans on the same window to get one final
+result per document in `data.results`.
+
 ## Reading long documents
 
 Use `app read REF` on an entry or text control. When more text remains,

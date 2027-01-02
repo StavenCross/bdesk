@@ -184,3 +184,26 @@ fn successful_discovery_points_to_the_topic_on_cli_and_mcp() {
         }
     }
 }
+
+#[test]
+fn document_read_example_selects_the_matching_live_entry() {
+    let skill = include_str!("../packaging/skills/bdesk/SKILL.md");
+    let pair = skill
+        .split("```json\n")
+        .filter_map(|s| serde_json::from_str::<Vec<Value>>(s.split("```").next()?).ok())
+        .find(|v| v.len() == 2 && v[0]["role"] == "tab")
+        .expect("document example");
+    assert_eq!(pair[0]["action"], "press");
+    assert_eq!(pair[1]["action"], "read");
+    assert_eq!(pair[1]["role"], "entry");
+    assert!(pair[0]["name"].is_string());
+    assert_eq!(pair[0]["name"], pair[1]["name"]);
+}
+
+#[test]
+fn document_discovery_covers_both_editor_roles() {
+    let docs = include_str!("../docs/native-controls.md");
+    for role in ["entry", "text"] {
+        assert!(docs.contains(&format!("app controls APP_REF {role}")));
+    }
+}

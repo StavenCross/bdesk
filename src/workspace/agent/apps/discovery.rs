@@ -230,7 +230,13 @@ impl DesktopState {
             }
             _ => {}
         }
-        if !web && !editor && matches!(op, "tree" | "controls" | "wait" | "present" | "context") {
+        if !web
+            && !editor
+            && matches!(
+                op,
+                "tree" | "controls" | "resolve" | "wait" | "present" | "context"
+            )
+        {
             window.learn_page(self, who, pid, &page, &validate)?;
             validate()?;
         }
@@ -240,8 +246,12 @@ impl DesktopState {
             window,
             editor,
             controls,
-            filter.as_ref().is_some_and(|q| q.5),
-            search.is_some(),
+            publish::View {
+                compact: filter.as_ref().is_some_and(|q| q.5),
+                search: search.is_some(),
+                internal: op == "resolve",
+                inspected: None,
+            },
         )?;
         if let Some(path) = branch {
             reply["parent_path"] = json!(
