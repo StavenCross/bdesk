@@ -132,3 +132,23 @@ fn response_native_center_stays_in_selected_window() {
     );
     assert_eq!(inside_window(m, mapped, [500, 40, 1000, 980]), None);
 }
+
+#[test]
+fn human_pointer_scaled_center_must_stay_in_the_selected_window() {
+    let output = Monitor {
+        position: (1200, 0),
+        size: (1000, 800),
+    };
+    let rect = map_rect(
+        output,
+        (1800, 0, 1500, 1200),
+        (1800, 0, 900, 750),
+        (1950, 150, 300, 60),
+    )
+    .unwrap();
+    assert_eq!(
+        inside_window(output, rect, [0, 0, 600, 500]),
+        Some([200, 120])
+    );
+    assert_eq!(inside_window(output, rect, [201, 0, 600, 500]), None);
+}

@@ -56,9 +56,8 @@ pub(super) fn hint(code: &str) -> &'static str {
         }
         "plan_timeout" => "Inspect the current state and send a shorter sequence.",
         "invalid_entry" => "Use an editable entry for text input.",
-        "missing_press" => {
-            "Inspect the control's advertised actions and use invoke or an explicit click."
-        }
+        "missing_press" => crate::guidance::MISSING_PRESS,
+        "no_control_geometry" => crate::guidance::NO_GEOMETRY,
         _ => "Inspect current controls and available actions before continuing.",
     }
 }

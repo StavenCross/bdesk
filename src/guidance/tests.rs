@@ -256,3 +256,19 @@ fn discovery_only_decorates_the_outer_result() {
         assert_eq!(explain(base.clone(), args), base);
     }
 }
+
+#[test]
+fn human_pointer_recovery_is_specific_and_never_retries_unknown_input() {
+    for (op, code, expected) in [
+        ("press", "missing_press", "inspect"),
+        ("click", "no_control_geometry", "screenshot"),
+    ] {
+        let words = ["personal", "app", op, "fixture"];
+        let next = |status: &str| {
+            let r = explain(json!({"status":status,"code":code}), &words);
+            r["recovery"]["next"].as_str().unwrap().to_lowercase()
+        };
+        assert!(next("refused").contains(expected));
+        assert!(next("unknown").contains("do not repeat"));
+    }
+}

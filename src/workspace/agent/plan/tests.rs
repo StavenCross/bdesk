@@ -177,3 +177,9 @@ fn response_plan_actions_are_explicit_and_validate_before_input() {
         }
     }
 }
+
+#[test]
+fn human_pointer_plan_recovery_requires_available_geometry() {
+    assert!(super::failure::hint("missing_press").contains("listed"));
+    assert!(super::failure::hint("no_control_geometry").contains("screenshot"));
+}
