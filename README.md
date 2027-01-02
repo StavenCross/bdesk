@@ -59,6 +59,7 @@ Only the Stop button in the viewer or tray puts the Human Desktop in **Stopped**
 | Environment | What to expect |
 | --- | --- |
 | Bazzite KDE on x86-64, Wayland with XWayland | Tested platform for both desktops. See the [requirements](#requirements). |
+| [Fedora 45 KDE](#fedora-45-kde) on x86-64, Wayland with XWayland | Agent Desktop tested in a Plasma VM. Human Desktop and Chrome pairing remain unverified on Fedora. |
 | Native Google Chrome Stable with the Bdesk extension | Tested browser integration. Desktop control also works without Chrome pairing. |
 | Other Linux distributions and desktop environments | Untested. If you experiment, include your distribution, desktop and app versions in [your report](https://github.com/StavenCross/bdesk/issues/new/choose). |
 
@@ -70,7 +71,7 @@ See [version support and upgrades](SUPPORT.md) before choosing a build.
 
 **Browser access** — Agents can [upload files, handle dialogs and use Playwright](docs/browser-tools.md) from the same browser task. Before installing or upgrading, review which clients you trust. **Browser CLI and MCP access includes local code execution** through `browser_run_code_unsafe`, enabled by default.
 
-Bdesk runs on **Bazzite KDE (x86-64)**. Other Linux distributions haven’t been tested. Bring your own AI agent with terminal or MCP support.
+On **Bazzite KDE (x86-64)**, follow the steps below. On **Fedora 45 KDE (x86-64)**, [check the Fedora dependencies](#fedora-45-kde) first. Bring your own AI agent with terminal or MCP support.
 
 **Want your agent to set it up?** Give it [these instructions](#agent-install-instructions) and tell it which desktop you want to use. You’ll handle any Chrome pairing secrets and KDE permission prompts yourself.
 
@@ -130,10 +131,26 @@ Review [browser tool access](docs/browser-tools.md) before connecting any client
 
 ### Requirements
 
-- A Fedora 45 based Bazzite KDE Wayland session with XWayland, a systemd user manager, KDE desktop portals, PipeWire and a working Secret Service.
-- Agent Desktop host tools include xauth, D-Bus, xdg-dbus-proxy and AT-SPI. The installer needs Bash, coreutils, grep, jq, flock, diff, ldd and xargs. Install KWrite for the note example.
-- Browser control uses native Google Chrome Stable, secret-tool and the supplied extension. You can use desktop controls without pairing Chrome.
-- The workspace uses host applications, fonts, XKB data and system libraries including libXfont2, OpenSSL and GL. Other Linux distributions are untested.
+- A Bazzite KDE or Fedora 45 KDE Wayland session with XWayland, a systemd user manager, KDE desktop portals, PipeWire and a working Secret Service.
+- Agent Desktop host tools include xauth, dbus-daemon and AT-SPI. The installer needs Bash, coreutils, grep, jq, flock, diff, ldd and xargs. Install KWrite for the note example.
+- Agent Desktop Chrome also needs xdg-dbus-proxy. Browser control uses native Google Chrome Stable, secret-tool and the supplied extension. You can use desktop controls without pairing Chrome.
+- The workspace uses host applications, fonts, XKB data and system libraries including libXfont2, OpenSSL and GL.
+
+### Fedora 45 KDE
+
+Use the same `bazzite-x86_64` archive as Bazzite. We verified Agent Desktop checkout and note editing on Fedora 45 Cloud Edition with Plasma 6.8.4, including an upgrade from v0.15.0 to v0.16.0. Your KDE installation may already include some dependencies.
+
+Run these commands in a terminal in your Plasma session. Only the package manager needs root privileges.
+
+```bash
+sudo dnf install dbus-daemon
+# For Agent Desktop Chrome
+sudo dnf install xdg-dbus-proxy
+# For the note example
+sudo dnf install kwrite
+```
+
+Continue with the [environment check](#1-check-the-environment) and [package installation](#install-the-package). Verify [Agent Desktop checkout](#2-start-an-agent-desktop-session) even if `bdesk health` succeeds. A working desktop bus alone can still leave the private workspace without `/usr/bin/dbus-daemon`. If checkout reports `private_dbus_unavailable`, check that executable first. After installing the missing package, retry checkout.
 
 ### 1. Check the environment
 
