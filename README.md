@@ -13,11 +13,9 @@ Keep writing an email while your agent opens Chrome, reads a trail guide and dra
 
 **Both desktops share your Linux account, files and network. No security sandbox.** Only connect agents you trust.
 
-[Website](https://bdesk.pages.dev/) · [Get Bdesk](#install) · [Documentation](docs/README.md) · [See it in action](#screenshots) · [Agent install instructions](#agent-install-instructions) · [Contribute](CONTRIBUTING.md)
+[Website](https://bdesk.pages.dev/) · [Get Bdesk](#install) · [Documentation](docs/README.md) · [Watch the 45-second demo](https://bdesk.pages.dev/#demo) · [Agent install instructions](#agent-install-instructions) · [Contribute](CONTRIBUTING.md)
 
-![The Agent Desktop with a hiking guide open in Chrome and a packing list taking shape in KWrite](assets/demos/hero.png)
-
-*The agent has the trail guide and a text editor open. You still have the keyboard.*
+![An email and a packing list taking shape simultaneously on two desktops](assets/demos/typing.gif)
 
 ## Two desktops, one computer
 
@@ -33,6 +31,8 @@ Ask your agent to save the packing list in your Documents folder. Open it on you
 
 Apps on the Agent Desktop run as your Linux user. They can read, change or delete files wherever your account has permission and use your network. Read the [security guide](SECURITY.md) before connecting an agent.
 
+![The same packing list opens on both desktops with the camera added](assets/demos/shared-file.gif)
+
 ### How your agent finds controls
 
 Your agent can ask an app which buttons and text fields are on screen, read a page through Playwright or request a screenshot when it needs to see the layout.
@@ -43,12 +43,19 @@ For apps built with web technology, agents can also [look inside an embedded doc
 
 ### Watch from the corner of your screen, or jump in
 
-| Follow progress | Step in |
-| --- | --- |
-| ![Compact preview](assets/demos/preview.png) | ![Green handback indicator while the user controls the desktop](assets/demos/takeover.png) |
-| Activity brings up the preview. Open it from the tray at any time. | The first click takes control. The next click goes to the app. |
+![The compact preview expands, a person adds a camera to the list and hands control back](assets/demos/take-control.gif)
 
-Want to add something to the list yourself? Expand the preview, click in and make your edit. Click back into your own work to hand control back. After 45 seconds of inactivity, control can also return automatically.
+Activity brings up the preview. You can also open it from the tray. Expand the preview and click once to take control. The next click goes to the app. Click back into your own work to hand control back. After 45 seconds of inactivity, control can also return automatically.
+
+<details><summary>View still screenshots</summary>
+
+![Trail guide in Chrome and the packing list in KWrite](assets/demos/hero.png)
+
+![Compact preview](assets/demos/preview.png)
+
+![Green handback indicator while the user controls the desktop](assets/demos/takeover.png)
+
+</details>
 
 <details><summary>See the Control Center</summary>
 
