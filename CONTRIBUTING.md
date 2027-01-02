@@ -51,6 +51,7 @@ Every pull request reports **Bdesk PR checks**. Only [listed prose files](.githu
 Full PR checks run three jobs in parallel. The default job also runs formatting
 and release contracts. The packaged job includes extension tests. The third
 job checks the packaged build with diagnostics enabled. All three must pass.
+These jobs use the [prebuilt PR image](docs/ci-image.md).
 Only these temporary PR builds disable incremental compilation and debug
 symbols. Debug assertions stay enabled. To reproduce a job after setup, run
 `bash packaging/pr-check.sh default`, replacing `default` with `packaged`

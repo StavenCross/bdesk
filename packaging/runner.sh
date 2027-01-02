@@ -2,8 +2,10 @@
 # Bootstrap only inside the hosted container. The repository pins the toolchain.
 set -euo pipefail
 test "$EUID" != 0
-curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
-export PATH="$HOME/.cargo/bin:$PATH"
+if [[ $MODE != check || -z ${SUITE:-} ]]; then
+    curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+    export PATH="$HOME/.cargo/bin:$PATH"
+fi
 cargo fetch --locked
 bash packaging/inputs.sh "$HOME/.cache/bdesk-inputs"
 for part in provider extension; do

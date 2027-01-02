@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 # Keep repository credentials outside the disposable Fedora build environment.
 set -euo pipefail
-if [[ $1 != check ]]; then
+image=registry.fedoraproject.org/fedora@sha256:e6211d5eccca3efae455f5935b36c2a359b3e4a0d2350287f261786f84f13a2e
+if [[ $1 == check && -n ${2:-} ]]; then
+    image=ghcr.io/stavencross/bdesk-ci@sha256:324bcab9262de6535625f134583bf54447527a7af6beee02563caf49fccb6275
+elif [[ $1 != check ]]; then
     test "$EXPECTED_SHA" = "$(git rev-parse HEAD)"
     test -n "$EXPECTED_VERSION"
 fi
 mkdir -p "$RUNNER_TEMP/candidates"
 docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/candidates:/out" \
     -e EXPECTED_VERSION -e MODE="$1" -e SUITE="${2:-}" -e OWNER="$(id -u)" \
-    registry.fedoraproject.org/fedora@sha256:e6211d5eccca3efae455f5935b36c2a359b3e4a0d2350287f261786f84f13a2e \
-    bash -euc '
-dnf install -y dbus-daemon gzip file git gcc gcc-c++ pkgconf-pkg-config jq rpm cpio tar xz nodejs npm just ImageMagick shadow-utils util-linux findutils diffutils openssl-devel fontconfig-devel dejavu-sans-fonts libxcb libXfont2 libXau libXdmcp libxkbfile libglvnd-glx
-# The disconnected bus and missing runtime tests check these tools first.
-dnf install -y --setopt=install_weak_deps=False libsecret kwrite
+    "$image" bash -euc '
+if [[ -n "$SUITE" && $MODE == check ]]; then
+    cmp /opt/ci/install-ci.sh /src/packaging/install-ci.sh
+    cmp /opt/ci/rust-toolchain.toml /src/rust-toolchain.toml
+    dbus-uuidgen > /etc/machine-id
+    ln -s /etc/machine-id /var/lib/dbus/machine-id
+else
+    bash /src/packaging/install-ci.sh
+fi
 useradd -u "$OWNER" -m builder
 cd /src
 runuser -u builder -- env HOME=/home/builder MODE="$MODE" SUITE="$SUITE" EXPECTED_VERSION="${EXPECTED_VERSION:-}" bash packaging/runner.sh'

@@ -19,7 +19,7 @@ grep -Eq '^      - uses: actions/checkout@[a-f0-9]{40}$' "$pr"
 test -s "$workflow"
 # The default suite needs the font backend, a supported typeface and both host tools.
 for package in fontconfig-devel dejavu-sans-fonts libsecret kwrite; do
-    grep -Eq "^dnf install .* ${package}( |$)" packaging/hosted.sh
+    grep -Eq "^dnf install .* ${package}( |$)" packaging/install-ci.sh
 done
 for file in packaging/{release,verify,draft,runner,hosted}.sh; do test -s "$file"; bash -n "$file"; done
 grep -qx '  workflow_dispatch:' "$workflow"
