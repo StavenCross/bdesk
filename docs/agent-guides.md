@@ -79,7 +79,7 @@ bdesk guide save <<'JSON'
 {
   "subject": {"type":"application","id":"org.example.Files"},
   "title": "Find files by name",
-  "instructions": "With the target folder open, press the Search button. Wait for the Pattern entry and confirm the folder.",
+  "instructions": ["With the target folder open, press the Search button.", "Wait for the Pattern entry and confirm the folder."],
   "plan": [{"action":"type","role":"entry","name":"Pattern","text":"<pattern>"}],
   "after": "Check the filter, then start the search.",
   "verify": "Compare the results with the requested pattern and folder."
@@ -88,7 +88,12 @@ JSON
 ```
 
 The example app is fictional. Only subject, title, instructions and verify
-are required. Use an optional [Plan](native-plans.md) for predictable native
+are required. Use `title` for the goal. Both save and update accept
+`instructions` as text or an ordered list of nonblank strings. Bdesk joins
+list entries with newlines for storage and display. Run `bdesk guide --help`
+for a copyable example. When a field is invalid, check `next` for guidance.
+
+Use an optional [Plan](native-plans.md) for predictable native
 steps. Keep decisions outside the array. Check the live target, review every
 step and its effects against your permission, replace placeholders yourself,
 then pass just the array to `bdesk private app plan TARGET < steps.json` or
