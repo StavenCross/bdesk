@@ -85,12 +85,53 @@ fn usability_scan_preserves_long_names_and_reports_omissions() {
         let long = format!("{} Summary", "語".repeat(1016));
         let mut partial = false;
         let names = ["Export", &long, &"x".repeat(1025)];
-        let kept: Vec<_> = names
+        let kept = names
             .into_iter()
             .filter(|n| ControlPage::include_name(role, n, &mut partial))
+            .map(|n| row(role, n))
             .collect();
-        assert_eq!(kept, ["Export", long.as_str()]);
-        assert!(kept.iter().any(|n| n.ends_with(" Summary")));
-        assert!(ControlPage::finish(vec![], partial, false).truncated);
+        let page = ControlPage::finish(kept, partial, false);
+        assert!(page.truncated);
+        assert_eq!(page.controls.len(), 2);
+        assert!(page.controls.iter().all(|c| c.truncated));
+        let found = page
+            .controls
+            .iter()
+            .find(|c| c.name.ends_with(" Summary"))
+            .unwrap();
+        assert_eq!(found.name, long);
+    }
+}
+
+#[cfg(test)]
+fn row(role: &'static str, name: &str) -> Control {
+    let object: Object = (
+        ":1.1".into(),
+        OwnedObjectPath::try_from("/fixture").unwrap(),
+    );
+    Control {
+        object: object.clone(),
+        window: object,
+        native_id: 0,
+        map_parent: None,
+        branch: None,
+        native_role: None,
+        path_only: false,
+        inspected: None,
+        bridge: None,
+        parent: None,
+        source: None,
+        web: false,
+        truncated: false,
+        child_start: 0,
+        selected: None,
+        expanded: None,
+        role,
+        name: name.into(),
+        enabled_flag: ENABLED,
+        enabled: true,
+        checked: false,
+        mixed: false,
+        focused: false,
     }
 }

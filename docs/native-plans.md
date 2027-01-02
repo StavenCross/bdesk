@@ -158,7 +158,10 @@ failing step. Earlier steps stand.
   reports `effect: none`. Correct that step. Earlier steps still stand.
 - For `incomplete_scan`, compare pages outside the Plan. Use the same live
   query and filters with `--offset` and the returned `next_offset` string
-  (MCP `offset`). Without an offset narrow the list in the application.
+  (MCP `offset`). Check the first page again if it is missing.
+  A `wait` counts enabled matches only. Its offset does not carry over to
+  `controls` or `web`. Start at the first page and use the new offsets.
+  If no page follows, narrow the list in the application.
   Never assume the first match is unique.
 - If input may have occurred or a check failed after dispatch, `retry_from` is
   null. Inspect the result before deciding where to continue. A lost response

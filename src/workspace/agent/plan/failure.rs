@@ -115,11 +115,11 @@ pub(super) fn recovery(
         let query = if web { "web" } else { "controls" };
         let advice = if let Some(offset) = offset {
             format!(
-                "Repeat app {query} outside the Plan with the same filters and --offset {offset} (MCP offset). Compare pages before choosing a fresh reference."
+                "Check the first page of app {query} outside the Plan with the same filters, then use --offset {offset} (MCP offset) if still current. Compare pages before choosing a fresh reference."
             )
         } else {
             format!(
-                "Narrow the list in the application, then run app {query} again. Do not assume a single visible match is unique."
+                "Start at the first page of app {query} with the same filters. Unlike wait, this includes disabled controls. Follow the new offsets or narrow the list in the application. Do not assume a single visible match is unique."
             )
         };
         next.push(' ');
