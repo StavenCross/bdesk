@@ -143,7 +143,7 @@ impl Context {
             return;
         }
         data["plan_hint"] = json!(
-            "Use app plan to batch predictable steps. Use read for document text on entries with the Text interface. Only the last result is returned."
+            "Use app plan for predictable steps. Use read for document text on controls with the Text interface. Send plans together for multiple results, one final result per Plan."
         );
         let mut map = self.id.as_deref().and_then(crate::map::info);
         let observed = state.scan.is_some() || self.target.is_empty() || op == "interrupted";

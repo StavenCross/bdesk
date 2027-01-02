@@ -133,6 +133,18 @@ pub fn desktop(op: &str, arg: &str, body: &str, data: &mut Value) {
     if !data.is_object() {
         return;
     }
+    // A completed Plan still needs the agent to verify the goal before sharing.
+    if op == "plan" {
+        if data["status"] == "completed" {
+            data["guide_tip"] = json!(
+                "If this Plan achieved your goal, verify it and save the new reusable workflow with bdesk guide save. Use placeholders, never private data."
+            );
+        }
+    } else if let Some(hint) = data["plan_hint"].as_str() {
+        data["plan_hint"] = json!(format!(
+            "{hint} Before finishing, verify and save new reusable workflows with bdesk guide save. Use placeholders, never private data."
+        ));
+    }
     match (op, arg) {
         ("checkout", _) => data["guide_search"] = json!(SEARCH),
         ("release", _) => data["guide_tip"] = json!(SAVE),
@@ -250,4 +262,29 @@ fn planning_hint_only_when_a_guide_matches() {
     let mut list = json!({"guides":{"Files":{"count":0},"Editor":{"count":2}}});
     planning_hint(&mut list);
     assert_eq!(list["planning"], launch["planning"]);
+}
+
+#[test]
+fn guide_reminders_distinguish_app_context_and_completed_plans() {
+    let mut app = json!({"plan_hint":"Batch predictable steps."});
+    desktop("app", "focus", "", &mut app);
+    let hint = app["plan_hint"].as_str().unwrap();
+    assert!(hint.starts_with("Batch predictable steps."));
+    assert!(hint.contains("bdesk guide save"));
+    for mut receipt in [
+        json!({"status":"completed","completed":1}),
+        json!({"status":"completed","completed_plans":2,"plan_hint":"Batch steps."}),
+    ] {
+        desktop("plan", "window", "", &mut receipt);
+        assert!(
+            receipt["guide_tip"]
+                .as_str()
+                .unwrap()
+                .contains("bdesk guide save")
+        );
+        assert_eq!(receipt.to_string().matches("bdesk guide save").count(), 1);
+    }
+    let mut interrupted = json!({"status":"interrupted","completed":1});
+    desktop("plan", "window", "", &mut interrupted);
+    assert!(interrupted.get("guide_tip").is_none());
 }

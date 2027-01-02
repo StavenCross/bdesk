@@ -177,3 +177,55 @@ fn response_plan_actions_are_explicit_and_validate_before_input() {
         }
     }
 }
+
+#[test]
+fn batch_validates_all_plans_before_input() {
+    let query = json!([{"action":"controls"}]);
+    let previous = json!([{"action":"press","target":"previous"}]);
+    let failure = batch::parse_batch(&json!({"plans":[query,previous]}).to_string(), true)
+        .err()
+        .unwrap();
+    assert_eq!(failure["failed_plan"], 2);
+    assert_eq!(failure["failed_step"], 1);
+    assert_eq!(failure["completed_plans"], 0);
+    assert_eq!(failure["reason"], "invalid_previous");
+    for invalid in [
+        json!({"plans":[]}),
+        json!({"plans":[query],"steps":[{}]}),
+        json!({"plans":vec![query.clone();21]}),
+        json!({"plans":[[]]}),
+        json!({"plans":[query,[{"action":"shortcut","keys":"Ctrl+S"}]]}),
+    ] {
+        assert!(batch::parse_batch(&invalid.to_string(), false).is_err());
+    }
+    let full = json!({"plans":vec![query;20]});
+    assert_eq!(
+        batch::parse_batch(&full.to_string(), true).unwrap().len(),
+        20
+    );
+    assert!(!valid_guide_plan(&full.to_string()));
+}
+
+#[test]
+fn malformed_plan_keeps_its_index() {
+    let result = batch::parse_batch(r#"{"plans":[[{"action":"controls"}],null]}"#, true)
+        .err()
+        .unwrap();
+    assert_eq!(result["failed_plan"], 2);
+    assert!(result["failed_step"].is_null());
+}
+
+#[test]
+fn positional_arrays_cannot_supply_an_input_step() {
+    let positional = json!([
+        "type", "entry", null, null, null, null, "changed", null, null, null
+    ]);
+    let body = json!({"plans":[[positional]]});
+    assert!(batch::parse_batch(&body.to_string(), true).is_err());
+}
+
+#[test]
+fn human_pointer_plan_recovery_requires_available_geometry() {
+    assert!(super::failure::hint("missing_press").contains("listed"));
+    assert!(super::failure::hint("no_control_geometry").contains("screenshot"));
+}

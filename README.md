@@ -5,6 +5,7 @@
 [![Latest release](https://img.shields.io/github/v/release/StavenCross/bdesk?color=6254ef)](https://github.com/StavenCross/bdesk/releases/latest)
 [![License](https://img.shields.io/github/license/StavenCross/bdesk?color=6254ef)](LICENSE)
 [![Release asset downloads](https://img.shields.io/github/downloads/StavenCross/bdesk/total?label=release%20asset%20downloads&color=6254ef)](https://github.com/StavenCross/bdesk/releases)
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/stavencross/bdesk)
 
 **Give your AI agent its own Linux desktop. Keep yours.**
 

@@ -2,6 +2,7 @@
 use super::*;
 use crate::workspace::seat::Seat;
 use std::time::Instant;
+mod batch;
 mod failure;
 mod step;
 use failure::{hint, interrupted};
@@ -219,74 +220,5 @@ impl Run<'_> {
             return Ok(json!({"checked":true}));
         }
         Ok(result)
-    }
-}
-impl DesktopState {
-    pub(super) fn plan(
-        &mut self,
-        who: &Session,
-        seat: &Seat,
-        proof: &str,
-        target: &str,
-        body: &str,
-        live: &dyn Fn() -> bool,
-    ) -> Result<Value> {
-        self.invalidate();
-        let steps = match parse(body, matches!(self.backend, Backend::Private(_))) {
-            Ok(v) => v,
-            Err(e) => return Ok(e),
-        };
-        let mut run = Run {
-            who,
-            seat,
-            proof,
-            target,
-            live,
-            binding: None,
-            context: None,
-            checked_view: None,
-            web: steps[0].action == "web",
-            start: Instant::now(),
-        };
-        // A refreshed ticket can arrive before the agent has seen the handback.
-        if self.handoff_pending && steps.iter().any(Step::input) {
-            return Ok(interrupted(0, &steps[0], "before_plan", "handoff"));
-        }
-        let mut last = Value::Null;
-        for (i, step) in steps.iter().enumerate() {
-            let mut stage = "resolve";
-            match run.execute(self, step, &last, &mut stage) {
-                Ok(v) => last = v,
-                Err((_, code)) => {
-                    self.invalidate();
-                    let mut failure = interrupted(i, step, stage, code);
-                    failure["elapsed_ms"] = json!(run.start.elapsed().as_millis());
-                    failure["remaining"] = json!(steps.len() - i - 1);
-                    if failure::may_attach(code)
-                        && let Some(c) = run.context.take()
-                    {
-                        c.attach(self, who, seat, &mut failure, "interrupted", || run.ready());
-                    }
-                    return Ok(failure);
-                }
-            }
-        }
-        let mut receipt = json!({"status":"completed","completed":steps.len(),"elapsed_ms":run.start.elapsed().as_millis(),"last":last});
-        if let Some(c) = run.context.take() {
-            c.attach(
-                self,
-                who,
-                seat,
-                &mut receipt,
-                &steps.last().unwrap().action,
-                || run.ready(),
-            );
-        }
-        if let Some(view) = run.checked_view.take()
-            && run.ready().is_ok()
-        {
-            receipt["observation"] = view;
-        }
-        Ok(receipt)
     }
 }

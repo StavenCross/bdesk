@@ -82,6 +82,10 @@ fn main() -> ExitCode {
     let started = diagnostics::begin(None);
     let result = match words.as_slice() {
         ["map", rest @ ..] => map::cli(rest),
+        ["guide", "--help"] => {
+            guide::help();
+            return ExitCode::SUCCESS;
+        }
         ["guide", rest @ ..] => guide::cli(rest),
         ["recipe", rest @ ..] => plugin::recipe::cli(rest, None),
         ["private", "recipe", rest @ ..] => plugin::recipe::cli(rest, Some("agent")),
@@ -119,10 +123,7 @@ fn main() -> ExitCode {
                 "bdesk map list | info ID [--full] | search ID QUERY | branch ID PARENT [--offset N]\nbdesk map clear ID | clear-all | enable | disable\n{}",
                 map::HELP
             );
-            println!(
-                "bdesk guide list [--oldest] | search QUERY [--offset N] | show ID | delete ID\nbdesk guide save | update ID < guide.json\nbdesk guide report ID worked | report ID mismatch --reason TEXT\n{}",
-                guide::HELP
-            );
+            guide::help();
             println!("bdesk recipe list [SEARCH] | describe ID | enable ID | disable ID\nbdesk [private|personal] recipe run ID < arguments.json\nbdesk plugin install FILE.tar.gz | remove ID\nbdesk [private|personal] plugin ID COMMAND < arguments.json\nbdesk plugin list [APP_ID] | describe ID | enable ID | disable ID | ID COMMAND < arguments.json\nbdesk health          Check desktop services and browser prerequisites without launching them\nbdesk tray            Start the optional desktop tray launcher\nbdesk view            View the private workspace and take control\nbdesk mcp [--compact] Run the local stdio interface\nbdesk [private] browser enroll    Save or replace Playwright pairing in a local terminal\nbdesk browser check   Verify paired personal Chrome using a disposable Example Domain tab
 bdesk browser open < url | navigate REF < url | new-tab REF < url | observe REF | tabs REF [CURSOR] | links REF [CURSOR] | close REF
 bdesk [private] browser windows [CURSOR] | select TARGET   List eligible tabs or attach by target
@@ -137,11 +138,12 @@ bdesk personal probe  Check primary output and advertised capabilities
 bdesk personal serve | status | checkout | handback | release
 bdesk personal screen-check   Verify indicator via temporary primary monitor sharing
 bdesk personal app list available | search NAME_OR_ID | launch ID | launch-electron ID | web TARGET [ROLE [NAME]] [--offset OFFSET] | find TITLE | focus WINDOW_OR_CONTROL | controls WINDOW [ROLE [NAME]] [--offset OFFSET] | focused WINDOW [ROLE [NAME]] | wait WINDOW [ROLE [NAME]] | inspect CONTROL | read CONTROL [START:END or caret] | options COMBO | choose ITEM | expand REF | collapse REF | set-value REF NUMBER | press CONTROL | hover CONTROL | click CONTROL | double-click CONTROL | right-click CONTROL | scroll-up CONTROL | scroll-down CONTROL
+    Human Desktop pointer actions require a mapped center. Use the refreshed ref from inspect and verify the result.
 bdesk personal select ENTRY START:END | insert ENTRY < input | type ENTRY < input | append ENTRY < input
 bdesk personal new PATH | observe | type REF | append REF | save REF | close REF | reopen
 bdesk personal new-x11 PATH | hover REF BUTTON_NAME | drag REF X,Y:X,Y | click REF X,Y | key REF < letter    Explicit foreground authority only
 bdesk private|personal app keys|paste TARGET < text    Focus first. keys types printable US ASCII. paste replaces clipboard and sends Ctrl+V once for UTF-8. Inspect before retrying.
-bdesk private|personal app plan TARGET < steps.json    Prefer 1-12 predictable steps. For embedded apps start with action web. Queries web/controls/wait accept search instead of name. For name_truncated use a unique search then inspect with target previous. Example plan [{{\"action\":\"type\",\"name\":\"Query\",\"text\":\"Blue\"}},{{\"action\":\"press\",\"name\":\"Apply\"}}]. Each needs action. Use controls/wait, type (text), focused keys/paste (text without selector), press, invoke (exact advertised name in value), hover, click, double-click, right-click, scroll-up, scroll-down, focus, read, inspect, append, insert, choose, expand, collapse or private shortcut (keys). Match exact role/name or target previous after a unique query. Optional check after input waits for role/name. On interruption see data.next and retry_from.
+bdesk private|personal app plan TARGET < steps.json    Prefer 1-12 predictable steps. For multiple results send {{\"plans\":[[...],[...]]}} with up to 20 Plans on one window. Read data.results in order. Stops at failed_plan. For embedded apps start with action web. Queries web/controls/wait accept search instead of name. For name_truncated use a unique search then inspect with target previous. Example plan [{{\"action\":\"type\",\"name\":\"Query\",\"text\":\"Blue\"}},{{\"action\":\"press\",\"name\":\"Apply\"}}]. Each needs action. Use controls/wait, type (text), focused keys/paste (text without selector), press, invoke (exact advertised name in value), hover, click, double-click, right-click, scroll-up, scroll-down, focus, read, inspect, append, insert, choose, expand, collapse or private shortcut (keys). Match exact role/name or target previous after a unique query. Optional check after input waits for role/name. On interruption see data.next and retry_from.
 bdesk private|personal app tree|web-tree TARGET [--path 0/1] [--offset OFFSET] [--search TEXT] [--compact] | diagnose|diagnose-web TARGET | inspect REF [--offset N] | invoke REF ACTION
 bdesk private shortcut APP_OR_editor KEYS    One chord such as Ctrl+A or Escape
 bdesk private select ENTRY_REF START:END | insert ENTRY_REF < input | append ENTRY_REF < input

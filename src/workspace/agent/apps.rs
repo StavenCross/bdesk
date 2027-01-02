@@ -136,6 +136,12 @@ impl DesktopState {
                         .desktop
                         .describe(&mut controls[0], &mut actions, offset, pid, window.dialog())
                         .map_err(|e| ("refused", e))?;
+                    let bounds = self.desktop.control_bounds(pid, &controls[0]).ok();
+                    let map = |id: &str, web, rect| match &self.backend {
+                        Backend::Personal { seat, .. } => seat.control_point(id, web, rect),
+                        _ => None,
+                    };
+                    actions.extend_from_slice(window.pointer_actions(bounds, map));
                     check()?;
                     crate::map::observe(
                         || window.map_id(self, who),
@@ -144,7 +150,6 @@ impl DesktopState {
                         Some(&details),
                         vec![],
                     );
-                    let bounds = self.desktop.control_bounds(pid, &target).ok();
                     let mut reply = self.publish_controls(pid, window, editor, controls)?;
                     if let Some(rect) = bounds {
                         reply["bounds"] = json!(rect)

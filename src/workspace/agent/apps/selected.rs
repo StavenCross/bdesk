@@ -10,7 +10,31 @@ pub(in crate::workspace::agent) enum Selected {
     },
 }
 
+type Bounds = (i32, i32, i32, i32);
+
 impl Selected {
+    // AT-SPI bounds alone cannot establish a foreground portal target.
+    pub(super) fn pointer_actions(
+        &self,
+        bounds: Option<Bounds>,
+        map: impl FnOnce(&str, bool, Bounds) -> Option<[u32; 2]>,
+    ) -> &'static [&'static str] {
+        let Some(rect) = bounds else { return &[] };
+        if let Self::Personal { id, web, .. } = self
+            && map(id, *web, rect).is_none()
+        {
+            return &[];
+        }
+        &[
+            "hover",
+            "click",
+            "double-click",
+            "right-click",
+            "scroll-up",
+            "scroll-down",
+        ]
+    }
+
     pub(super) fn mark(&self, state: &DesktopState, owner: &Seat, peer: u32, target: &Control) {
         if let Backend::Private(ws) = &state.backend {
             let bounds = state.desktop.control_bounds(peer, target).ok();
@@ -76,4 +100,40 @@ impl Selected {
             _ => Err(STALE),
         }
     }
+}
+
+#[test]
+fn human_pointer_actions_require_a_confirmed_mapped_center() {
+    let window = Selected::Personal {
+        candidate: None,
+        id: "fixture".into(),
+        dialog: false,
+        web: true,
+    };
+    let bounds = (15, 30, 90, 60);
+    assert!(
+        window
+            .pointer_actions(None, |_, _, _| unreachable!())
+            .is_empty()
+    );
+    assert!(
+        window
+            .pointer_actions(Some(bounds), |_, _, _| None)
+            .is_empty()
+    );
+    let actions = window.pointer_actions(Some(bounds), |id, web, rect| {
+        assert_eq!((id, web, rect), ("fixture", true, bounds));
+        Some([40, 40])
+    });
+    assert_eq!(
+        actions,
+        [
+            "hover",
+            "click",
+            "double-click",
+            "right-click",
+            "scroll-up",
+            "scroll-down"
+        ]
+    );
 }
