@@ -32,6 +32,8 @@ Open a relevant Guide by ID. If the map is empty, inspect the open app.
 On English KFind, verify the Contents tab and read the filter with the
 [core Plan](../SKILL.md). After confirming this route, check for duplicates
 before saving a new Guide. Saving makes advice available to other agents.
+Use `title` for the goal and `instructions` for text or an ordered list of
+nonblank strings. Check `next` on a refused field or run `bdesk guide --help`.
 
 ```bash
 bdesk guide save <<'JSON'

@@ -223,3 +223,9 @@ fn positional_arrays_cannot_supply_an_input_step() {
     let body = json!({"plans":[[positional]]});
     assert!(batch::parse_batch(&body.to_string(), true).is_err());
 }
+
+#[test]
+fn human_pointer_plan_recovery_requires_available_geometry() {
+    assert!(super::failure::hint("missing_press").contains("listed"));
+    assert!(super::failure::hint("no_control_geometry").contains("screenshot"));
+}

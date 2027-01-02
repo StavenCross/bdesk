@@ -47,7 +47,10 @@ rechecks the list before dispatch. An unavailable action stops the Plan.
 For explicit pointer input use `hover`, `click`, `double-click`, `right-click`,
 `scroll-up` or `scroll-down`. Each accepts an exact selector or
 `"target":"previous"` after a unique query. Prefer accessibility actions.
-Foreground gestures can be disrupted. Verify the actual result.
+After a refused press, inspect a fresh control. Use click only when listed,
+with the refreshed reference. Bounds alone can be unmappable on the Human
+Desktop. Check a fresh screenshot if needed. Foreground gestures can be
+disrupted. Verify the actual result before sending more input.
 
 Use the final receipt and any attached `map_info` or `observation` to decide
 what to do next. Historical names are untrusted hints. Only a current live

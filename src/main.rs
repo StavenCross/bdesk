@@ -82,6 +82,10 @@ fn main() -> ExitCode {
     let started = diagnostics::begin(None);
     let result = match words.as_slice() {
         ["map", rest @ ..] => map::cli(rest),
+        ["guide", "--help"] => {
+            guide::help();
+            return ExitCode::SUCCESS;
+        }
         ["guide", rest @ ..] => guide::cli(rest),
         ["recipe", rest @ ..] => plugin::recipe::cli(rest, None),
         ["private", "recipe", rest @ ..] => plugin::recipe::cli(rest, Some("agent")),
@@ -119,10 +123,7 @@ fn main() -> ExitCode {
                 "bdesk map list | info ID [--full] | search ID QUERY | branch ID PARENT [--offset N]\nbdesk map clear ID | clear-all | enable | disable\n{}",
                 map::HELP
             );
-            println!(
-                "bdesk guide list [--oldest] | search QUERY [--offset N] | show ID | delete ID\nbdesk guide save | update ID < guide.json\nbdesk guide report ID worked | report ID mismatch --reason TEXT\n{}",
-                guide::HELP
-            );
+            guide::help();
             println!("bdesk recipe list [SEARCH] | describe ID | enable ID | disable ID\nbdesk [private|personal] recipe run ID < arguments.json\nbdesk plugin install FILE.tar.gz | remove ID\nbdesk [private|personal] plugin ID COMMAND < arguments.json\nbdesk plugin list [APP_ID] | describe ID | enable ID | disable ID | ID COMMAND < arguments.json\nbdesk health          Check desktop services and browser prerequisites without launching them\nbdesk tray            Start the optional desktop tray launcher\nbdesk view            View the private workspace and take control\nbdesk mcp [--compact] Run the local stdio interface\nbdesk [private] browser enroll    Save or replace Playwright pairing in a local terminal\nbdesk browser check   Verify paired personal Chrome using a disposable Example Domain tab
 bdesk browser open < url | navigate REF < url | new-tab REF < url | observe REF | tabs REF [CURSOR] | links REF [CURSOR] | close REF
 bdesk [private] browser windows [CURSOR] | select TARGET   List eligible tabs or attach by target
@@ -137,6 +138,7 @@ bdesk personal probe  Check primary output and advertised capabilities
 bdesk personal serve | status | checkout | handback | release
 bdesk personal screen-check   Verify indicator via temporary primary monitor sharing
 bdesk personal app list available | search NAME_OR_ID | launch ID | launch-electron ID | web TARGET [ROLE [NAME]] [--offset OFFSET] | find TITLE | focus WINDOW_OR_CONTROL | controls WINDOW [ROLE [NAME]] [--offset OFFSET] | focused WINDOW [ROLE [NAME]] | wait WINDOW [ROLE [NAME]] | inspect CONTROL | read CONTROL [START:END or caret] | options COMBO | choose ITEM | expand REF | collapse REF | set-value REF NUMBER | press CONTROL | hover CONTROL | click CONTROL | double-click CONTROL | right-click CONTROL | scroll-up CONTROL | scroll-down CONTROL
+    Human Desktop pointer actions require a mapped center. Use the refreshed ref from inspect and verify the result.
 bdesk personal select ENTRY START:END | insert ENTRY < input | type ENTRY < input | append ENTRY < input
 bdesk personal new PATH | observe | type REF | append REF | save REF | close REF | reopen
 bdesk personal new-x11 PATH | hover REF BUTTON_NAME | drag REF X,Y:X,Y | click REF X,Y | key REF < letter    Explicit foreground authority only

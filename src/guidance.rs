@@ -3,6 +3,9 @@ use serde_json::{Value, json};
 
 pub mod skill;
 
+pub const MISSING_PRESS: &str = "Use app inspect on a fresh control. Use invoke with an exact action name or click only if listed. Verify the result.";
+pub const NO_GEOMETRY: &str = "Check a fresh screenshot of the focused window. Use a listed accessibility action if available. Do not guess coordinates.";
+
 pub const LOGIN: &str = "Reopen the client from the graphical login and run bdesk health.";
 
 pub fn missing_pairing(private: bool) -> &'static str {
@@ -123,13 +126,11 @@ pub fn explain(mut answer: Value, words: &[&str]) -> Value {
         )
     } else if answer["status"] == "refused"
         && code == "missing_press"
-        && matches!(words, ["private", "app", "press", ..])
+        && matches!(words, ["private" | "personal", "app", "press", ..])
     {
-        (
-            "agent",
-            "No press action was available. Inspect advertised actions for invoke or explicitly click a fresh control. Verify the result.",
-            "blocked",
-        )
+        ("agent", MISSING_PRESS, "blocked")
+    } else if answer["status"] == "refused" && code == "no_control_geometry" {
+        ("agent", NO_GEOMETRY, "blocked")
     } else if code == "pairing_missing" {
         (
             "operator",
