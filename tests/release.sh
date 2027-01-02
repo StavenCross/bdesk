@@ -8,8 +8,7 @@ grep -qx "          fetch-depth: 2" "$pr"
 grep -q "python3 -B .github/ci/route.py" "$pr"
 # A required check must always report and fail closed on any missing route.
 ! grep -Eq 'paths(-ignore)?:|continue-on-error:' "$pr" || exit 1
-grep -A1 -Fx '      - run: bash packaging/hosted.sh check' "$pr" |
-    grep -Fx "        if: steps.route.outputs.path != 'docs'" >/dev/null
+bash tests/pr-checks.sh
 test -s "$pr"
 grep -qx '  pull_request:' "$pr"
 grep -qx '  contents: read' "$pr"

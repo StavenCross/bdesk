@@ -1,5 +1,7 @@
 # Run the offline configurations. Never package, install or publish.
-check: default-check packaged-check diagnostics-check
+check: default-check packaged-check diagnostics-check release-check
+
+release-check:
     bash tests/release.sh
 
 # Verify the development configuration.

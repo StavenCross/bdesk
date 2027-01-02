@@ -25,7 +25,15 @@ fn run(home: &Path, args: &[&str], input: &str) -> String {
     String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
 }
 fn cli(home: &Path, args: &[&str], input: Value) -> Value {
-    serde_json::from_str(&run(home, args, &input.to_string())).unwrap()
+    // Only save and update consume input. Other commands can exit before a write.
+    let body = match args {
+        ["guide", "save"] | ["guide", "update", _] => input.to_string(),
+        _ => {
+            assert!(input.is_null());
+            String::new()
+        }
+    };
+    serde_json::from_str(&run(home, args, &body)).unwrap()
 }
 fn guide(title: &str) -> Value {
     json!({"subject":{"type":"workflow"},"title":title,"instructions":"Open the sample editor","verify":"Editor visible"})

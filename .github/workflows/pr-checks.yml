@@ -10,8 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    name: Bdesk PR checks
+  route:
+    outputs:
+      path: ${{ steps.route.outputs.path }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -25,5 +26,31 @@ jobs:
         run: python3 -B .github/ci/route.py
       - if: steps.route.outputs.path != 'docs'
         run: python3 -B -m unittest discover .github/ci
-      - run: bash packaging/hosted.sh check
-        if: steps.route.outputs.path != 'docs'
+
+  suites:
+    needs: route
+    if: needs.route.outputs.path != 'docs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [default, packaged, diagnostics]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash packaging/hosted.sh check "$SUITE"
+        env:
+          SUITE: ${{ matrix.suite }}
+
+  checks:
+    name: Bdesk PR checks
+    needs: [route, suites]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the expected jobs to succeed
+        env:
+          RESULT: ${{ needs.route.result }}:${{ needs.route.outputs.path }}:${{ needs.suites.result }}
+        run: case "$RESULT" in success:docs:skipped|success:full:success) exit 0 ;; *) exit 1 ;; esac

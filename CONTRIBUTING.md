@@ -48,7 +48,14 @@ tested and any untested steps in the PR.
 
 Every pull request reports **Bdesk PR checks**. Only [listed prose files](.github/ci/route.py) can take the short path. It checks whitespace, conflict markers and relative Markdown file links. External sites and section anchors are outside its scope. Deletions, renames, release instructions, packaged files, mixed changes and uncertain diffs run the full suite.
 
-Full checks run all three Rust configurations, release contracts and extension tests. Manual checks and release candidates always use the full suite. To test routing locally, run `python3 -B -m unittest discover .github/ci` from the repository root.
+Full PR checks run three jobs in parallel. The default job also runs formatting
+and release contracts. The packaged job includes extension tests. The third
+job checks the packaged build with diagnostics enabled. All three must pass.
+Only these temporary PR builds disable incremental compilation and debug
+symbols. Debug assertions stay enabled. To reproduce a job after setup, run
+`bash packaging/pr-check.sh default`, replacing `default` with `packaged`
+or `diagnostics` as needed.
+Manual checks and release candidates always use the full suite. To test routing locally, run `python3 -B -m unittest discover .github/ci` from the repository root.
 
 Run `just check` or use the Cargo commands in [Building](docs/build.md). For browser changes run the extension checks through staging. For launch or control changes exercise the packaged executable in a disposable graphical login. A passing unit test cannot demonstrate where a physical click landed.
 

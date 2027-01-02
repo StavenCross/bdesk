@@ -9,7 +9,9 @@ bash packaging/inputs.sh "$HOME/.cache/bdesk-inputs"
 for part in provider extension; do
     (cd "$part"; npm ci --ignore-scripts --no-fund --no-audit)
 done
-if [[ $MODE == check ]]; then
+if [[ $MODE == check && -n ${SUITE:-} ]]; then
+    bash packaging/pr-check.sh "$SUITE"
+elif [[ $MODE == check ]]; then
     just check
     just extension-check
 else
