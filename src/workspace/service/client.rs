@@ -224,6 +224,9 @@ fn request(target: Target, op: &str, arg: &str, body: String) -> Result<Value> {
             .read_until(b'\n', &mut line)
             .map_err(|_| LOST)?;
         line
+    } else if op == "plan" && request.body.trim_start().starts_with('{') {
+        // Up to twenty ordinary results and one application context.
+        line::limited(&socket, 21 * 1024 * 1024)?
     } else {
         read_line(&socket)?
     };

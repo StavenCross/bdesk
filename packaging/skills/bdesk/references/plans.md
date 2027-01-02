@@ -12,7 +12,29 @@ bdesk private app plan "$app" <<'JSON'
 JSON
 ```
 
-For MCP send `{"action":"plan","target":"APP_REF","steps":[...]}` to `private_app` or `personal_app`. Use exact names and roles. Agent Desktop shortcuts take `{"action":"shortcut","keys":"Ctrl+F"}`. Only the last result is returned in `data.last`.
+For MCP send `{"action":"plan","target":"APP_REF","steps":[...]}` to `private_app` or `personal_app`. Use exact names and roles. Agent Desktop shortcuts take `{"action":"shortcut","keys":"Ctrl+F"}`. A single Plan returns its last result in `data.last`.
+
+For several predictable results, pass a batch to the same CLI command.
+For MCP replace `steps` with `plans` in the tool arguments.
+
+```json
+{"plans":[
+  [{"action":"press","role":"tab","name":"A.txt"},{"action":"read","role":"entry","name":"A.txt"}],
+  [{"action":"press","role":"tab","name":"B.txt"},{"action":"read","role":"entry","name":"B.txt"}]
+]}
+```
+
+Use 1–20 Plans of 1–12 steps. Share one focused window, 65,536 input bytes
+and an 18-second start deadline. Restart web selection and any needed query
+in each Plan. Read `data.results` in order. Refresh stale references.
+Validation errors run nothing. A step failure stops the batch at
+`failed_plan` and `failed_step` (both one-based). Check `completed_plans`.
+Earlier results are returned only while authorized. Verify uncertain effects
+before resuming unfinished work.
+
+If control changes after all Plans ran, `stage: delivery` reports the
+completed count but results are withheld. Both `failed_plan` and `failed_step`
+are null. Do not replay the batch. Verify effects before sending more input.
 
 **Start with web** for Electron and other embedded documents. Later steps inherit web discovery. A `name_truncated` flag (compact column four) means the name is a preview. Use a fresh `app inspect REF` or plan a unique case-insensitive search followed by inspection.
 

@@ -47,12 +47,20 @@ bdesk private app plan "$app" <<'JSON'
 JSON
 ```
 
+For several predictable results in one window, batch up to 20 Plans in
+`{"plans":[[...],[...]]}` (MCP `plans` instead of `steps`). End each on the
+result you want. Read `data.results` in order. If a Plan fails, check
+`failed_plan` and resume only unfinished work. At `stage: delivery`, all Plans
+ran but results were withheld. Verify effects and do not replay the batch.
+Use separate calls when the next choice depends on the answer.
+
 Use `web` first in Electron and embedded documents. Inspect truncated names.
-Check `data.last`. On failure inspect `failed_step`, `effect`, `next` and
-`retry_from`. Verify uncertain effects before resuming unfinished steps.
+For a single Plan, check `data.last`. On a step failure inspect `failed_step`,
+`effect`, `next` and `retry_from`. Verify uncertain effects before resuming.
 
 Compact MCP uses `private_desktop` with `{"action":"checkout"}`, `private_app`
-with `action`, `target` and Plan `steps`, and `private_browser`. Use the matching
+with `action`, `target` and either `steps` or `plans` for Plan requests, and
+`private_browser`. Use the matching
 `personal_` tools for the Human Desktop.
 
 ## Finish
